@@ -28,7 +28,7 @@ import { reportStroke, tuning } from "./penTuning";
 import { createLiveStamp } from "./stampBrush";
 import { BUILTIN, customBrush } from "./brushLibrary";
 import { snapShape } from "./holdShape";
-import { flickMax, fountainDynamics, fountainOutlineD, isLineDrawn, isRasterBrush, sizeScale, strokeAttrs, strokeD, inkFilterMarkup } from "./brushes";
+import { flickMax, fountainDynamics, fountainOutlineD, isLineDrawn, isRasterBrush, sizeScale, strokeAttrs, strokeD, inkFilterMarkup, rasterOpacity } from "./brushes";
 import { createPalmRejector } from "./palmRejection";
 import type { InkItem, Point } from "./types";
 
@@ -589,7 +589,9 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
       if (!g) return;
       const a = strokeAttrs(style);
       g.setAttribute("fill", a.fill);
-      g.setAttribute("opacity", String(a.opacity ?? 1));
+      // 연필·가져온 브러시는 도장 그림으로 그린다 — 다 그은 그림과 같은 투명도 (뗄 때 진해지지 않게)
+      const rasterLive = isRasterBrush(style) && style.brush !== "brush" && !isLineDrawn(style);
+      g.setAttribute("opacity", String((rasterLive ? rasterOpacity(style) : a.opacity) ?? 1));
       g.style.mixBlendMode = a.mixBlendMode ?? "";
       // 연필·가져온 브러시 조각은 결을 스스로 넣는다 — 묶음 가리개를 또 씌우지 않는다
       if (a.mask && !(isRasterBrush(style) && style.brush !== "brush")) g.setAttribute("mask", a.mask);

@@ -3,8 +3,8 @@ import { useStore } from "zustand";
 import { ink, penOpts, theme } from "../render/theme";
 import { viewportStore } from "../store/viewport";
 import { BUILTIN, customBrush, useBrushes } from "./brushLibrary";
-import { isRasterBrush, sizeScale, strokeAttrs, strokeD } from "./brushes";
-import { renderStampStroke } from "./stampBrush";
+import { isRasterBrush, sizeScale, strokeAttrs, strokeD, rasterOpacity } from "./brushes";
+import { renderStampStroke, strokeSeed } from "./stampBrush";
 import { useTuningVersion } from "./penTuning";
 import { usesPressure } from "./brushes";
 import type { InkItem, Stroke } from "./types";
@@ -52,7 +52,8 @@ export function InkStrokes({ strokes }: { strokes: readonly Stroke[] }) {
             ))}
           </g>
         ) : (
-          run.strokes.map((stroke) => <StrokeView key={stroke.id} stroke={stroke} />)
+          // 펜 묶음은 늘 한 획 — 배열로 감싸지 않아야 앞 획이 지워져도 뒤 획들이 다시 그려지지 않는다
+          <StrokeView key={(run.strokes[0] as Stroke).id} stroke={run.strokes[0] as Stroke} />
         ),
       )}
     </g>
@@ -61,11 +62,6 @@ export function InkStrokes({ strokes }: { strokes: readonly Stroke[] }) {
 
 /** 확대 단계 — 이 단계가 바뀔 때만 도장 브러시 그림을 다시 만든다 */
 const zoomBucket = (k: number) => (k <= 1.25 ? 1 : k <= 2.5 ? 2 : k <= 5 ? 4 : 8);
-const hashId = (id: string) => {
-  let h = 2166136261;
-  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
-  return h >>> 0;
-};
 
 /** 연필 · 수채화 · 가져온 브러시: 도장 엔진으로 그린 그림 (확대하면 더 촘촘히 다시) */
 /** 확대 단계 — 손가락을 멈추고 0.3초 뒤에야 바뀐다 (집어 확대하는 동안 그림을 다시 만들지 않게) */
@@ -88,13 +84,13 @@ const RasterStrokeView = memo(function RasterStrokeView({ stroke }: { stroke: St
   const brush = stroke.brush === "custom" ? customBrush(stroke.stamp) : BUILTIN[stroke.brush ?? ""];
   const dpr = typeof window === "undefined" ? 1 : Math.min(2, window.devicePixelRatio || 1);
   const r = useMemo(
-    () => (brush ? renderStampStroke(stroke.points, brush, stroke.color ?? theme.color.ink, (stroke.width ?? ink.width) * sizeScale(stroke), 1, bucket * dpr * 1.5, hashId(stroke.id), () => setTick((n) => n + 1), usesPressure(stroke)) : null),
+    () => (brush ? renderStampStroke(stroke.points, brush, stroke.color ?? theme.color.ink, (stroke.width ?? ink.width) * sizeScale(stroke), 1, bucket * dpr * 1.5, strokeSeed(stroke.points), () => setTick((n) => n + 1), usesPressure(stroke)) : null),
     // brush는 가중치에서 매번 새로 만든다 — 가중치 판(tv)으로 다시 그릴지 정한다
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [stroke, stroke.brush, stroke.stamp, bucket, dpr, tick, tv],
   );
   if (!r) return <VectorStrokeView stroke={stroke} />;
-  const opacity = stroke.brush === "pencil" ? (stroke.opacity ?? 0.9) : undefined;
+  const opacity = rasterOpacity(stroke);
   // 방금 다 그은 수채화는 물이 번지듯 잠깐 나타난다 (다시 그릴 때는 안 함)
   const fresh = !!brush?.wet && Date.now() - stroke.endedAt < 1500;
   return (

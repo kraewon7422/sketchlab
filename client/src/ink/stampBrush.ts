@@ -579,6 +579,15 @@ export function renderStampStroke(points: readonly Point[], brush: StampBrush, c
  * 펜촉 근처만 매 프레임 다시 그린다. 투명도는 묶음(<g opacity>)에 한 번 — 다 그은 획과 같다.
  * 재료가 아직 없으면 null (그때는 벡터 미리보기로).
  */
+/** 획의 무늬 씨앗 — 첫 점에서 정한다: 그리는 중과 다 그은 그림이 같은 무작위 무늬를 쓰게 */
+export function strokeSeed(points: readonly Point[]): number {
+  const p = points[0];
+  if (!p) return 0x9e3779b1;
+  let h = 2166136261;
+  for (const v of [Math.round(p.x * 100), Math.round(p.y * 100)]) h = Math.imul(h ^ (v | 0), 16777619);
+  return h >>> 0;
+}
+
 export function createLiveStamp(
   brush: StampBrush,
   color: string,
@@ -593,7 +602,7 @@ export function createLiveStamp(
   const grain = brush.grainDepth > 0 ? grainTile(brush, () => undefined) : null;
   if (brush.grain && brush.grainDepth > 0 && !grain) return null;
   const NS = "http://www.w3.org/2000/svg";
-  const rng = new Rng(0x9e3779b1);
+  let rng: Rng | null = null;
   let painted = 0;
   const tail = document.createElementNS(NS, "image");
   tail.setAttribute("preserveAspectRatio", "none");
@@ -607,6 +616,7 @@ export function createLiveStamp(
   };
   return {
     update(points, final = false) {
+      rng ??= new Rng(strokeSeed(points));
       const dabs = dabsOf(flatten(points, pressure), brush, width);
       // 마지막 두 구간은 다음 점이 오면 모양이 바뀐다 (Catmull-Rom) — 그 앞까지만 굳힌다
       const stableSeg = final ? Infinity : points.length - 3;

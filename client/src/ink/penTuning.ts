@@ -25,10 +25,13 @@ export function mergeTuning(base: PenTuning, patch: unknown): PenTuning {
   const out = clone(base) as unknown as Record<string, Record<string, number>>;
   if (!patch || typeof patch !== "object") return out as unknown as PenTuning;
   for (const [sec, vals] of Object.entries(patch as Record<string, unknown>)) {
+    if (!Object.hasOwn(out, sec)) continue;
     const target = out[sec];
     if (!target || !vals || typeof vals !== "object") continue;
     for (const [k, v] of Object.entries(vals as Record<string, unknown>)) {
-      if (k in target && typeof v === "number" && Number.isFinite(v)) target[k] = v;
+      if (!Object.hasOwn(target, k) || typeof v !== "number" || !Number.isFinite(v)) continue;
+      const cap = k === "bleedLayers" ? 12 : k === "startAvgPoints" ? 40 : 10000;
+      target[k] = Math.min(cap, Math.max(-cap, v));
     }
   }
   return out as unknown as PenTuning;

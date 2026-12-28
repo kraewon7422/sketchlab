@@ -80,7 +80,8 @@ export function nibStrokePath(points: readonly Point[], width: number, angle: nu
   };
   const S = (p: number) => (scaleAt ? Math.max(0.05, scaleAt(p)) : 1);
   if (points.length === 1) return quad(first.x, first.y, S(first.p), first.x + 0.01, first.y, S(first.p));
-  const s = resample(points, Math.max(0.12, width / 30));
+  // 펜촉 사각형이 구간 전체를 정확히 쓸므로 곡선만 따라가면 된다 — 펜촉 1/3 간격(곡선 오차 0.05px 미만, 예전 0.16px 간격은 경로가 수십 KB)
+  const s = resample(points, Math.max(0.75, width / 3));
   let d = "";
   for (let i = 0; i + 1 < s.length; i++) {
     const [ax, ay, ap] = s[i] as [number, number, number];

@@ -3,7 +3,7 @@
  * 앱과 같은 펜 엔진(brushes · stampBrush)으로 미리보기를 그리고, 숫자를 바꾸면 개발 서버를 거쳐
  * 태블릿 앱에 바로 보낸다. [저장]은 src/ink/penTuning.json에 쓴다 (vite.config.ts penTuner).
  */
-import { strokeAttrs, strokeD, type Brush, type StrokeLook } from "../ink/brushes";
+import { sizeScale, strokeAttrs, strokeD, type Brush, type StrokeLook } from "../ink/brushes";
 import { BUILTIN } from "../ink/brushLibrary";
 import { savedTuning, setTuning, tuning, type PenTuning } from "../ink/penTuning";
 import { renderStampStroke } from "../ink/stampBrush";
@@ -262,7 +262,7 @@ function drawStroke(svg: SVGSVGElement, pts: readonly Point[], look: StrokeLook,
   const raster = look.tool === "pen" && (look.brush === "pencil" || look.brush === "brush") && look.line !== "dashed" && look.line !== "dotted";
   if (raster) {
     const b = BUILTIN[look.brush as string];
-    const r = b ? renderStampStroke(pts, b, look.color ?? "#262626", look.width ?? 3, 1, 3, seed, () => refresh(), look.pressure ?? true) : null;
+    const r = b ? renderStampStroke(pts, b, look.color ?? "#262626", (look.width ?? 3) * sizeScale(look), 1, 3, seed, () => refresh(), look.pressure ?? true) : null;
     if (r) {
       const img = document.createElementNS(NS, "image");
       img.setAttribute("href", r.url);
@@ -354,14 +354,25 @@ function renderReplay(): void {
   const dur = (pts[pts.length - 1]?.t ?? 0) - (pts[0]?.t ?? 0);
   let len = 0;
   for (let i = 1; i < pts.length; i++) len += Math.hypot((pts[i] as Point).x - (pts[i - 1] as Point).x, (pts[i] as Point).y - (pts[i - 1] as Point).y);
-  const stat = (label: string, v: string) => `<div class="stat"><small>${label}</small><b>${v}</b></div>`;
-  $("stats").innerHTML =
-    stat("입력", s.pointerType === "pen" ? "S Pen" : s.pointerType) +
-    stat("펜 · 굵기", `${s.brush} · ${s.width.toFixed(2)}`) +
-    stat("점 수", String(pts.length)) +
-    stat("초당 점", dur > 0 ? `${Math.round((pts.length * 1000) / dur)} Hz` : "–") +
-    stat("필압 최소·평균·최대", `${Math.min(...ps).toFixed(2)} · ${(ps.reduce((a, b) => a + b, 0) / ps.length).toFixed(2)} · ${Math.max(...ps).toFixed(2)}`) +
-    stat("평균 속도", dur > 0 ? `${(len / dur).toFixed(2)} px/ms` : "–");
+  // 받은 글자는 textContent로만 넣는다 (같은 와이파이의 다른 기기가 보낸 값이 페이지 코드가 되지 않게)
+  const stat = (label: string, v: string) => {
+    const box = document.createElement("div");
+    box.className = "stat";
+    const small = document.createElement("small");
+    small.textContent = label;
+    const b = document.createElement("b");
+    b.textContent = v;
+    box.append(small, b);
+    return box;
+  };
+  $("stats").replaceChildren(
+    stat("입력", s.pointerType === "pen" ? "S Pen" : String(s.pointerType)),
+    stat("펜 · 굵기", `${String(s.brush)} · ${Number(s.width).toFixed(2)}`),
+    stat("점 수", String(pts.length)),
+    stat("초당 점", dur > 0 ? `${Math.round((pts.length * 1000) / dur)} Hz` : "–"),
+    stat("필압 최소·평균·최대", `${Math.min(...ps).toFixed(2)} · ${(ps.reduce((a, b) => a + b, 0) / ps.length).toFixed(2)} · ${Math.max(...ps).toFixed(2)}`),
+    stat("평균 속도", dur > 0 ? `${(len / dur).toFixed(2)} px/ms` : "–"),
+  );
   const bins = Array.from({ length: 10 }, () => 0);
   for (const p of ps) bins[Math.min(9, Math.floor(p * 10))] = (bins[Math.min(9, Math.floor(p * 10))] as number) + 1;
   const top = Math.max(1, ...bins);

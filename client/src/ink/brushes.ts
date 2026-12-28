@@ -200,8 +200,48 @@ function outlineOptions(look: StrokeLook, baseWidth: number): SmoothOptions {
 }
 
 /** 수채화·브러시 외곽선 옵션 (도장 엔진이 같이 쓴다) */
-export function brushOutlineOptions(look: StrokeLook, baseWidth: number): SmoothOptions {
-  return outlineOptions({ ...look, brush: "brush" }, baseWidth);
+/** 수채화 칠 모양 — scaledWidth는 이미 크기 배율(sizeScale)을 곱한 굵기 (두 번 곱하지 않게) */
+export function brushOutlineOptions(look: StrokeLook, scaledWidth: number): SmoothOptions {
+  return { ...outlineOptions({ ...look, brush: "brush" }, 1), baseWidth: scaledWidth };
+}
+
+/** 도장 그림(연필·가져온 브러시) 전체 투명도 — 그리는 중 조각과 다 그은 그림이 같은 값을 쓴다 */
+export function rasterOpacity(look: StrokeLook): number | undefined {
+  return look.brush === "pencil" ? (look.opacity ?? 0.9) : undefined;
+}
+
+/**
+ * 이 획이 칠해질 수 있는 가장 굵은 반폭 (월드 px) — 지우개가 "보이는 가장자리"에서부터 닿게.
+ * 지금 가중치(필압 최대 배율·크기 배율·번짐)에서 바로 계산한다.
+ */
+export function maxHalfWidth(look: StrokeLook): number {
+  const t = tuning();
+  const w = (look.width ?? (look.tool === "highlighter" ? penOpts.highlightWidth.default : 2.6)) * sizeScale(look);
+  if (look.tool === "highlighter") return w / 2;
+  if (isLineDrawn(look)) return w / 2;
+  const on = usesPressure(look);
+  let k: number;
+  switch (look.brush) {
+    case "fountain":
+      // 필압 최대 × 느리게 쓸 때 최대 1.3배
+      k = (on ? Math.max(1, t.fountain.pressureHi) : 1) * 1.3;
+      break;
+    case "calligraphy":
+      k = t.calligraphy.nibLength * (on ? Math.max(1, t.calligraphy.pressureHi) : 1);
+      break;
+    case "pencil":
+      k = (on ? 1 + t.pencil.sizePressure : 1) * 1.1;
+      break;
+    case "brush":
+      k = (on ? Math.max(1, t.brush.pressureHi) : 1) * (1 + t.brush.bleedAmount * 0.5);
+      break;
+    case "custom":
+      k = (on ? Math.max(1, t.brush.pressureHi) : 1) * 1.1;
+      break;
+    default:
+      k = (on ? Math.max(1, t.ballpoint.pressureHi) : 1) * 1.05;
+  }
+  return (w * k) / 2;
 }
 
 /** 점선·파선은 외곽선을 칠하지 않고 중심선을 굵기만큼 긋는다 */

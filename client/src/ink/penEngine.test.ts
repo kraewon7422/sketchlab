@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { fountainDynamics, strokeD, usesPressure } from "./brushes";
+import { brushOutlineOptions, fountainDynamics, maxHalfWidth, strokeD, usesPressure } from "./brushes";
 import { createPressureFilter, guardStrokeEnd } from "./inputFilter";
 import { mergeTuning, pressureCurve, savedTuning, setTuning, tuning } from "./penTuning";
 import { simplifyRDP, simplifyStroke } from "./simplify";
-import { dwellSpots } from "./stampBrush";
+import { dwellSpots, strokeSeed } from "./stampBrush";
 import type { Point } from "./types";
 import { createStroke, sessionStore } from "../store/session";
 
@@ -165,5 +165,41 @@ describe("수채화 물감 고임", () => {
     expect(spots.length).toBeGreaterThan(0);
     expect(spots[0]![0]).toBeGreaterThan(90);
     expect(spots[0]![2]).toBeGreaterThan(200);
+  });
+});
+
+describe("리뷰 후 고친 것", () => {
+  it("수채화 크기 배율은 한 번만 곱한다 (넘긴 굵기 그대로)", () => {
+    setTuning({ brush: { sizeScale: 2 } });
+    expect(brushOutlineOptions({ tool: "pen", brush: "brush" }, 10).baseWidth).toBe(10);
+  });
+
+  it("지우개 반폭은 지금 가중치의 필압 최대·크기 배율을 따른다", () => {
+    const look = { tool: "pen" as const, brush: "fountain" as const, width: 4, pressure: true };
+    const a = maxHalfWidth(look);
+    expect(a).toBeCloseTo((4 * tuning().fountain.pressureHi * 1.3) / 2, 5);
+    setTuning({ fountain: { sizeScale: 2 } });
+    expect(maxHalfWidth(look)).toBeCloseTo(a * 2, 5);
+    // 필압 끈 펜은 기본 굵기 근처
+    expect(maxHalfWidth({ tool: "pen", brush: "ballpoint", width: 4, pressure: false })).toBeCloseTo(2.1, 5);
+    expect(maxHalfWidth({ tool: "highlighter", width: 30 })).toBe(15);
+  });
+
+  it("가중치 병합은 __proto__ 같은 이름을 무시하고 터무니없는 값은 자른다", () => {
+    const m = mergeTuning(savedTuning(), JSON.parse('{"__proto__":{"toString":1},"brush":{"bleedLayers":1e9,"constructor":3}}'));
+    expect(m.brush.bleedLayers).toBe(12);
+    expect(Object.hasOwn(m.brush, "constructor")).toBe(false);
+    expect(typeof ({} as object).toString).toBe("function");
+  });
+
+  it("캘리그래피 경로가 지나치게 길지 않다 (100px 획 < 12KB)", () => {
+    const pts = Array.from({ length: 101 }, (_, i) => ({ x: i, y: Math.sin(i / 10) * 10, p: 0.5, t: i * 4 }));
+    expect(strokeD(pts, { tool: "pen", brush: "calligraphy", width: 2.75 }).length).toBeLessThan(12000);
+  });
+
+  it("도장 무늬 씨앗은 첫 점으로 정해진다 (그리는 중 = 다 그은 그림)", () => {
+    const a = [{ x: 10.5, y: 3, p: 0.5, t: 0 }];
+    expect(strokeSeed(a)).toBe(strokeSeed([...a, { x: 20, y: 9, p: 0.7, t: 5 }]));
+    expect(strokeSeed(a)).not.toBe(strokeSeed([{ x: 11, y: 3, p: 0.5, t: 0 }]));
   });
 });

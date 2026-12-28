@@ -73,9 +73,15 @@ function penTuner(): PluginOption {
     const base = read();
     if (!data || typeof data !== "object") return base;
     for (const [sec, vals] of Object.entries(data as Record<string, unknown>)) {
+      // 파일에 실제로 있는 칸만 (__proto__ 같은 이름으로 서버 객체를 건드리지 못하게) + 앱이 멈출 만큼 큰 값은 자른다
+      if (!Object.hasOwn(base, sec)) continue;
       const target = base[sec];
       if (!target || !vals || typeof vals !== "object") continue;
-      for (const [k, v] of Object.entries(vals as Record<string, unknown>)) if (k in target && typeof v === "number" && Number.isFinite(v)) target[k] = v;
+      for (const [k, v] of Object.entries(vals as Record<string, unknown>)) {
+        if (!Object.hasOwn(target, k) || typeof v !== "number" || !Number.isFinite(v)) continue;
+        const cap = k === "bleedLayers" ? 12 : k === "startAvgPoints" ? 40 : 10000;
+        target[k] = Math.min(cap, Math.max(-cap, v));
+      }
     }
     return base;
   };

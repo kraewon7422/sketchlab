@@ -1,5 +1,6 @@
 import type { SceneIR } from "@sketchlab/shared";
 import { cloneItem, recolorItem, rotateItem, scaleItem, transformItem, translateItem, type Affine } from "../ink/editing";
+import { maxHalfWidth } from "../ink/brushes";
 import { cutStroke } from "../ink/erase";
 import { applyPatches, enablePatches, produceWithPatches, type Patch } from "immer";
 import { useStore } from "zustand";
@@ -602,10 +603,8 @@ export function __resetSession(): void {
 
 /** 지우개가 닿았다고 볼 획의 반폭 (월드 px) — 굵은 형광펜·필압 펜도 칠해진 가장자리부터 */
 export function strokeHalfWidth(s: Stroke): number {
-  const w = s.width ?? (s.tool === "highlighter" ? 19 : 2.6);
-  // 필압 펜은 세게 누르면 기본 굵기보다 굵어진다 (만년필 최대 ≈ 1.8배) — 약간 넉넉히
-  const k = s.tool === "highlighter" ? 1 : s.brush === "fountain" || s.brush === "brush" ? 1.4 : s.brush === "calligraphy" ? 1.8 : 1.15;
-  return (w * k) / 2;
+  // 필압·크기 배율·번짐까지 넣은 가장 굵은 칠 (brushes.maxHalfWidth)
+  return maxHalfWidth(s);
 }
 
 /** 상자 근처인가 (먼 획은 자세히 재지 않는다) */
