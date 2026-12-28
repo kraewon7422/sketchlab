@@ -54,6 +54,60 @@ function pyodideAssets(): PluginOption {
   };
 }
 
+/**
+ * 펜 가중치 실시간 조정 (개발 서버에서만) — PC에서 /pen-tuner.html을 열고 숫자를 바꾸면
+ * 같은 개발 서버에 붙은 태블릿 앱에 바로 들어간다 (Vite 개발 서버의 웹소켓, 새 꾸러미 없음).
+ *   pen-tuning:get    앱·조정 페이지가 처음 열릴 때 → 지금 값(저장 안 한 것 포함)을 그쪽에만
+ *   pen-tuning:set    조정 페이지가 값을 바꿈 → 모두에게
+ *   pen-tuning:save   [저장] → src/ink/penTuning.json에 써서 앱의 기본값으로
+ *   pen-tuning:revert [되돌리기] → 저장된 json 값으로
+ *   pen-tuning:stroke 태블릿에서 다 그은 획 → 조정 페이지로 (필압 범위·다시 그려 보기)
+ * json을 저장해도 앱을 새로 고치지 않는다 (이미 같은 값이 들어가 있다 — 쓰던 획이 끊기지 않게).
+ */
+const TUNING_FILE = path.resolve(path.dirname(createRequire(import.meta.url).resolve("./package.json")), "src/ink/penTuning.json");
+function penTuner(): PluginOption {
+  let live: Record<string, Record<string, number>> | null = null;
+  const read = (): Record<string, Record<string, number>> => JSON.parse(fs.readFileSync(TUNING_FILE, "utf8")) as Record<string, Record<string, number>>;
+  /** 저장된 모양에 있는 숫자만 받는다 */
+  const clean = (data: unknown): Record<string, Record<string, number>> => {
+    const base = read();
+    if (!data || typeof data !== "object") return base;
+    for (const [sec, vals] of Object.entries(data as Record<string, unknown>)) {
+      const target = base[sec];
+      if (!target || !vals || typeof vals !== "object") continue;
+      for (const [k, v] of Object.entries(vals as Record<string, unknown>)) if (k in target && typeof v === "number" && Number.isFinite(v)) target[k] = v;
+    }
+    return base;
+  };
+  return {
+    name: "sketchlab-pen-tuner",
+    apply: "serve",
+    configureServer(server) {
+      server.ws.on("pen-tuning:get", (_data, client) => client.send("pen-tuning:state", live ?? read()));
+      server.ws.on("pen-tuning:set", (data) => {
+        live = clean(data);
+        server.ws.send("pen-tuning:state", live);
+      });
+      server.ws.on("pen-tuning:save", (data, client) => {
+        const next = clean(data);
+        fs.writeFileSync(TUNING_FILE, JSON.stringify(next, null, 2) + "\n");
+        live = next;
+        server.ws.send("pen-tuning:state", next);
+        client.send("pen-tuning:saved", { at: Date.now() });
+      });
+      server.ws.on("pen-tuning:revert", () => {
+        live = null;
+        server.ws.send("pen-tuning:state", read());
+      });
+      server.ws.on("pen-tuning:stroke", (data) => server.ws.send("pen-tuning:stroke", data));
+    },
+    handleHotUpdate(ctx) {
+      if (path.resolve(ctx.file) === TUNING_FILE) return [];
+      return undefined;
+    },
+  };
+}
+
 export default defineConfig({
   // GitHub Pages는 https://<user>.github.io/sketchlab/ 아래에서 서빙한다.
   // 배포 워크플로가 SKETCHLAB_BASE=/sketchlab/ 로 빌드하고, 로컬은 기본값 "/" 그대로.
@@ -63,6 +117,7 @@ export default defineConfig({
     tailwindcss(),
     ...(httpsEnabled ? [basicSsl() as PluginOption] : []),
     pyodideAssets(),
+    penTuner(),
   ],
   // 코드 블록 작업자(jsWorker·pyWorker)는 ES 모듈 작업자
   worker: { format: "es" },

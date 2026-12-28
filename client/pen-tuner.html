@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SketchLab 펜 가중치 조정 (개발용)</title>
+    <style>
+      :root { color-scheme: light; --ink: #1f2328; --sub: #6a737d; --line: #e3e6ea; --accent: #2563eb; --bg: #f6f7f9; }
+      * { box-sizing: border-box; }
+      body { margin: 0; font: 14px/1.45 system-ui, "Pretendard", "Malgun Gothic", sans-serif; color: var(--ink); background: var(--bg); }
+      header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 16px; background: #fff; border-bottom: 1px solid var(--line); }
+      header h1 { font-size: 16px; margin: 0 8px 0 0; white-space: nowrap; }
+      .status { font-size: 12.5px; color: var(--sub); white-space: nowrap; }
+      .status b { color: #16a34a; }
+      .spacer { flex: 1; }
+      button { font: inherit; padding: 7px 14px; border-radius: 9px; border: 1px solid var(--line); background: #fff; cursor: pointer; white-space: nowrap; }
+      button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+      main { display: grid; grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); gap: 16px; padding: 16px; max-width: 1500px; margin: 0 auto; }
+      @media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); } }
+      .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+      .tabs button { padding: 6px 11px; font-size: 13px; }
+      .tabs button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+      .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px; min-width: 0; }
+      .row { display: grid; grid-template-columns: minmax(0, 1fr) 76px 28px; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid #f0f1f3; }
+      .row:last-child { border-bottom: none; }
+      .row label { font-weight: 600; font-size: 13.5px; overflow-wrap: anywhere; }
+      .row .hint { grid-column: 1 / -1; color: var(--sub); font-size: 12px; margin-top: -4px; word-break: keep-all; }
+      .row input[type="range"] { grid-column: 1 / -1; width: 100%; }
+      .row input[type="number"] { width: 76px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 7px; font: inherit; }
+      .row .reset { padding: 2px 0; width: 28px; border: none; background: transparent; color: var(--sub); }
+      .row.changed label::after { content: " •"; color: #ea580c; }
+      .preview svg { width: 100%; height: auto; display: block; background: #fff; border-radius: 10px; border: 1px solid var(--line); }
+      .preview h3, .card h3 { margin: 0 0 8px; font-size: 14px; }
+      .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 10px 0; }
+      .stat { background: var(--bg); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+      .stat small { display: block; color: var(--sub); font-size: 11.5px; }
+      .stat b { font-size: 16px; }
+      .hist { display: flex; align-items: flex-end; gap: 3px; height: 60px; margin-top: 6px; }
+      .hist span { flex: 1; background: var(--accent); border-radius: 3px 3px 0 0; min-height: 1px; }
+      .help { color: var(--sub); font-size: 12.5px; word-break: keep-all; }
+      .help code { background: var(--bg); padding: 1px 5px; border-radius: 5px; }
+      .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 9px 16px; border-radius: 10px; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+      .toast.on { opacity: 1; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>✏️ 펜 가중치 조정</h1>
+      <span class="status" id="status">연결 중…</span>
+      <span class="spacer"></span>
+      <button id="revert" title="json에 저장된 값으로 (태블릿도 같이)">저장된 값으로 되돌리기</button>
+      <button id="copy" title="지금 값을 JSON으로 복사">JSON 복사</button>
+      <button id="save" class="primary" title="src/ink/penTuning.json에 저장 → 앱의 기본값이 된다">저장 (앱 기본값으로)</button>
+    </header>
+    <main>
+      <section class="card">
+        <div class="tabs" id="tabs"></div>
+        <div id="params"></div>
+      </section>
+      <section style="display: grid; gap: 16px; align-content: start; min-width: 0">
+        <div class="card preview">
+          <h3>미리보기 — 앱과 같은 펜 엔진</h3>
+          <div id="specimen"></div>
+        </div>
+        <div class="card preview">
+          <h3>태블릿에서 방금 쓴 획 (지금 숫자로 다시 그림)</h3>
+          <div id="replay"><p class="help">태블릿 앱에서 아무 획이나 쓰면 여기에 나와요.</p></div>
+          <div class="stats" id="stats"></div>
+          <div class="help">필압 분포 (0 → 1)</div>
+          <div class="hist" id="hist"></div>
+        </div>
+        <div class="card help">
+          <h3 style="color: var(--ink)">쓰는 법</h3>
+          1. PC에서 <code>npm run dev</code> → 이 페이지 (<code>https://localhost:5173/pen-tuner.html</code>).<br />
+          2. 태블릿 Chrome에서 같은 서버의 앱 (<code>https://PC의 IP:5173</code>)을 열고 그 펜으로 써 보세요.<br />
+          3. 여기서 숫자를 움직이면 태블릿 화면의 획이 바로 바뀌어요 (이미 쓴 획도 다시 그려져요).<br />
+          4. 마음에 들면 <b>저장</b> — <code>client/src/ink/penTuning.json</code>에 써져서 앱의 기본값이 돼요. 저장 전에는 개발 서버를 끄면 사라져요.<br />
+          주황 점(•)은 저장된 값과 다른 숫자예요. ↺ 는 그 숫자만 저장된 값으로.
+        </div>
+      </section>
+    </main>
+    <div class="toast" id="toast"></div>
+    <script type="module" src="/src/tuner/tuner.ts"></script>
+  </body>
+</html>

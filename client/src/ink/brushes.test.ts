@@ -57,11 +57,11 @@ describe("펜 종류·선 모양", () => {
     expect(endH(taper)).toBeLessThan(endH(full) * 0.6);
   });
 
-  it("연필·브러시는 종이에 고정된 결(가리개) + 연필은 고른 투명도", () => {
+  it("연필은 종이에 고정된 결(가리개) + 고른 투명도, 수채화 미리보기는 맑게 (결은 다 그은 그림에서)", () => {
     const pencil = strokeAttrs({ tool: "pen", brush: "pencil", opacity: 0.65 });
     expect(pencil.mask).toBe("url(#sl-pencil-mask)");
     expect(pencil.opacity).toBe(0.65);
-    expect(strokeAttrs({ tool: "pen", brush: "brush", width: 20 }).mask).toBe("url(#sl-brush-mask)");
+    expect(strokeAttrs({ tool: "pen", brush: "brush", width: 20 }).mask).toBeUndefined();
     expect(strokeAttrs({ tool: "pen", brush: "ballpoint" }).mask).toBeUndefined();
   });
 

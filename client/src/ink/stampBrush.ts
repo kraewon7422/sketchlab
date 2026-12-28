@@ -417,13 +417,19 @@ function fillRibbon(ctx: CanvasRenderingContext2D, sm: ReadonlyArray<{ x: number
   for (const [x, y] of L) ctx.lineTo(x, y);
   for (let i = R.length - 1; i >= 0; i--) ctx.lineTo((R[i] as [number, number])[0], (R[i] as [number, number])[1]);
   ctx.closePath();
-  ctx.fill("nonzero");
-  // 둥근 끝 (겹쳐 칠해 이음새가 없게 같은 경로에 더한다)
-  ctx.beginPath();
+  // 둥근 끝도 같은 경로에 — 한 번에 칠해야 겹친 곳이 두 번 진해지지 않는다 (끝 구슬 방지).
+  // 원은 리본과 같은 방향으로 감아야 nonzero에서 겹친 곳이 구멍이 되지 않는다
+  let area = 0;
+  const ring = [...L, ...[...R].reverse()];
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i] as [number, number];
+    const b = ring[(i + 1) % ring.length] as [number, number];
+    area += a[0] * b[1] - b[0] * a[1];
+  }
   for (const k of [0, n - 1]) {
     const c = sm[k] as { x: number; y: number; r: number };
     ctx.moveTo(c.x + c.r, c.y);
-    ctx.arc(c.x, c.y, Math.max(0.05, c.r), 0, Math.PI * 2);
+    ctx.arc(c.x, c.y, Math.max(0.05, c.r), 0, Math.PI * 2, area < 0);
   }
   ctx.fill("nonzero");
 }
@@ -453,6 +459,14 @@ export function dwellSpots(points: readonly Point[], radius: number): Array<[num
   }
   if (cnt > 0) out.push([ax / cnt, ay / cnt, acc]);
   return out.filter((s) => s[2] > 40);
+}
+
+/** #RRGGBB → rgba (그라데이션 끝을 같은 색의 투명으로 — 검게 번지지 않게) */
+function colorAlpha(hex: string, a: number): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return hex;
+  const n = parseInt(m[1] as string, 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
 
 /** 수채화 획 한 장 */
@@ -501,9 +515,11 @@ function renderWatercolor(points: readonly Point[], brush: StampBrush, color: st
     for (const [x, y, ms] of dwellSpots(points, Math.max(1, width / 2))) {
       const f = Math.min(1, ms / Math.max(1, t.poolMs));
       const r = (width / 2) * (1 + t.poolAmount * f) * 1.1;
+      // 마른 물감 자국처럼 가운데보다 가장자리 고리가 진하다
       const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, color);
-      g.addColorStop(1, "rgba(0,0,0,0)");
+      g.addColorStop(0, colorAlpha(color, 0.55));
+      g.addColorStop(0.78, colorAlpha(color, 1));
+      g.addColorStop(1, colorAlpha(color, 0));
       ctx.globalAlpha = Math.min(0.9, t.poolAmount * f * 0.6);
       ctx.fillStyle = g;
       ctx.beginPath();

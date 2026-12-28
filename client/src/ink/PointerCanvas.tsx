@@ -1127,7 +1127,11 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
       prefixD = "";
       viewportStore.setState({ inking: true });
       livePrefixRef.current?.setAttribute("d", "");
-      liveTailRef.current?.setAttribute("d", strokeD([first], style));
+      // 연필 조각 엔진은 첫 점도 제 도장으로 그린다 — 벡터 점을 따로 찍으면 시작에 진한 점이 남는다
+      if (drawing.live) {
+        liveTailRef.current?.setAttribute("d", "");
+        drawing.live.update(drawing.points);
+      } else liveTailRef.current?.setAttribute("d", strokeD([first], style));
     };
 
     const onPointerMove = (event: PointerEvent): void => {

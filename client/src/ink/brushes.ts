@@ -239,8 +239,8 @@ export function inkFilterMarkup(): string {
 /** 이 획에 결 가리개가 필요한가 (점선·파선 연필 — 실선 연필·브러시는 도장 엔진이 결을 넣는다) */
 export function strokeMask(look: StrokeLook): string | undefined {
   if (look.tool !== "pen") return undefined;
+  // 수채화는 그리는 동안 맑은 물감 (결은 다 그은 그림에서 — 미리보기에 흰 티가 박히지 않게)
   if (look.brush === "pencil") return "url(#sl-pencil-mask)";
-  if (look.brush === "brush") return "url(#sl-brush-mask)";
   return undefined;
 }
 
@@ -262,7 +262,8 @@ export function strokeAttrs(look: StrokeLook): {
   }
   const mask = strokeMask(look);
   // 연필은 고른 투명도 (예전 연필 획은 0.82) · 수채화·가져온 브러시의 벡터 모양은 옅게
-  const opacity = look.brush === "pencil" ? (look.opacity ?? 0.82) : look.brush === "brush" || look.brush === "custom" ? 0.55 : undefined;
+  const opacity =
+    look.brush === "pencil" ? (look.opacity ?? 0.82) : look.brush === "brush" ? Math.min(0.9, tuning().brush.coreAlpha + 0.1) : look.brush === "custom" ? 0.55 : undefined;
   const extra = { ...(opacity !== undefined ? { opacity } : {}), ...(mask ? { mask } : {}) };
   if (isLineDrawn(look)) {
     const w = (look.width ?? 2.6) * sizeScale(look);
