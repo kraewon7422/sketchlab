@@ -1,10 +1,12 @@
 import { memo, useEffect, useMemo, useState } from "react";
 import { useStore } from "zustand";
-import { ink, theme } from "../render/theme";
+import { ink, penOpts, theme } from "../render/theme";
 import { viewportStore } from "../store/viewport";
 import { BUILTIN, customBrush, useBrushes } from "./brushLibrary";
-import { isRasterBrush, strokeAttrs, strokeD } from "./brushes";
+import { isRasterBrush, sizeScale, strokeAttrs, strokeD } from "./brushes";
 import { renderStampStroke } from "./stampBrush";
+import { useTuningVersion } from "./penTuning";
+import { usesPressure } from "./brushes";
 import type { InkItem, Stroke } from "./types";
 
 /**
@@ -24,13 +26,35 @@ export const InkItemView = memo(function InkItemView({ item }: { item: InkItem }
   );
 });
 
-/** 획 묶음 그리기 — 잉크 그룹과, 인식된 객체의 원본(교체 애니메이션·미지원 kind)이 같이 쓴다. */
+/**
+ * 획 묶음 그리기 — 잉크 그룹과, 인식된 객체의 원본(교체 애니메이션·미지원 kind)이 같이 쓴다.
+ *
+ * 형광펜: 같은 색·투명도로 이어 그은 형광펜 획은 한 <g opacity>에 불투명하게 담는다 — 겹친 곳이
+ * 두 번 진해지지 않는다 (굿노트·삼성노트처럼 한 번 칠한 것처럼 보인다).
+ */
 export function InkStrokes({ strokes }: { strokes: readonly Stroke[] }) {
+  useTuningVersion(); // 조정 페이지에서 가중치를 바꾸면 다시
+  const runs: Array<{ key: string; hl: boolean; strokes: Stroke[] }> = [];
+  for (const s of strokes) {
+    const hl = s.tool === "highlighter";
+    const key = hl ? `h|${s.color ?? ""}|${s.opacity ?? ""}` : "p";
+    const last = runs[runs.length - 1];
+    if (last && hl && last.hl && last.key === key) last.strokes.push(s);
+    else runs.push({ key, hl, strokes: [s] });
+  }
   return (
     <g>
-      {strokes.map((stroke) => (
-        <StrokeView key={stroke.id} stroke={stroke} />
-      ))}
+      {runs.map((run) =>
+        run.hl ? (
+          <g key={(run.strokes[0] as Stroke).id} opacity={run.strokes[0]?.opacity ?? penOpts.highlightOpacity} style={{ mixBlendMode: "multiply" }}>
+            {run.strokes.map((stroke) => (
+              <VectorStrokeView key={stroke.id} stroke={stroke} solid />
+            ))}
+          </g>
+        ) : (
+          run.strokes.map((stroke) => <StrokeView key={stroke.id} stroke={stroke} />)
+        ),
+      )}
     </g>
   );
 }
@@ -58,17 +82,34 @@ function useSettledBucket(): number {
 
 const RasterStrokeView = memo(function RasterStrokeView({ stroke }: { stroke: Stroke }) {
   const bucket = useSettledBucket();
+  const tv = useTuningVersion();
   useBrushes(); // 가져온 브러시가 바뀌면 다시
   const [tick, setTick] = useState(0);
   const brush = stroke.brush === "custom" ? customBrush(stroke.stamp) : BUILTIN[stroke.brush ?? ""];
   const dpr = typeof window === "undefined" ? 1 : Math.min(2, window.devicePixelRatio || 1);
   const r = useMemo(
-    () => (brush ? renderStampStroke(stroke.points, brush, stroke.color ?? theme.color.ink, stroke.width ?? ink.width, stroke.brush === "pencil" ? (stroke.opacity ?? 0.9) : 1, bucket * dpr * 1.5, hashId(stroke.id), () => setTick((n) => n + 1)) : null),
+    () => (brush ? renderStampStroke(stroke.points, brush, stroke.color ?? theme.color.ink, (stroke.width ?? ink.width) * sizeScale(stroke), 1, bucket * dpr * 1.5, hashId(stroke.id), () => setTick((n) => n + 1), usesPressure(stroke)) : null),
+    // brush는 가중치에서 매번 새로 만든다 — 가중치 판(tv)으로 다시 그릴지 정한다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [stroke, brush, bucket, dpr, tick],
+    [stroke, stroke.brush, stroke.stamp, bucket, dpr, tick, tv],
   );
   if (!r) return <VectorStrokeView stroke={stroke} />;
-  return <image href={r.url} x={r.x} y={r.y} width={r.w} height={r.h} preserveAspectRatio="none" style={brush?.wet ? { mixBlendMode: "multiply" } : undefined} />;
+  const opacity = stroke.brush === "pencil" ? (stroke.opacity ?? 0.9) : undefined;
+  // 방금 다 그은 수채화는 물이 번지듯 잠깐 나타난다 (다시 그릴 때는 안 함)
+  const fresh = !!brush?.wet && Date.now() - stroke.endedAt < 1500;
+  return (
+    <image
+      href={r.url}
+      x={r.x}
+      y={r.y}
+      width={r.w}
+      height={r.h}
+      preserveAspectRatio="none"
+      {...(opacity !== undefined ? { opacity } : {})}
+      className={fresh ? "sl-wet-dry" : undefined}
+      style={brush?.wet ? { mixBlendMode: "multiply" } : undefined}
+    />
+  );
 });
 
 const StrokeView = memo(function StrokeView({ stroke }: { stroke: Stroke }) {
@@ -76,10 +117,14 @@ const StrokeView = memo(function StrokeView({ stroke }: { stroke: Stroke }) {
   return <VectorStrokeView stroke={stroke} />;
 });
 
-const VectorStrokeView = memo(function VectorStrokeView({ stroke }: { stroke: Stroke }) {
+const VectorStrokeView = memo(function VectorStrokeView({ stroke, solid }: { stroke: Stroke; solid?: boolean }) {
   // 외곽선 하나짜리 매끈한 획 (smoothOutline.ts) — 펜 종류·선 모양은 brushes.ts
+  // solid: 형광펜 묶음 안 — 투명도·곱하기는 묶음(<g>)이 한 번에
+  useTuningVersion();
   const look = { ...stroke, width: stroke.width ?? ink.width };
-  const { mixBlendMode, ...attrs } = strokeAttrs(look);
+  const { mixBlendMode: blend, opacity: op, ...attrs } = strokeAttrs(look);
+  const mixBlendMode = solid ? undefined : blend;
+  if (!solid && op !== undefined) (attrs as { opacity?: number }).opacity = op;
   return (
     <path
       d={strokeD(stroke.points, look)}

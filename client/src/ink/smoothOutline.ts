@@ -53,7 +53,8 @@ function dot(x: number, y: number, r: number): string {
 
 /** 중심선 보간 (centripetal Catmull-Rom — 점 간격이 고르지 않아도 고리·오버슈트가 안 생긴다) */
 function densify(points: readonly Point[], half: number, spacing: number, pressure?: (p: number) => number): Sample[] {
-  const R = (p: number) => (pressure ? half * pressure(p < 0 ? 0 : p > 1 ? 1 : p) : radiusAt(p, half));
+  // 펜마다 준 필압 함수는 제 범위를 스스로 다룬다 (만년필은 1을 넘는 굵기 배율이 들어온다)
+  const R = (p: number) => (pressure ? half * Math.max(0, pressure(p)) : radiusAt(p, half));
   const n = points.length;
   const P = (i: number) => points[Math.max(0, Math.min(n - 1, i))] as Point;
   const out: Sample[] = [];
@@ -169,7 +170,7 @@ export function smoothStrokePath(points: readonly Point[], options: SmoothOption
   const half = options.baseWidth / 2;
   const first = points[0];
   if (!first) return "";
-  if (points.length === 1) return dot(first.x, first.y, radiusAt(first.p, half));
+  if (points.length === 1) return dot(first.x, first.y, (options.pressure ? half * Math.max(0, options.pressure(first.p)) : radiusAt(first.p, half)));
 
   const dense = densify(points, half, options.spacing ?? Math.min(1.5, Math.max(0.08, half * 0.5)), options.pressure);
   if (options.taper && dense.length > 2) {
@@ -192,7 +193,7 @@ export function smoothStrokePath(points: readonly Point[], options: SmoothOption
     });
   }
   if (dense.length < 2) {
-    const a = dense[0] ?? { x: first.x, y: first.y, r: radiusAt(first.p, half) };
+    const a = dense[0] ?? { x: first.x, y: first.y, r: (options.pressure ? half * Math.max(0, options.pressure(first.p)) : radiusAt(first.p, half)) };
     return dot(a.x, a.y, a.r);
   }
 
@@ -230,4 +231,11 @@ export function centerlinePath(points: readonly Point[]): string {
   if (points.length === 1) return `M${r2(first.x)},${r2(first.y)}l0.01,0`;
   const dense = densify(points, 1, 2);
   return `M${dense.map((d) => `${r2(d.x)},${r2(d.y)}`).join("L")}`;
+}
+
+/** 촘촘한 중심선 + 자리마다 반지름 (수채화 엔진이 외곽선을 직접 흔들어 그릴 때) */
+export function outlineSamples(points: readonly Point[], options: SmoothOptions): Array<{ x: number; y: number; r: number }> {
+  const half = options.baseWidth / 2;
+  if (points.length === 0) return [];
+  return densify(points, half, options.spacing ?? Math.min(1.5, Math.max(0.08, half * 0.5)), options.pressure);
 }

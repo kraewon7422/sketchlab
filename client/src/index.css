@@ -207,3 +207,11 @@ nav[aria-label="도구"]::-webkit-scrollbar {
     animation: none;
   }
 }
+
+/* 방금 다 그은 수채화 — 물이 번지며 마르듯 잠깐 옅었다가 제 색으로 (InkLayer RasterStrokeView) */
+@keyframes sl-wet-dry {
+  from { opacity: 0.5; filter: blur(0.6px); }
+  to { opacity: 1; filter: none; }
+}
+.sl-wet-dry { animation: sl-wet-dry 0.45s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .sl-wet-dry { animation: none; } }

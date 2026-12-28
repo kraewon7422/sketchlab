@@ -1,7 +1,7 @@
 import JSZip from "jszip";
 import { createStore } from "zustand/vanilla";
 import { useStore } from "zustand";
-import { PENCIL, WATERCOLOR, type StampBrush } from "./stampBrush";
+import { pencilBrush, watercolorBrush, type StampBrush } from "./stampBrush";
 
 /**
  * 내 브러시 — 인터넷에서 받은 브러시를 가져와 펜으로 쓴다.
@@ -14,7 +14,15 @@ import { PENCIL, WATERCOLOR, type StampBrush } from "./stampBrush";
 const KEY = "sketchlab.brushes";
 const MAX = 24;
 
-export const BUILTIN: Record<string, StampBrush> = { pencil: PENCIL, brush: WATERCOLOR };
+/** 기본 브러시 — 가중치(penTuning)가 바뀌면 그 값으로 (읽을 때마다 새로 만든다) */
+export const BUILTIN: Record<string, StampBrush> = {
+  get pencil() {
+    return pencilBrush();
+  },
+  get brush() {
+    return watercolorBrush();
+  },
+};
 
 function load(): StampBrush[] {
   try {

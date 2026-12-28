@@ -46,6 +46,11 @@ export interface Stroke {
   opacity?: number;
   /** 가져온 브러시 id (brush = "custom") — ink/brushLibrary.ts */
   stamp?: string;
+  /** 필압 받기 (없으면 예전 규칙: 볼펜은 고른 굵기, 나머지 펜은 필압) — brushes.usesPressure */
+  pressure?: boolean;
+  /** 영역 지우개로 잘린 끝 — 그쪽 끝은 가늘어지지 않는다 */
+  cutStart?: boolean;
+  cutEnd?: boolean;
 }
 
 export interface InkItem {

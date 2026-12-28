@@ -1,6 +1,6 @@
 import { Plus, Trash2, X } from "lucide-react";
 import { useRef, useState, type ReactElement } from "react";
-import { HIGHLIGHT_BRUSHES, hasLineStyles, LINE_STYLES, PEN_BRUSHES, strokeAttrs, strokeD, type StrokeLook } from "../ink/brushes";
+import { HIGHLIGHT_BRUSHES, hasLineStyles, LINE_CHOICES, PEN_BRUSHES, strokeAttrs, strokeD, type LineChoice, type StrokeLook } from "../ink/brushes";
 import type { Point } from "../ink/types";
 import { theme } from "../render/theme";
 import { currentStrokeStyle, levelToWidth, penStore, usePen, widthToLevel, type PenPreset } from "../store/pen";
@@ -11,7 +11,8 @@ import { importBrushFile, removeBrush, useBrushes } from "../ink/brushLibrary";
  * 펜·형광펜 옵션 패널 (도구 레일에서 펜/형광펜을 한 번 더 누르면 열린다) — 삼성노트 펜 패널 차례 그대로:
  *   펜 그림 다섯 (만년필 · 캘리그래피 펜 · 펜 · 연필 · 브러시) / 형광펜: 둥근 촉 · 사각 촉
  *   굵기 1~100 · (연필·형광펜) 투명도
- *   (펜·연필) 선 모양: 실선 · 끝이 가는 선 · 파선 · 점선
+ *   (펜·연필) 선 모양: 굵기 일정(필압 안 받음) · 필압 받기 · 긴 점선 · 짧은 점선
+ *   (만년필·캘리그래피·브러시) 필압 받기 스위치
  *   직선 자동 보정 · 손글씨 자동 정리(AI, 기본 끔)
  *   색 판 (4줄 × 8 + 최근 색 · 스포이트 · 직접 고르기)
  *   즐겨찾는 펜 (+ 지금 펜 저장 · 🗑 빼기)
@@ -31,7 +32,9 @@ function StrokeSample({ look, w, h, points }: { look: StrokeLook; w: number; h: 
   );
 }
 
-const presetLook = (pr: PenPreset): StrokeLook => ({ tool: pr.kind, color: pr.color, width: pr.width, brush: pr.brush, line: pr.line, opacity: pr.opacity });
+const presetLook = (pr: PenPreset): StrokeLook => ({ tool: pr.kind, color: pr.color, width: pr.width, brush: pr.brush, line: pr.line, opacity: pr.opacity, pressure: pr.pressure });
+/** 필압 단추 그림: 살살 → 꾹 → 살살 (삼성노트 단추처럼 가운데가 굵은 선) */
+const swell = (w: number, y: number): Point[] => Array.from({ length: 24 }, (_, i) => ({ x: 10 + (i * (w - 20)) / 23, y, p: 0.08 + 0.9 * Math.sin((i / 23) * Math.PI), t: i * 12 }));
 const flat = (w: number, y: number): Point[] => [
   { x: 10, y, p: 0.5, t: 0 },
   { x: w - 10, y, p: 0.5, t: 8 },
@@ -62,7 +65,7 @@ export function PenOptions(): ReactElement {
 
   // 지금 펜과 같은 즐겨찾기 (선반에서 표시)
   const isCurrent = (pr: PenPreset) =>
-    pr.kind === pen.kind && pr.color === current && Math.abs(pr.width - style.width) < 0.05 && (pr.brush ?? (pr.kind === "pen" ? "ballpoint" : "round")) === style.brush && (pr.line ?? "solid") === style.line;
+    pr.kind === pen.kind && pr.color === current && Math.abs(pr.width - style.width) < 0.05 && (pr.brush ?? (pr.kind === "pen" ? "ballpoint" : "round")) === style.brush && (pr.line ?? "solid") === style.line && (pr.kind === "highlighter" || pr.pressure === undefined || pr.pressure === style.pressure);
 
   return (
     <div style={{ display: "grid", gap: 14 }}>
@@ -102,15 +105,30 @@ export function PenOptions(): ReactElement {
         />
       )}
 
-      {/* 선 모양 (펜·연필) */}
+      {/* 선 모양 (펜·연필): 굵기 일정 · 필압 받기 · 긴 점선 · 짧은 점선 (삼성노트) */}
       {!highlighter && hasLineStyles(style.brush) && (
         <div role="radiogroup" aria-label="선 모양" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-          {LINE_STYLES.map(([k, label]) => (
-            <button key={k} type="button" role="radio" aria-checked={style.line === k} aria-label={label} title={label} onClick={() => set({ penLine: k })} style={pill(style.line === k)}>
-              <StrokeSample look={{ tool: "pen", brush: style.brush, width: 3.2, line: k, color: theme.color.ink, ...(style.opacity !== undefined ? { opacity: style.opacity } : {}) }} w={100} h={12} points={flat(100, 6)} />
-            </button>
-          ))}
+          {LINE_CHOICES.map(([k, label]) => {
+            const chosen: LineChoice = style.line === "dashed" ? "dashed" : style.line === "dotted" ? "dotted" : style.pressure ? "pressure" : "even";
+            const brush = pen.penBrush;
+            const pick = (c: LineChoice) =>
+              c === "dashed" || c === "dotted" ? set({ penLine: c }) : set({ penLine: "solid", penPressure: { ...pen.penPressure, [brush]: c === "pressure" } });
+            return (
+              <button key={k} type="button" role="radio" aria-checked={chosen === k} aria-label={label} title={label} onClick={() => pick(k)} style={pill(chosen === k)}>
+                <StrokeSample
+                  look={{ tool: "pen", brush: style.brush === "pencil" ? "ballpoint" : style.brush, width: 3.2, line: k === "dashed" || k === "dotted" ? k : "solid", pressure: k === "pressure", color: theme.color.ink }}
+                  w={100}
+                  h={12}
+                  points={k === "pressure" ? swell(100, 6) : flat(100, 6)}
+                />
+              </button>
+            );
+          })}
         </div>
+      )}
+      {/* 필압 받기 (만년필·캘리그래피·브러시) */}
+      {!highlighter && !hasLineStyles(style.brush) && (
+        <Switch label="필압 받기" hint="끄면 세게 눌러도 굵기가 일정해요" checked={style.pressure ?? true} onChange={(v) => set({ penPressure: { ...pen.penPressure, [pen.penBrush]: v } })} />
       )}
 
       <Switch label="직선 자동 보정" checked={highlighter ? pen.straightHighlight : pen.straightPen} onChange={(v) => set(highlighter ? { straightHighlight: v } : { straightPen: v })} />
@@ -131,7 +149,7 @@ export function PenOptions(): ReactElement {
                   set(
                     pr.kind === "highlighter"
                       ? { kind: "highlighter", highlightColor: pr.color, highlightWidth: pr.width, highlightBrush: pr.brush === "chisel" ? "chisel" : "round", ...(pr.opacity !== undefined ? { highlightOpacity: pr.opacity } : {}) }
-                      : { kind: "pen", penColor: pr.color, penWidth: pr.width, penBrush: pr.brush && pr.brush !== "round" && pr.brush !== "chisel" ? pr.brush : "ballpoint", penLine: pr.line ?? "solid", ...(pr.brush === "pencil" && pr.opacity !== undefined ? { pencilOpacity: pr.opacity } : {}) },
+                      : { kind: "pen", penColor: pr.color, penWidth: pr.width, penBrush: pr.brush && pr.brush !== "round" && pr.brush !== "chisel" ? pr.brush : "ballpoint", penLine: pr.line === "dashed" || pr.line === "dotted" ? pr.line : "solid", ...(pr.brush === "pencil" && pr.opacity !== undefined ? { pencilOpacity: pr.opacity } : {}), ...(pr.pressure !== undefined ? { penPressure: { ...pen.penPressure, [pr.brush && pr.brush !== "round" && pr.brush !== "chisel" ? pr.brush : "ballpoint"]: pr.pressure } } : {}) },
                   )
                 }
                 style={{ ...pill(isCurrent(pr)), width: "100%", height: 40, borderRadius: 10 }}
@@ -157,7 +175,7 @@ export function PenOptions(): ReactElement {
           disabled={pen.presets.length >= 12}
           onClick={() =>
             set({
-              presets: [...pen.presets, { kind: pen.kind, color: current, width: style.width, brush: style.brush, ...(style.line !== "solid" ? { line: style.line } : {}), ...(style.opacity !== undefined ? { opacity: style.opacity } : {}) }],
+              presets: [...pen.presets, { kind: pen.kind, color: current, width: style.width, brush: style.brush, ...(style.line !== "solid" ? { line: style.line } : {}), ...(style.opacity !== undefined ? { opacity: style.opacity } : {}), ...(pen.kind === "pen" && style.pressure !== undefined ? { pressure: style.pressure } : {}) }],
             })
           }
           style={{ ...pill(false), color: theme.color.ink, opacity: pen.presets.length >= 12 ? 0.4 : 1 }}

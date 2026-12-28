@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { debugLog } from "../debug";
 import { ObjectItemView } from "../render/Shape2DView";
-import { ink, penOpts, theme, viewport } from "../render/theme";
+import { ink, theme, viewport } from "../render/theme";
 import { createStroke, sessionStore, useSession } from "../store/session";
 import { selectionUi } from "../store/selectionUi";
 import { moveView, settleView, viewportStore } from "../store/viewport";
@@ -22,9 +22,13 @@ import { IR_VERSION } from "@sketchlab/shared";
 import { primitivePolyline } from "../render/shape2dGeometry";
 import { markFresh } from "../render/Shape2DView";
 import { distance, toWorld, zoomAbout, type View } from "./geometry";
-import { simplifyEpsilonAt, simplifyRDP } from "./simplify";
+import { simplifyRDP, simplifyStroke } from "./simplify";
+import { createPressureFilter, guardStrokeEnd } from "./inputFilter";
+import { reportStroke, tuning } from "./penTuning";
+import { createLiveStamp } from "./stampBrush";
+import { BUILTIN, customBrush } from "./brushLibrary";
 import { snapShape } from "./holdShape";
-import { FLICK_MAX, fountainDynamics, fountainOutlineD, isLineDrawn, strokeAttrs, strokeD, inkFilterMarkup } from "./brushes";
+import { flickMax, fountainDynamics, fountainOutlineD, isLineDrawn, isRasterBrush, sizeScale, strokeAttrs, strokeD, inkFilterMarkup } from "./brushes";
 import { createPalmRejector } from "./palmRejection";
 import type { InkItem, Point } from "./types";
 
@@ -81,6 +85,8 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
   const livePrefixRef = useRef<SVGPathElement>(null);
   /** 끝부분(최근 점 + 예측 점) — 매 프레임 다시 만든다 */
   const liveTailRef = useRef<SVGPathElement>(null);
+  /** 그리는 중인 연필·브러시 그림 조각 (stampBrush.createLiveStamp) */
+  const liveRasterRef = useRef<SVGGElement>(null);
   const lassoRef = useRef<SVGPathElement>(null);
   const shapeRef = useRef<SVGPathElement>(null);
   const tapeRef = useRef<SVGPathElement>(null);
@@ -161,6 +167,10 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
       k: number;
       /** 멈춰서 반듯해진 도형 (삼성노트처럼 잉크 그대로) — 떼면 이 점들로 저장 */
       snap?: Point[] | undefined;
+      /** 필압 다듬기 (inputFilter.ts) */
+      pfilter: ReturnType<typeof createPressureFilter>;
+      /** 연필·가져온 브러시: 다 그은 획과 같은 도장 엔진으로 그리는 중 (stampBrush.createLiveStamp) */
+      live: ReturnType<typeof createLiveStamp>;
     } | null = null;
     /** 지우개 드래그 중인 포인터 */
     let erasingPointerId: number | null = null;
@@ -569,7 +579,8 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
       g.setAttribute("fill", a.fill);
       g.setAttribute("opacity", String(a.opacity ?? 1));
       g.style.mixBlendMode = a.mixBlendMode ?? "";
-      if (a.mask) g.setAttribute("mask", a.mask);
+      // 연필·가져온 브러시 조각은 결을 스스로 넣는다 — 묶음 가리개를 또 씌우지 않는다
+      if (a.mask && !(isRasterBrush(style) && style.brush !== "brush")) g.setAttribute("mask", a.mask);
       else g.removeAttribute("mask");
       for (const [attr, v] of [
         ["stroke", a.stroke],
@@ -618,7 +629,8 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
         y,
         // 필압 미지원 입력은 0을 준다. 그대로 쓰면 획이 사라지므로 중간값으로 대체.
         // 형광펜은 필압과 무관하게 일정한 굵기 (형광펜다움)
-        p: drawingHighlighter() ? 0.5 : event.pressure > 0 ? event.pressure : 0.5,
+        // 펜이 닿는 순간 필압 0이 오면 살짝 (perfect-freehand의 첫 필압 0.25) — 필터가 곧 실제 값으로 맞춘다
+        p: drawingHighlighter() ? 0.5 : event.pressure > 0 ? event.pressure : event.pointerType === "pen" ? 0.25 : 0.5,
         t: event.timeStamp - startedAt,
       };
     };
@@ -658,6 +670,9 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
           if (!snapped) return;
           drawing.held = true;
           drawing.snap = snapped.points;
+          // 연필 조각은 걷고, 반듯한 도형은 벡터로 보여 준다
+          drawing.live?.clear();
+          drawing.live = null;
           livePrefixRef.current?.setAttribute("d", "");
           liveTailRef.current?.setAttribute("d", strokeD(snapped.points, drawing.style));
           navigator.vibrate?.(8);
@@ -701,14 +716,20 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
       // 만년필: 굵기 흐름(속도·필압 저역 필터)은 처음부터 이어서 계산하고(산수라 싸다), 비싼 외곽선만 조각으로
       const fountain = look.tool === "pen" && look.brush === "fountain" && look.line !== "thin";
       const all = predicted.length > 0 ? [...pts, ...predicted] : pts;
-      const src = fountain ? fountainDynamics(all) : all;
+      // 연필·가져온 브러시: 도장 엔진 조각 (벡터 경로는 비워 둔다)
+      if (drawing.live && !drawing.snap) {
+        drawing.live.update(pts);
+        return;
+      }
+      const src = fountain ? fountainDynamics(all, look) : all;
       const outline = (seg: readonly Point[]) => (fountain ? fountainOutlineD(seg, look) : strokeD(seg, look));
       // 끝이 가늘어지는 구간(만년필 FLICK_MAX)은 굳히지 않는다 — 계속 쓰면 그 자리는 다시 굵어진다
       let freezable = pts.length - TAIL_OVERLAP;
       if (fountain) {
         let run = 0;
         let i = pts.length - 1;
-        while (i > 0 && run < FLICK_MAX) {
+        const fm = flickMax();
+        while (i > 0 && run < fm) {
           run += distance((pts[i] as Point).x, (pts[i] as Point).y, (pts[i - 1] as Point).x, (pts[i - 1] as Point).y);
           i--;
         }
@@ -741,6 +762,12 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
       }
       livePrefixRef.current?.setAttribute("d", "");
       liveTailRef.current?.setAttribute("d", "");
+      // 연필 조각은 저장된 그림이 화면에 나온 뒤(두 프레임 뒤)에 걷는다 — 그 사이 깜빡이지 않게
+      const layer = liveRasterRef.current;
+      if (layer && layer.childNodes.length > 0) {
+        const old = [...layer.childNodes];
+        requestAnimationFrame(() => requestAnimationFrame(() => old.forEach((n) => n.parentNode === layer && layer.removeChild(n))));
+      }
       frozenUpTo = 0;
       prefixD = "";
       if (viewportStore.getState().inking) viewportStore.setState({ inking: false });
@@ -1061,11 +1088,13 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
       const startedAt = event.timeStamp;
       const style = currentStrokeStyle();
       // 줄 길이는 화면 기준 px — 확대해도 손에 느껴지는 보정이 같게
-      const stabilizer = createStabilizer((penStore.getState().smoothing * penOpts.stabilizeMaxPx) / view().k, view().k);
+      const stabilizer = createStabilizer((penStore.getState().smoothing * tuning().input.stabilizeMaxPx) / view().k, view().k);
+      const pfilter = createPressureFilter();
       rawSeen = false;
       drawing = null;
       const raw = sample(event, startedAt);
       if (!raw) return;
+      if (style.tool === "pen") raw.p = pfilter.push(raw.p);
       const first = stabilizer.push(raw) ?? raw;
 
       capture(event.pointerId);
@@ -1081,7 +1110,15 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
         anchor: first,
         held: false,
         k: view().k,
+        pfilter,
+        live: null,
       };
+      // 연필·가져온 브러시는 다 그은 획과 같은 도장 엔진으로 그린다 (떼는 순간 모양이 바뀌지 않게)
+      if (isRasterBrush(style) && style.brush !== "brush" && liveRasterRef.current) {
+        const b = style.brush === "custom" ? customBrush(style.stamp) : BUILTIN[style.brush];
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        if (b) drawing.live = createLiveStamp(b, style.color, style.width * sizeScale(style), view().k * dpr, liveRasterRef.current, style.pressure ?? true);
+      }
       armHold();
       armLongPress(event);
 
@@ -1184,7 +1221,7 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
           const ahead = Math.hypot(px, py);
           if (step > 0 && ahead > 0 && sx * px + sy * py > 0) {
             const f = Math.min(1, step / ahead);
-            predicted.push({ ...point, x: tip.x + px * f, y: tip.y + py * f });
+            predicted.push({ ...point, x: tip.x + px * f, y: tip.y + py * f, p: tip.p });
           }
         }
       }
@@ -1214,6 +1251,7 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
       for (const raw of samples) {
         const real = sample(raw, drawing.startedAt);
         if (!real) continue;
+        if (drawing.style.tool === "pen") real.p = drawing.pfilter.push(real.p);
         drawing.lastRaw = real;
         const point = drawing.stabilizer.push(real);
         if (!point) continue; // 줄이 느슨함 — 떨림이라 선을 움직이지 않는다
@@ -1273,7 +1311,12 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
       // 직선 자동 보정이 켜져 있고 거의 곧게 그었으면 곧은 선으로 (필압 변화는 남기려고 단순화는 건너뛴다)
       const straight = captured.style.straight && !captured.held ? straightenStroke(captured.points) : null;
       // 줄이는 허용 오차는 "화면에서" 0.6px — 1000 % 확대해 쓴 글씨가 손을 떼는 순간 각지지 않게
-      const simplified = straight ?? simplifyRDP(captured.points, simplifyEpsilonAt(captured.k));
+      // 떼기 직전 뚝 떨어진 필압 받치기 → 모양·필압·시각을 함께 지키며 점 줄이기 (쓰는 동안 본 굵기 그대로)
+      const guarded = captured.style.tool === "pen" ? guardStrokeEnd(captured.points) : captured.points;
+      reportStroke(guarded, captured.style, captured.pointerType);
+      const isFountain = captured.style.tool === "pen" && captured.style.brush === "fountain";
+      const simplified =
+        straight ?? (isFountain ? simplifyStroke(guarded, captured.k, flickMax(), fountainDynamics(guarded, captured.style).map((p) => p.p)) : simplifyStroke(guarded, captured.k));
       if (simplified.length > 0) {
         // 형광펜 획은 형광펜 획끼리만 묶인다 (session.addStroke) — ✨로 형광펜 도형으로 정리된다
         const groupId = sessionStore.getState().addStroke(createStroke(simplified, Date.now(), captured.style), { newGroup: captured.held });
@@ -1447,6 +1490,7 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
       <g ref={livePathRef} fill={theme.color.ink} data-export-skip>
         <path ref={livePrefixRef} fillRule="nonzero" shapeRendering="geometricPrecision" />
         <path ref={liveTailRef} fillRule="nonzero" shapeRendering="geometricPrecision" />
+        <g ref={liveRasterRef} />
       </g>
       {/* 도형 도구 미리보기 */}
       <path ref={shapeRef} fill="none" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" data-export-skip />

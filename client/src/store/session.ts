@@ -463,16 +463,36 @@ export const sessionStore: StoreApi<SessionState> = createStore<SessionState>((s
                 kept.push(s);
                 continue;
               }
-              const pieces = cutStroke(s.points, x, y, radius + (s.width ?? 2.6) / 2);
+              const reach = radius + strokeHalfWidth(s);
+              if (!nearBox(s.bbox, x, y, reach)) {
+                kept.push(s);
+                continue;
+              }
+              const pieces = cutStroke(s.points, x, y, reach);
               if (pieces === null) {
                 kept.push(s);
                 continue;
               }
               removed += 1;
-              for (const pts of pieces) kept.push({ ...s, id: newId("s"), points: pts, bbox: bboxOfPoints(pts) });
+              const first = s.points[0];
+              const last = s.points[s.points.length - 1];
+              for (const pts of pieces) {
+                // 잘린 끝은 가늘어지지 않게 (만년필 튕김·끝이 가는 선이 자른 자리마다 생기지 않도록)
+                const cutStart = pts[0] !== first || !!s.cutStart;
+                const cutEnd = pts[pts.length - 1] !== last || !!s.cutEnd;
+                const { cutStart: _a, cutEnd: _b, ...rest } = s;
+                void _a;
+                void _b;
+                kept.push({ ...rest, id: newId("s"), points: pts, bbox: bboxOfPoints(pts), ...(cutStart ? { cutStart: true } : {}), ...(cutEnd ? { cutEnd: true } : {}) });
+              }
             }
           } else {
-            kept = item.strokes.filter((s) => !strokeOk(s) || distanceToPolyline(x, y, s.points) > radius);
+            // 지우개 원이 획의 "칠해진 가장자리"에 닿으면 (굵은 형광펜은 가운데 선까지 가지 않아도)
+            kept = item.strokes.filter((s) => {
+              if (!strokeOk(s)) return true;
+              const reach = radius + strokeHalfWidth(s);
+              return !nearBox(s.bbox, x, y, reach) || distanceToPolyline(x, y, s.points) > reach;
+            });
             removed += item.strokes.length - kept.length;
           }
 
@@ -580,11 +600,24 @@ export function __resetSession(): void {
   });
 }
 
+/** 지우개가 닿았다고 볼 획의 반폭 (월드 px) — 굵은 형광펜·필압 펜도 칠해진 가장자리부터 */
+export function strokeHalfWidth(s: Stroke): number {
+  const w = s.width ?? (s.tool === "highlighter" ? 19 : 2.6);
+  // 필압 펜은 세게 누르면 기본 굵기보다 굵어진다 (만년필 최대 ≈ 1.8배) — 약간 넉넉히
+  const k = s.tool === "highlighter" ? 1 : s.brush === "fountain" || s.brush === "brush" ? 1.4 : s.brush === "calligraphy" ? 1.8 : 1.15;
+  return (w * k) / 2;
+}
+
+/** 상자 근처인가 (먼 획은 자세히 재지 않는다) */
+function nearBox(b: Stroke["bbox"], x: number, y: number, r: number): boolean {
+  return x >= b.minX - r && x <= b.maxX + r && y >= b.minY - r && y <= b.maxY + r;
+}
+
 /** 스트로크를 만든다. 컴포넌트와 테스트가 같은 경로를 쓰도록 여기 둔다. */
 export function createStroke(
   points: Stroke["points"],
   endedAt: number,
-  style?: { tool: Stroke["tool"]; color: string; width: number; brush?: Stroke["brush"]; line?: Stroke["line"]; opacity?: Stroke["opacity"]; stamp?: string | undefined },
+  style?: { tool: Stroke["tool"]; color: string; width: number; brush?: Stroke["brush"]; line?: Stroke["line"]; opacity?: Stroke["opacity"]; stamp?: string | undefined; pressure?: boolean | undefined },
 ): Stroke {
   return {
     id: newId("stroke"),
@@ -598,6 +631,7 @@ export function createStroke(
     ...(style?.line && style.line !== "solid" ? { line: style.line } : {}),
     ...(style?.opacity !== undefined ? { opacity: style.opacity } : {}),
     ...(style?.brush === "custom" && style.stamp ? { stamp: style.stamp } : {}),
+    ...(style?.pressure !== undefined && style.tool === "pen" ? { pressure: style.pressure } : {}),
   };
 }
 

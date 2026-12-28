@@ -1,3 +1,4 @@
+import { tuning } from "./penTuning";
 import type { Point } from "./types";
 
 /**
@@ -16,8 +17,7 @@ import type { Point } from "./types";
  * 줄 길이만큼 선이 늦게 따라오므로, 펜을 뗄 때 마지막 실제 점까지 이어 준다 (finish).
  */
 
-/** 이 화면 속도(px/ms) 이상이면 보정을 끈다 — 빠른 필기 ≈ 1~3 px/ms */
-const FULL_SPEED = 2;
+/** 이 화면 속도(px/ms) 이상이면 보정을 끈다 — 빠른 필기 ≈ 1~3 px/ms (penTuning input.fullSpeed) */
 /** 속도를 재는 시간 창 (ms) */
 const WINDOW_MS = 40;
 
@@ -58,10 +58,11 @@ export function createStabilizer(
         return raw;
       }
       const v = speed(raw);
-      R = R0 * Math.max(0, 1 - v / FULL_SPEED);
+      R = R0 * Math.max(0, 1 - v / Math.max(0.1, tuning().input.fullSpeed));
       if (R < 0.05) {
         // 빠른 필기: 보정 없이 펜촉 쪽으로 (늦게 따라오던 만큼은 다음 몇 점에서 자연스럽게 따라잡는다)
-        const next: Point = { x: out.x + (raw.x - out.x) * 0.85, y: out.y + (raw.y - out.y) * 0.85, p: raw.p, t: raw.t };
+        const c = Math.min(1, Math.max(0.1, tuning().input.catchUp));
+        const next: Point = { x: out.x + (raw.x - out.x) * c, y: out.y + (raw.y - out.y) * c, p: raw.p, t: raw.t };
         prev = raw;
         out = next;
         return next;

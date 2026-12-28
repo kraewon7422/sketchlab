@@ -62,6 +62,8 @@ export interface PenSettings {
   penWidths: Partial<Record<PenBrush, number>>;
   /** 가져온 브러시 중 고른 것 (penBrush = "custom") */
   penStamp?: string | undefined;
+  /** 펜 종류마다 필압 받기 (펜·연필은 선 모양 "굵기 일정 / 필압", 나머지는 스위치) */
+  penPressure: Partial<Record<PenBrush, boolean>>;
   /** 연필 투명도 0.1~1 (삼성노트 연필의 두 번째 슬라이더) */
   pencilOpacity: number;
   /** 손글씨 자동 정리 (AI) — 켜면 쓰는 손글씨 묶음에 파란 상자가 보이고 ✨로 정리할 묶음을 알려 준다. 기본 끔 */
@@ -102,6 +104,8 @@ export interface PenPreset {
   brush?: PenBrush | HighlightBrush;
   line?: LineStyle;
   opacity?: number;
+  /** 필압 받기 (펜만, 없으면 그 펜의 지금 설정) */
+  pressure?: boolean;
 }
 
 export interface PenState extends PenSettings {
@@ -151,6 +155,8 @@ const DEFAULTS: PenSettings = {
   laserStyle: "glow",
   penColors: { fountain: "#1F3FF5", calligraphy: "#262626", ballpoint: "#262626", pencil: "#666666", brush: "#3FE36A" },
   penWidths: {},
+  // 삼성노트처럼: 펜·캘리그래피는 처음엔 고른 굵기, 만년필·연필·브러시는 필압
+  penPressure: { ballpoint: false, fountain: true, calligraphy: false, pencil: true, brush: true, custom: true },
   pencilOpacity: 0.8,
   autoTidy: false,
   styleWidth: 2.75,
@@ -160,7 +166,6 @@ const DEFAULTS: PenSettings = {
 };
 
 const PEN_BRUSH_KEYS: readonly PenBrush[] = ["ballpoint", "fountain", "calligraphy", "pencil", "brush", "custom"];
-const LINE_KEYS: readonly LineStyle[] = ["solid", "taper", "thin", "dashed", "dotted"];
 
 const SHAPES: readonly ShapeKind[] = ["line", "arrow", "rect", "ellipse", "triangle", "axes"];
 
@@ -205,7 +210,8 @@ function load(): PenSettings {
       tapeWidth: clamp(v.tapeWidth, penOpts.tapeWidth),
       tapePattern: v.tapePattern === "plain" || v.tapePattern === "dots" || v.tapePattern === "grid" ? v.tapePattern : "stripes",
       penBrush: PEN_BRUSH_KEYS.includes(v.penBrush as PenBrush) ? (v.penBrush as PenBrush) : "ballpoint",
-      penLine: LINE_KEYS.includes(v.penLine as LineStyle) ? (v.penLine as LineStyle) : "solid",
+      // 패널에는 실선·긴 점선·짧은 점선만 (예전 "끝이 가는 선"·"가는 선" 설정은 실선으로)
+      penLine: v.penLine === "dashed" || v.penLine === "dotted" ? v.penLine : "solid",
       highlightBrush: v.highlightBrush === "chisel" ? "chisel" : "round",
       highlightOpacity: typeof v.highlightOpacity === "number" ? Math.min(0.9, Math.max(0.1, v.highlightOpacity)) : DEFAULTS.highlightOpacity,
       straightPen: v.straightPen === true,
@@ -231,6 +237,11 @@ function load(): PenSettings {
         for (const k of PEN_BRUSH_KEYS) if (typeof v.penWidths?.[k] === "number") out[k] = clamp(v.penWidths[k], penOpts.penWidth);
         return out;
       })(),
+      penPressure: (() => {
+        const out: Partial<Record<PenBrush, boolean>> = { ...DEFAULTS.penPressure };
+        for (const k of PEN_BRUSH_KEYS) if (typeof v.penPressure?.[k] === "boolean") out[k] = v.penPressure[k];
+        return out;
+      })(),
       ...(typeof v.penStamp === "string" ? { penStamp: v.penStamp } : {}),
       pencilOpacity: typeof v.pencilOpacity === "number" ? Math.min(1, Math.max(0.1, v.pencilOpacity)) : DEFAULTS.pencilOpacity,
       autoTidy: v.autoTidy === true,
@@ -246,10 +257,10 @@ function load(): PenSettings {
 
 function persist(s: PenSettings): void {
   try {
-    const { kind, penColor, highlightColor, penWidth, highlightWidth, recentPen, recentHighlight, smoothing, eraserMode, eraserSize, shapeKind, shapeSquare, presets, penOnly, dark, lassoStyle, tapeColor, tapeWidth, tapePattern, penBrush, penLine, highlightBrush, highlightOpacity, straightPen, straightHighlight, straightTape, toolOrder, hiddenTools, laserColorMode, laserColor, laserStyle, pencilOpacity, autoTidy, styleWidth, styleColor, eraseHighlightOnly, eraseTapeOnly, penColors, penWidths, penStamp } = s;
+    const { kind, penColor, highlightColor, penWidth, highlightWidth, recentPen, recentHighlight, smoothing, eraserMode, eraserSize, shapeKind, shapeSquare, presets, penOnly, dark, lassoStyle, tapeColor, tapeWidth, tapePattern, penBrush, penLine, highlightBrush, highlightOpacity, straightPen, straightHighlight, straightTape, toolOrder, hiddenTools, laserColorMode, laserColor, laserStyle, pencilOpacity, autoTidy, styleWidth, styleColor, eraseHighlightOnly, eraseTapeOnly, penColors, penWidths, penPressure, penStamp } = s;
     localStorage.setItem(
       KEY,
-      JSON.stringify({ kind, penColor, highlightColor, penWidth, highlightWidth, recentPen, recentHighlight, smoothing, eraserMode, eraserSize, shapeKind, shapeSquare, presets, penOnly, dark, lassoStyle, tapeColor, tapeWidth, tapePattern, penBrush, penLine, highlightBrush, highlightOpacity, straightPen, straightHighlight, straightTape, toolOrder, hiddenTools, laserColorMode, laserColor, laserStyle, pencilOpacity, autoTidy, styleWidth, styleColor, eraseHighlightOnly, eraseTapeOnly, penColors, penWidths, penStamp }),
+      JSON.stringify({ kind, penColor, highlightColor, penWidth, highlightWidth, recentPen, recentHighlight, smoothing, eraserMode, eraserSize, shapeKind, shapeSquare, presets, penOnly, dark, lassoStyle, tapeColor, tapeWidth, tapePattern, penBrush, penLine, highlightBrush, highlightOpacity, straightPen, straightHighlight, straightTape, toolOrder, hiddenTools, laserColorMode, laserColor, laserStyle, pencilOpacity, autoTidy, styleWidth, styleColor, eraseHighlightOnly, eraseTapeOnly, penColors, penWidths, penPressure, penStamp }),
     );
   } catch {
     /* 저장이 막혀도 이번 세션 동안은 그대로 쓴다 */
@@ -304,6 +315,7 @@ export function currentStrokeStyle(s: PenSettings = penStore.getState()): {
   line: LineStyle;
   opacity?: number;
   stamp?: string;
+  pressure?: boolean;
   straight: boolean;
 } {
   const highlighter = s.kind === "highlighter";
@@ -318,6 +330,7 @@ export function currentStrokeStyle(s: PenSettings = penStore.getState()): {
         line: s.penBrush === "ballpoint" || s.penBrush === "pencil" ? s.penLine : "solid",
         ...(s.penBrush === "pencil" ? { opacity: s.pencilOpacity } : {}),
         ...(s.penBrush === "custom" && s.penStamp ? { stamp: s.penStamp } : {}),
+        pressure: s.penPressure[s.penBrush] ?? (s.penBrush !== "ballpoint" && s.penBrush !== "calligraphy"),
         straight: s.straightPen,
       };
 }
