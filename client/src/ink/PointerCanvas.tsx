@@ -108,14 +108,26 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
     // 이동 중(moving)에는 <g>를 그대로 두고 svg 전체를 CSS로만 옮긴다 — 브라우저가 그려 둔 그림을
     // GPU로 늘이고 미는 것이라 획이 수천 개여도 프레임마다 다시 그리지 않는다. 멈추면 <g>에 반영해 선명하게.
     let base: View = viewportStore.getState();
+    let lastRebase = 0;
     const apply = (s: View & { moving: boolean }) => {
       const g = worldRef.current;
       const svg = svgRef.current;
       if (!g || !svg) return;
       if (s.moving) {
         const sc = s.k / base.k;
-        svg.style.transform = `translate(${s.tx - sc * base.tx}px, ${s.ty - sc * base.ty}px) scale(${sc})`;
-        return;
+        const ox = s.tx - sc * base.tx;
+        const oy = s.ty - sc * base.ty;
+        // 늘인 그림이 화면을 다 덮지 못하면(축소하거나 멀리 밀었을 때) 가장자리 획이 잘려 보인다 —
+        // 그때만 0.12초에 한 번 지금 위치로 다시 그려 빈 곳을 채운다
+        const w = svg.clientWidth;
+        const h = svg.clientHeight;
+        const uncovered = ox > 1 || oy > 1 || ox + w * sc < w - 1 || oy + h * sc < h - 1;
+        const now = performance.now();
+        if (!uncovered || now - lastRebase < 120) {
+          svg.style.transform = `translate(${ox}px, ${oy}px) scale(${sc})`;
+          return;
+        }
+        lastRebase = now;
       }
       base = { tx: s.tx, ty: s.ty, k: s.k };
       g.setAttribute("transform", `translate(${s.tx} ${s.ty}) scale(${s.k})`);
