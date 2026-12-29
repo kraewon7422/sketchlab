@@ -86,27 +86,14 @@ export type LaserStyle = "glow" | "outline" | "dot";
 export type ToolKey = "text" | "pen" | "highlighter" | "eraser" | "lasso" | "shape" | "tape" | "laser" | "style";
 export const TOOL_KEYS: readonly ToolKey[] = ["text", "pen", "highlighter", "eraser", "lasso", "shape", "tape", "laser", "style"];
 
-/**
- * 굵기 px ↔ 화면 단계 1~100 (삼성노트) — 비율(지수) 눈금.
- *   펜 1단계 = 0.2 px → 1000 % 확대(최대)에서 화면 2 px = 보통 손글씨 굵기. 100단계 = 40 px.
- *   같은 단계만큼 올리면 굵기가 같은 비율로 커져서, 가는 쪽도 굵은 쪽도 고르게 고를 수 있다.
- *   형광펜 1단계 = 0.6 px(1000 %에서 6 px), 100단계 = 90 px.
- */
-const SCALE = {
-  pen: { min: 0.2, max: 40 },
-  highlighter: { min: 0.6, max: 90 },
-} as const;
-const scaleOf = (kind: PenKind) => (kind === "highlighter" ? SCALE.highlighter : SCALE.pen);
+/** 굵기 px ↔ 화면 단계 1~100 (삼성노트) */
 export function widthToLevel(kind: PenKind, px: number): number {
-  const { min, max } = scaleOf(kind);
-  const L = 1 + (99 * Math.log(Math.max(px, 1e-6) / min)) / Math.log(max / min);
+  const L = kind === "highlighter" ? (px - 1) / 0.9 : (px - 0.25) / 0.5;
   return Math.min(100, Math.max(1, Math.round(L)));
 }
 export function levelToWidth(kind: PenKind, level: number): number {
-  const { min, max } = scaleOf(kind);
   const L = Math.min(100, Math.max(1, Math.round(level)));
-  // 소수 셋째 자리까지 (저장 크기를 줄이고 같은 단계가 늘 같은 값이 되게)
-  return Math.round(min * (max / min) ** ((L - 1) / 99) * 1000) / 1000;
+  return kind === "highlighter" ? 1 + 0.9 * L : 0.25 + 0.5 * L;
 }
 
 export interface PenPreset {
