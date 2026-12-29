@@ -2,7 +2,7 @@ import { Eraser, Pause, Play, RotateCcw, StepForward, Trash2 } from "lucide-reac
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactElement } from "react";
 import { tr } from "../../../i18n";
 import { FlipFluid, splat, SPLASH, type Obstacle } from "../engines/fluid";
-import { SmokeFluid } from "../engines/smoke";
+import { insideObstacle, obstacleSize, SmokeFluid, type SmokeObstacle } from "../engines/smoke";
 import Fluid3D, { type F3State } from "../fluid3d/Fluid3D";
 import type { ModeProps } from "../modeTypes";
 import { Note, useNotes } from "../../notes";
@@ -11,7 +11,8 @@ import { C, fitCanvas, fmt, localPoint, Panel, Pick, Pill, Range, Row, Seg, SERI
 /**
  * 유체 샌드박스 — 두 가지:
  *   물 (FLIP/PIC 입자-격자): 댐 붕괴 · 출렁임 공진 · 물결 수조 · 물덩이 · 뜨고 가라앉기. 끌어 밀기 · 붓기 · 장애물 · 뜨는 공 · 수조 기울이기
- *   연기·염료 (안정 유체 나비에-스토크스): 카르만 소용돌이 길(풍동) · 켈빈-헬름홀츠 · 연기 기둥 · 염료 놀이. 염료 / 소용돌이도 / 압력 보기
+ *   연기·염료 (안정 유체 나비에-스토크스): 카르만 소용돌이 길(풍동) · 켈빈-헬름홀츠 · 레일리-테일러 · 연기 기둥 · 분사 · 염료 놀이.
+ *     염료 / 소용돌이도 / 압력 보기. 원·상자 장애물을 놓고 끌고 지운다 (최대 12개, 상태에 저장).
  * 화면: 물은 입자 밀도장을 고운 격자에 뿌려 매끈한 수면으로, 빠른 곳은 하얀 거품빛.
  * 수조는 폭 60 cm, 풍동은 폭 2 m로 고정 — 상자를 키우면 같은 장면이 더 크고 더 촘촘하게 보인다.
  * 액체: 물 · 기름 · 꿀 · 용암 — 점성 μ(Pa·s)는 격자에서 암시적으로 풀어 진짜로 느리게 흐른다.
@@ -44,7 +45,18 @@ const liquidColors = (o: { liquid: Liquid; mu: number }) => {
 };
 type Sub = "water" | "smoke";
 type WaterPreset = "dam" | "slosh" | "waves" | "drop" | "float" | "empty";
-type SmokePreset = "karman" | "kh" | "plume" | "paint";
+type SmokePreset = "karman" | "kh" | "rt" | "plume" | "jet" | "paint";
+type SmokeTool = "dye" | "circle" | "box";
+/** 저장하는 연기 장애물 (m) — 상자는 반폭 w · 반높이 hh */
+interface SmokeOb {
+  kind: "circle" | "box";
+  x: number;
+  y: number;
+  r: number;
+  w?: number;
+  hh?: number;
+}
+const MAX_SMOKE_OBS = 12;
 type WaterTool = "push" | "pour" | "obstacle" | "float";
 type View = "dye" | "curl" | "pressure";
 
@@ -69,9 +81,13 @@ interface Opts {
   U: number;
   eps: number;
   sres: number;
+  /** 연기 도구 */
+  stool: SmokeTool;
+  /** 연기 장애물 — 없으면 장면 기본값 (장면을 바꾸면 지운다) */
+  smokeObs?: SmokeOb[];
 }
 
-const DEF: Opts = { sub: "water", water: "dam", smoke: "karman", tool: "push", view: "dye", g: 9.81, liquid: "water", mu: 0.001, flip: 0.92, speed: 1, rho: 1000, ballRho: 500, cell: 7, tilt: 0, nu: 0.0015, U: 1, eps: 0, sres: 48 };
+const DEF: Opts = { sub: "water", water: "dam", smoke: "karman", tool: "push", view: "dye", g: 9.81, liquid: "water", mu: 0.001, flip: 0.92, speed: 1, rho: 1000, ballRho: 500, cell: 7, tilt: 0, nu: 0.0015, U: 1, eps: 0, sres: 48, stool: "dye" };
 
 const WATER_PRESETS: Array<{ key: WaterPreset; ko: string; en: string }> = [
   { key: "dam", ko: "댐 붕괴", en: "Dam break" },
@@ -84,7 +100,9 @@ const WATER_PRESETS: Array<{ key: WaterPreset; ko: string; en: string }> = [
 const SMOKE_PRESETS: Array<{ key: SmokePreset; ko: string; en: string }> = [
   { key: "karman", ko: "카르만 소용돌이 길", en: "Kármán vortex street" },
   { key: "kh", ko: "켈빈-헬름홀츠 불안정", en: "Kelvin–Helmholtz instability" },
+  { key: "rt", ko: "레일리-테일러 불안정", en: "Rayleigh–Taylor instability" },
   { key: "plume", ko: "연기 기둥 (부력)", en: "Rising plume (buoyancy)" },
+  { key: "jet", ko: "분사 (소용돌이 쌍)", en: "Pulsed jet (vortex pairs)" },
   { key: "paint", ko: "염료 놀이", en: "Paint with dye" },
 ];
 
@@ -124,11 +142,14 @@ function Fluid2D({ width, height, interactive, saved, save }: ModeProps): ReactE
   const [selected, setSelected] = useState<Obstacle | null>(null);
   const selRef = useRef<Obstacle | null>(null);
   selRef.current = selected;
-  const ptr = useRef<{ x: number; y: number; vx: number; vy: number; t: number; down: boolean; ob: Obstacle | null; hue: number } | null>(null);
+  const ptr = useRef<{ x: number; y: number; vx: number; vy: number; t: number; down: boolean; ob: Obstacle | null; hue: number; placed?: boolean; moved?: boolean } | null>(null);
 
   // 시뮬레이터 — 크기·해상도가 바뀌면 다시 만든다 (끄는 중엔 0.25초 기다렸다가)
   const [built, setBuilt] = useState("");
-  const key = `${o.sub}|${Math.round(cw)}|${Math.round(ch)}|${o.cell}|${o.sres}`;
+  // 높이는 조금(단추 줄이 한 줄 늘고 줄 때 등) 바뀌어서는 다시 만들지 않는다 — 고르기만 해도 장면이 처음부터 시작되지 않게
+  const simH = useRef(ch);
+  if (Math.abs(ch - simH.current) > Math.max(48, simH.current * 0.12)) simH.current = ch;
+  const key = `${o.sub}|${Math.round(cw)}|${Math.round(simH.current)}|${o.cell}|${o.sres}`;
   useEffect(() => {
     const id = setTimeout(() => setBuilt(key), built ? 250 : 0);
     return () => clearTimeout(id);
@@ -193,12 +214,21 @@ function Fluid2D({ width, height, interactive, saved, save }: ModeProps): ReactE
       const s = new SmokeFluid(W, H, op.sres);
       s.nu0 = op.nu;
       s.vorticity = op.eps;
+      const def: SmokeOb[] = [];
       switch (p as SmokePreset) {
         case "karman":
           s.inflow = op.U;
           s.fade = 0.15;
           // 가운데에서 살짝 비껴 두면 대칭이 빨리 깨져 소용돌이가 일찍 떨어진다
-          s.obstacles.push({ x: Math.min(W * 0.22, 0.6), y: H / 2 + s.h * 0.3, r: Math.min(0.09, H * 0.08), vx: 0, vy: 0 });
+          def.push({ kind: "circle", x: Math.min(W * 0.22, 0.6), y: H / 2 + s.h * 0.3, r: Math.min(0.09, H * 0.08) });
+          break;
+        case "rt":
+          // 무거운 (파란) 염료가 위, 가벼운 맑은 유체가 아래 — 아래로 2 m/s² × 염료 농도의 힘
+          s.gravity = 2;
+          s.rayleighTaylor([0.8, 0.42, 0.06]);
+          break;
+        case "jet":
+          s.fade = 0.1;
           break;
         case "kh":
           for (let i = 0; i < s.nx; i++)
@@ -217,6 +247,12 @@ function Fluid2D({ width, height, interactive, saved, save }: ModeProps): ReactE
         case "paint":
           break;
       }
+      for (const q of (op.smokeObs ?? def).slice(0, MAX_SMOKE_OBS)) {
+        const ob: SmokeObstacle = q.kind === "box" ? { kind: "box", x: q.x, y: q.y, w: q.w ?? q.r, hh: q.hh ?? q.r, r: q.r, vx: 0, vy: 0 } : { kind: "circle", x: q.x, y: q.y, r: q.r, vx: 0, vy: 0 };
+        clampSmokeOb(s, ob);
+        s.obstacles.push(ob);
+      }
+      setSelected(null);
       smoke.current = s;
       water.current = null;
       buf.current = { fw: s.nx, fh: s.ny, rho: new Float32Array(1), spd: new Float32Array(1), tmp: new Float32Array(1), img: null, off: null };
@@ -241,6 +277,14 @@ function Fluid2D({ width, height, interactive, saved, save }: ModeProps): ReactE
       if (s.inflow > 0) s.inflow = next.U;
     }
     if (done) save(next, label);
+  };
+  /** 연기 장애물 저장 — 놓기·옮기기·지우기 한 번에 한 번 */
+  const saveSmokeObs = (label: string) => {
+    const s = smoke.current;
+    if (!s) return;
+    const r4 = (v: number) => Math.round(v * 1e4) / 1e4;
+    const list: SmokeOb[] = s.obstacles.map((q) => (q.kind === "box" ? { kind: "box", x: r4(q.x), y: r4(q.y), r: r4(q.r), w: r4(q.w ?? q.r), hh: r4(q.hh ?? q.r) } : { kind: "circle", x: r4(q.x), y: r4(q.y), r: r4(q.r) }));
+    set({ smokeObs: list }, true, label);
   };
 
   // ── 좌표: 화면(px) ↔ 시뮬레이션(m, y 위쪽)
@@ -279,6 +323,25 @@ function Fluid2D({ width, height, interactive, saved, save }: ModeProps): ReactE
     e.currentTarget.setPointerCapture(e.pointerId);
     const [x, y] = toSim(e);
     const op = oRef.current;
+    if (op.sub === "smoke") {
+      // 연기: 장애물을 누르면 고르고 끌기 · 원/상자 도구로 빈 곳을 누르면 새로 놓기 · 염료 도구는 붓기
+      e.currentTarget.focus({ preventScroll: true });
+      const s = smoke.current;
+      let so: SmokeObstacle | null = null;
+      if (s) for (const q of s.obstacles) if (insideObstacle(q, x, y, 0.025)) so = q;
+      let placed = false;
+      if (!so && s && op.stool !== "dye" && s.obstacles.length < MAX_SMOKE_OBS) {
+        so = op.stool === "box" ? { kind: "box", x, y, w: 0.06, hh: 0.06, r: Math.hypot(0.06, 0.06), vx: 0, vy: 0 } : { kind: "circle", x, y, r: 0.07, vx: 0, vy: 0 };
+        clampSmokeOb(s, so);
+        s.obstacles.push(so);
+        placed = true;
+      }
+      if (so) so.held = true;
+      setSelected(so);
+      ptr.current = { x, y, vx: 0, vy: 0, t: performance.now(), down: true, ob: so, hue: (ptr.current?.hue ?? 190) + 47, placed, moved: false };
+      if (!playing) draw();
+      return;
+    }
     let ob: Obstacle | null = null;
     const obs = op.sub === "water" ? water.current?.obstacles : smoke.current?.obstacles;
     const grab = op.sub === "water" ? 0.012 : 0.03;
@@ -306,6 +369,10 @@ function Fluid2D({ width, height, interactive, saved, save }: ModeProps): ReactE
     if (p.ob) {
       p.ob.x = x;
       p.ob.y = y;
+      if (smoke.current && oRef.current.sub === "smoke") {
+        clampSmokeOb(smoke.current, p.ob);
+        p.moved = true;
+      }
     }
     if (!playing) draw();
   };
@@ -315,6 +382,7 @@ function Fluid2D({ width, height, interactive, saved, save }: ModeProps): ReactE
     if (p.ob) {
       p.ob.held = false;
       if (p.ob.rho === undefined) p.ob.vx = p.ob.vy = 0;
+      if (oRef.current.sub === "smoke" && (p.placed || p.moved)) saveSmokeObs(p.placed ? tr("장애물 놓기", "Place obstacle") : tr("장애물 옮기기", "Move obstacle"));
     }
     p.down = false;
     p.ob = null;
@@ -360,6 +428,8 @@ function Fluid2D({ width, height, interactive, saved, save }: ModeProps): ReactE
           s.inject(p.x, p.y, p.vx, p.vy, 0.05, [1 - r, 1 - g, 1 - b], 0.35);
         }
       }
+      // 분사: 0.6초 뿜고 1.6초 쉰다 — 뿜을 때마다 버섯 모양 소용돌이 쌍이 앞으로 나간다
+      if (op.smoke === "jet" && t % 2.2 < 0.6) s.inject(s.h * 2.5, (s.ny * s.h) / 2, op.U, 0, 0.06, [0.1, 0.55, 0.85], 0.3);
       if (op.smoke === "plume") s.inject((s.nx * s.h) / 2 + 0.015 * Math.sin(t * 2.3), s.h * 2.5, 0, 0.35, 0.07, [0.5, 0.48, 0.42], 0.12);
       s.step(dt);
     }
@@ -581,13 +651,29 @@ function Fluid2D({ width, height, interactive, saved, save }: ModeProps): ReactE
     const cs = s.h * PPM; // 칸 i는 x∈[i·h,(i+1)·h]
     ctx.drawImage(b.off!, 0, 0, nx, ny, 0, ch - ny * cs, nx * cs, ny * cs);
     for (const ob of s.obstacles) {
-      ctx.beginPath();
-      ctx.arc(ob.x * PPM, ch - ob.y * PPM, ob.r * PPM, 0, Math.PI * 2);
+      const sel = ob === selRef.current;
+      const cx = ob.x * PPM;
+      const cy = ch - ob.y * PPM;
+      const shape = (pad: number) => {
+        ctx.beginPath();
+        if (ob.kind === "box") {
+          const w = (ob.w ?? ob.r) * PPM + pad;
+          const hh = (ob.hh ?? ob.r) * PPM + pad;
+          ctx.rect(cx - w, cy - hh, 2 * w, 2 * hh);
+        } else ctx.arc(cx, cy, ob.r * PPM + pad, 0, Math.PI * 2);
+      };
+      shape(0);
       ctx.fillStyle = "#EEF0F3";
       ctx.fill();
-      ctx.strokeStyle = ob === selRef.current ? C.accent : C.ink;
-      ctx.lineWidth = ob === selRef.current ? 2.4 : 1.5;
+      ctx.strokeStyle = sel ? C.accent : C.ink;
+      ctx.lineWidth = sel ? 2.4 : 1.5;
       ctx.stroke();
+      if (sel) {
+        ctx.setLineDash([3, 3]);
+        shape(5);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
     }
     if (s.inflow > 0) {
       ctx.strokeStyle = C.muted;
@@ -613,7 +699,7 @@ function Fluid2D({ width, height, interactive, saved, save }: ModeProps): ReactE
   const s = smoke.current;
   const cyl = s?.obstacles[0];
   const notes = useNotes();
-  const Re = s && cyl && s.inflow > 0 ? (s.inflow * 2 * cyl.r) / Math.max(1e-6, s.nu0) : null;
+  const Re = s && cyl && s.inflow > 0 ? (s.inflow * obstacleSize(cyl)) / Math.max(1e-6, s.nu0) : null;
   let depth = 0;
   if (f) {
     let maxY = 0;
@@ -629,12 +715,14 @@ function Fluid2D({ width, height, interactive, saved, save }: ModeProps): ReactE
       if (list && i >= 0) list.splice(i, 1);
     }
     setSelected(null);
+    if (smoke.current) saveSmokeObs(tr("장애물 지우기", "Delete obstacle"));
     draw();
   };
   const clearObstacles = () => {
     if (water.current) water.current.obstacles.length = 0;
     if (smoke.current) smoke.current.obstacles.length = 0;
     setSelected(null);
+    if (smoke.current) saveSmokeObs(tr("장애물 모두 지우기", "Clear obstacles"));
     draw();
   };
 
@@ -667,7 +755,7 @@ function Fluid2D({ width, height, interactive, saved, save }: ModeProps): ReactE
             value={o.smoke}
             options={SMOKE_PRESETS.map((p) => ({ key: p.key, label: tr(p.ko, p.en) }))}
             onChange={(k) => {
-              set({ smoke: k }, true, tr("장면 바꾸기", "Load scene"));
+              set({ smoke: k, smokeObs: undefined }, true, tr("장면 바꾸기", "Load scene"));
               load(k);
             }}
           />
@@ -685,16 +773,28 @@ function Fluid2D({ width, height, interactive, saved, save }: ModeProps): ReactE
             onChange={(k) => set({ tool: k }, true, tr("도구", "Tool"))}
           />
         ) : (
-          <Seg
-            size="s"
-            value={o.view}
-            options={[
-              { key: "dye", label: tr("염료", "Dye") },
-              { key: "curl", label: tr("소용돌이도", "Vorticity") },
-              { key: "pressure", label: tr("압력", "Pressure") },
-            ]}
-            onChange={(k) => set({ view: k }, true, tr("보기", "View"))}
-          />
+          <>
+            <Seg
+              size="s"
+              value={o.stool}
+              options={[
+                { key: "dye", label: tr("염료", "Dye"), title: tr("끌어서 염료 붓기", "Drag to add dye") },
+                { key: "circle", label: tr("원", "Circle"), title: tr("원 장애물 놓기", "Place a round obstacle") },
+                { key: "box", label: tr("상자", "Box"), title: tr("상자 장애물 놓기", "Place a box obstacle") },
+              ]}
+              onChange={(k) => set({ stool: k }, true, tr("도구", "Tool"))}
+            />
+            <Pick<View>
+              name={tr("보기", "View")}
+              value={o.view}
+              options={[
+                { key: "dye", label: tr("염료 보기", "Show dye") },
+                { key: "curl", label: tr("소용돌이도", "Vorticity") },
+                { key: "pressure", label: tr("압력", "Pressure") },
+              ]}
+              onChange={(k) => set({ view: k }, true, tr("보기", "View"))}
+            />
+          </>
         )}
         {o.sub === "water" && (
           <Pick
@@ -704,13 +804,12 @@ function Fluid2D({ width, height, interactive, saved, save }: ModeProps): ReactE
             onChange={(k) => set({ liquid: k, mu: LIQUIDS[k].mu, rho: LIQUIDS[k].rho, flip: k === "water" ? 0.92 : oRef.current.flip }, true, tr("액체 바꾸기", "Change liquid"))}
           />
         )}
-        {selected && (
-          <Pill title={tr("고른 것 지우기 (Delete 키)", "Delete selected (Delete key)")} onClick={removeSelected}>
-            <Trash2 size={13} /> {tr("지우기", "Delete")}
-          </Pill>
-        )}
+        {/* 늘 자리를 지킨다 — 골랐을 때만 나타나면 줄이 바뀌어 화면 높이가 바뀌고 시뮬레이션이 다시 만들어진다 */}
+        <Pill title={tr("고른 것 지우기 (Delete 키)", "Delete selected (Delete key)")} onClick={removeSelected} disabled={!selected}>
+          <Trash2 size={13} /> {width >= 820 ? tr("지우기", "Delete") : null}
+        </Pill>
         <Pill title={tr("장애물 모두 지우기", "Clear all obstacles")} onClick={clearObstacles} disabled={!(water.current?.obstacles.length || smoke.current?.obstacles.length)}>
-          <Eraser size={13} /> {width >= 560 ? tr("모두 지우기", "Clear obstacles") : null}
+          <Eraser size={13} /> {width >= 820 ? tr("모두 지우기", "Clear obstacles") : null}
         </Pill>
         <Pick<SpeedKey> name={tr("재생 속도 (느린 화면)", "Playback speed (slow motion)")} value={SPEEDS.find((x) => x.key === String(o.speed))?.key ?? "1"} options={SPEEDS} onChange={(k) => set({ speed: Number(k) }, true, tr("재생 속도", "Playback speed"))} />
         <Pill title={playing ? tr("멈춤", "Pause") : tr("재생", "Play")} on={playing} onClick={togglePlay} style={{ minWidth: 38 }}>
@@ -745,7 +844,7 @@ function Fluid2D({ width, height, interactive, saved, save }: ModeProps): ReactE
           }}
           onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} style={{ width: cw, height: ch, display: "block", touchAction: "none", outline: "none", cursor: interactive ? "crosshair" : undefined }}
         />
-        <Panel style={{ right: 8, top: 8 }}>
+        <Panel style={{ right: 30, top: 8, whiteSpace: "nowrap" }}>
           {o.sub === "water" && f ? (
             <>
               <div>
@@ -761,6 +860,13 @@ function Fluid2D({ width, height, interactive, saved, save }: ModeProps): ReactE
               <div style={{ fontFamily: SERIF }}>
                 |<i>v</i>|<sub>max</sub> = {fmt(f.stats().maxSpeed, 2)} m/s
               </div>
+              {selected?.rho !== undefined && (
+                <div style={{ fontFamily: SERIF }}>
+                  {selected.rho > o.rho
+                    ? tr("공이 더 무거워 가라앉아요", "The ball is denser, so it sinks")
+                    : `${tr("잠긴 넓이", "Submerged")} ${Math.round((selected.sub ?? 0) * 100)} % · ρ₀/ρ = ${Math.round((selected.rho / o.rho) * 100)} %`}
+                </div>
+              )}
             </>
           ) : s ? (
             <>
@@ -784,7 +890,9 @@ function Fluid2D({ width, height, interactive, saved, save }: ModeProps): ReactE
             : o.tool === "pour"
               ? tr("누르고 있으면 물이 나와요", "Hold to pour")
               : tr("누르면 놓기 · 끌어 옮기기", "Tap to place · drag to move")
-          : tr("끌어서 염료 붓기 · 원기둥은 끌어 옮기기", "Drag to add dye · drag the cylinder")}
+          : o.stool === "dye"
+            ? tr("끌어서 염료 붓기 · 장애물은 끌어 옮기기", "Drag to add dye · drag obstacles to move them")
+            : tr("빈 곳을 누르면 놓기 · 끌어 옮기기 · Delete로 지우기", "Tap empty space to place · drag to move · Delete removes")}
         {" · "}
         {o.sub === "water" ? tr("FLIP 입자-격자", "FLIP particle‑in‑cell") : tr("안정 유체 (Stam)", "Stable fluids (Stam)")}
         {width >= 560 && (
@@ -808,7 +916,7 @@ function Fluid2D({ width, height, interactive, saved, save }: ModeProps): ReactE
         ) : (
           <>
             <Range label="ν" name={tr("동점성 (m²/s)", "Kinematic viscosity (m²/s)")} value={Math.log10(Math.max(1e-5, o.nu))} min={-4.5} max={-1.5} step={0.05} show={o.nu.toExponential(1)} width={170} onChange={(v, d) => set({ nu: 10 ** v }, d, tr("점성", "Viscosity"))} />
-            {o.smoke === "karman" && <Range label="U" name={tr("흐름 속도", "Flow speed")} value={o.U} min={0.2} max={2.5} step={0.05} show={`${fmt(o.U, 2)} m/s`} width={160} onChange={(v, d) => set({ U: v }, d, tr("흐름 속도", "Flow speed"))} />}
+            {(o.smoke === "karman" || o.smoke === "jet") && <Range label="U" name={o.smoke === "jet" ? tr("분사 속도", "Jet speed") : tr("흐름 속도", "Flow speed")} value={o.U} min={0.2} max={2.5} step={0.05} show={`${fmt(o.U, 2)} m/s`} width={160} onChange={(v, d) => set({ U: v }, d, tr("흐름 속도", "Flow speed"))} />}
             <Range label="ε" name={tr("소용돌이 가두기", "Vorticity confinement")} value={o.eps} min={0} max={20} step={0.5} show={fmt(o.eps, 1)} width={140} onChange={(v, d) => set({ eps: v }, d, tr("소용돌이 가두기", "Vorticity confinement"))} />
             <Range label="N" name={tr("해상도 (세로 칸 수)", "Resolution (cells tall)")} value={o.sres} min={24} max={96} step={8} show={`${o.sres}`} width={140} onChange={(v, d) => d && set({ sres: v }, true, tr("해상도", "Resolution"))} />
           </>
@@ -816,6 +924,14 @@ function Fluid2D({ width, height, interactive, saved, save }: ModeProps): ReactE
       </Row>
     </div>
   );
+}
+
+/** 장애물이 벽 밖으로 나가지 않게 (풍동 안쪽 칸 범위) */
+function clampSmokeOb(s: SmokeFluid, ob: { x: number; y: number; r: number; kind?: "circle" | "box"; w?: number; hh?: number }) {
+  const ex = ob.kind === "box" ? (ob.w ?? ob.r) : ob.r;
+  const ey = ob.kind === "box" ? (ob.hh ?? ob.r) : ob.r;
+  ob.x = Math.max(s.h + ex, Math.min((s.nx - 1) * s.h - ex, ob.x));
+  ob.y = Math.max(s.h + ey, Math.min((s.ny - 1) * s.h - ey, ob.y));
 }
 
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);

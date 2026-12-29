@@ -3,6 +3,7 @@
  *   이상 기체 사이클: 카르노 · 스털링 · 오토 · 디젤 · 브레이턴 — 과정마다 Q, W(기체가 한 일), ΔU, ΔS 와 P–V·T–S 경로
  *   랭킨: 물·수증기 포화표(간단히 줄인 표, 선형 보간)로 만든 교과서식 이상 랭킨 사이클 (포화 증기, 과열 없음)
  *   아인슈타인 고체: 진동자 N개에 에너지 양자 q개 → Ω = C(q+N−1, q), S = k ln Ω
+ *   열전도 막대: 푸리에 법칙 1차원 열 방정식 ∂T/∂t = α ∂²T/∂x² (α = k/ρc), 양함수 FTCS (안정 조건 αΔt/Δx² ≤ ½)
  * 단위: SI (Pa, m³, K, J). 랭킨은 물 1 kg 기준 (J/kg, m³/kg).
  */
 
@@ -373,5 +374,94 @@ export function exchange(osc: Int32Array, steps: number, rand: () => number): vo
     const j = Math.floor(rand() * N);
     osc[i] = osc[i]! - 1;
     osc[j] = osc[j]! + 1;
+  }
+}
+
+// ─────────────────────────────────────────────────────────── 열전도 막대
+
+export type RodMat = "copper" | "aluminium" | "steel" | "glass" | "wood";
+
+/** 재료 — 열전도율 k (W/(m·K)), 밀도 ρ (kg/m³), 비열 c (J/(kg·K)) · 실온 근처 값 */
+export const ROD_MATS: Record<RodMat, { ko: string; en: string; k: number; rho: number; c: number }> = {
+  copper: { ko: "구리", en: "Copper", k: 401, rho: 8960, c: 385 },
+  aluminium: { ko: "알루미늄", en: "Aluminium", k: 237, rho: 2700, c: 897 },
+  steel: { ko: "스테인리스강", en: "Stainless steel", k: 16, rho: 8000, c: 500 },
+  glass: { ko: "유리", en: "Glass", k: 1.0, rho: 2500, c: 840 },
+  wood: { ko: "나무 (소나무)", en: "Wood (pine)", k: 0.12, rho: 500, c: 1600 },
+};
+
+/** 정상 상태 (단열 안 한 막대): 직선 T(x) = Th + (Tc − Th)·x/L */
+export const rodSteady = (x: number, L: number, Th: number, Tc: number): number => Th + ((Tc - Th) * x) / L;
+
+/**
+ * 옆면을 단열한 막대 — 왼쪽 끝은 Th로 붙잡고, 오른쪽 끝은 Tc로 붙잡거나(cold) 막는다(insulated: ∂T/∂x = 0).
+ * 처음엔 막대 전체가 Tc. 마디 n개 (양 끝 포함).
+ */
+export class HeatRod {
+  readonly n: number;
+  readonly L: number;
+  readonly k: number;
+  readonly alpha: number;
+  readonly T: Float64Array;
+  Th: number;
+  Tc: number;
+  insulated = false;
+  /** 흐른 시간 (s) */
+  t = 0;
+
+  constructor(mat: RodMat, L: number, n: number, Th: number, Tc: number) {
+    const m = ROD_MATS[mat];
+    this.n = n;
+    this.L = L;
+    this.k = m.k;
+    this.alpha = m.k / (m.rho * m.c);
+    this.Th = Th;
+    this.Tc = Tc;
+    this.T = new Float64Array(n).fill(Tc);
+    this.T[0] = Th;
+  }
+
+  get dx(): number {
+    return this.L / (this.n - 1);
+  }
+
+  /** 확산 시간 τ = L²/α — 대략 이만큼 지나면 정상 상태에 가깝다 (가장 느린 모드는 τ/π²) */
+  get tau(): number {
+    return (this.L * this.L) / this.alpha;
+  }
+
+  /** simT 초만큼 — 안정 조건 αΔt/Δx² ≤ 0.45 로 잘게 나눈다 */
+  advance(simT: number): void {
+    if (!(simT > 0)) return;
+    const T = this.T;
+    const n = this.n;
+    const dtMax = (0.45 * this.dx * this.dx) / this.alpha;
+    const steps = Math.min(50000, Math.ceil(simT / dtMax));
+    const r = (this.alpha * (simT / steps)) / (this.dx * this.dx);
+    for (let s = 0; s < steps; s++) {
+      let prev = this.Th;
+      T[0] = this.Th;
+      for (let i = 1; i < n - 1; i++) {
+        const cur = T[i]!;
+        T[i] = cur + r * (prev - 2 * cur + T[i + 1]!);
+        prev = cur;
+      }
+      // 막은 끝: 거울 마디 T[n] = T[n−2]
+      T[n - 1] = this.insulated ? T[n - 1]! + 2 * r * (prev - T[n - 1]!) : this.Tc;
+    }
+    this.t += simT;
+  }
+
+  /** 뜨거운 끝으로 들어가는 열 흐름 밀도 q = −k ∂T/∂x (W/m², 2차 정확도 차분) */
+  fluxIn(): number {
+    const T = this.T;
+    return (-this.k * (-3 * T[0]! + 4 * T[1]! - T[2]!)) / (2 * this.dx);
+  }
+
+  /** 차가운 끝으로 나가는 열 흐름 밀도 (W/m²) */
+  fluxOut(): number {
+    const T = this.T;
+    const n = this.n;
+    return (-this.k * (3 * T[n - 1]! - 4 * T[n - 2]! + T[n - 3]!)) / (2 * this.dx);
   }
 }

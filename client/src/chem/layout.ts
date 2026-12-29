@@ -51,6 +51,8 @@ export interface LayoutOptions {
   multiGap: number;
   innerTrim: number;
   labelGap: number;
+  /** 원소 기호 글자 크기 (결합 길이 비율) — 기호 상자 크기 계산용. 없으면 0.48 */
+  fontScale?: number;
   circleRatio: number;
   /** 입체 쐐기 [입체 중심, 다른 끝, 종류] (rdkit.ts depict) */
   wedges?: ReadonlyArray<readonly [number, number, "wedge" | "hash"]>;
@@ -60,7 +62,9 @@ export interface LayoutOptions {
 
 const SYMBOLS = (
   "H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr " +
-  "Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba"
+  "Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba " +
+  "La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn " +
+  "Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og"
 ).split(" ");
 
 /** 수소화물을 H가 앞에 오게 쓰는 원소 */
@@ -143,7 +147,67 @@ export function layoutMolecule(json: string, opt: LayoutOptions): ChemDrawing {
   const circledBonds = new Set(circleRings.flatMap(ringBonds));
   const centroid = (ring: number[]): P2 => mul(ring.reduce<P2>((s, i) => add(s, pos[i] as P2), [0, 0]), 1 / ring.length);
 
-  const gapAt = (i: number) => (labeled[i] ? opt.labelGap * opt.bond : 0);
+  // 수소를 기호 왼쪽에 붙일지: 이웃이 오른쪽에 몰려 있으면 왼쪽 (혼자면 16·17족만 왼쪽)
+  const hLeftOf = (i: number) => {
+    const a = atoms[i]!;
+    if ((nbrs[i]?.length ?? 0) === 0) return HYDRIDE_H_FIRST.has(elementSymbol(a.z));
+    const meanDx = (nbrs[i] ?? []).reduce((s, m) => s + ((pos[m] as P2)[0] - (pos[i] as P2)[0]), 0);
+    return meanDx > opt.bond * 0.1;
+  };
+  // 기호 상자 (원자 자리 기준, px): 원소 기호 + 수소(H, 개수) + 전하. ChemObject의 Label과 같은 글자 치수
+  const fs = opt.bond * (opt.fontScale ?? 0.48);
+  const cw = fs * 0.62; // 글자 하나 너비
+  const pad = fs * 0.14;
+  type Box = { l: number; r: number; t: number; b: number };
+  /** 원자 i의 기호 상자들: [기호+수소], 전하가 있으면 오른쪽 위 작은 상자 하나 더 */
+  const boxOf = (i: number): Box[] => {
+    const a = atoms[i]!;
+    const symW = cw * elementSymbol(a.z).length;
+    let l = -symW / 2;
+    let r = symW / 2;
+    let bot = fs * 0.4;
+    if (a.h > 0) {
+      const hw = cw + (a.h > 1 ? cw * 0.7 * String(a.h).length : 0);
+      if (hLeftOf(i)) l -= hw;
+      else r += hw;
+      if (a.h > 1) bot = fs * 0.62; // 아래 첨자
+    }
+    const out: Box[] = [{ l: l - pad, r: r + pad, t: -fs * 0.42 - pad, b: bot + pad }];
+    if (a.chg) {
+      // 전하는 기호(수소가 왼쪽이면 기호) 바로 뒤, 위 첨자 높이
+      const cx = a.h > 0 && !hLeftOf(i) ? r : symW / 2;
+      out.push({ l: cx - pad, r: cx + cw * 0.7 * chargeText(a.chg).length + pad, t: -fs * 0.85 - pad, b: -fs * 0.1 });
+    }
+    return out;
+  };
+  const boxes = atoms.map((_, i) => (labeled[i] ? boxOf(i) : null));
+  /** 원자 i에서 (원자 자리 + off) 출발해 방향 u로 갈 때 기호 상자들을 모두 벗어나는 거리 (기호 없으면 0).
+   *  off는 이중·삼중 결합의 옆줄 어긋남 */
+  const gapAt = (i: number, u: P2, off: P2 = [0, 0]) => {
+    const bs = boxes[i];
+    if (!bs) return 0;
+    let t = opt.labelGap * opt.bond * 0.6;
+    for (const bx of bs) {
+      // 반직선과 상자의 교차 (slab): 상자를 빠져나가는 거리
+      let t0 = 0;
+      let t1 = Infinity;
+      for (const [lo, hi, d] of [
+        [bx.l - off[0], bx.r - off[0], u[0]],
+        [bx.t - off[1], bx.b - off[1], u[1]],
+      ] as const) {
+        if (Math.abs(d) < 1e-9) {
+          if (lo > 0 || hi < 0) t1 = -1;
+          continue;
+        }
+        const a1 = lo / d;
+        const a2 = hi / d;
+        t0 = Math.max(t0, Math.min(a1, a2));
+        t1 = Math.min(t1, Math.max(a1, a2));
+      }
+      if (t1 >= t0 && t1 > t) t = t1;
+    }
+    return t;
+  };
   /** a→b 선분을 기호 있는 끝에서 잘라낸다 */
   const trimmed = (a: number, b: number, offset: P2 = [0, 0], extra = 0): [P2, P2] => {
     const pa = add(pos[a] as P2, offset);
@@ -151,8 +215,18 @@ export function layoutMolecule(json: string, opt: LayoutOptions): ChemDrawing {
     const d = sub(pb, pa);
     const L = len(d) || 1;
     const u = mul(d, 1 / L);
-    const ta = Math.max(gapAt(a), extra);
-    const tb = Math.max(gapAt(b), extra);
+    // 두 기호가 결합을 다 덮을 만큼 크면 가운데 짧은 선은 남긴다
+    // 옆줄은 반대쪽 짝과 같은 길이로 자른다 (이중결합 두 줄의 끝이 가지런하게)
+    const back = mul(u, -1);
+    const neg = mul(offset, -1);
+    let ta = Math.max(gapAt(a, u, offset), gapAt(a, u, neg), extra);
+    let tb = Math.max(gapAt(b, back, offset), gapAt(b, back, neg), extra);
+    const room = L * 0.8;
+    if (ta + tb > room) {
+      const k = room / (ta + tb);
+      ta *= k;
+      tb *= k;
+    }
     return [add(pa, mul(u, ta)), sub(pb, mul(u, tb))];
   };
 
@@ -223,15 +297,12 @@ export function layoutMolecule(json: string, opt: LayoutOptions): ChemDrawing {
   const labels: AtomLabel[] = [];
   atoms.forEach((a, i) => {
     if (!labeled[i]) return;
-    const meanDx = (nbrs[i] ?? []).reduce((s, m) => s + ((pos[m] as P2)[0] - (pos[i] as P2)[0]), 0);
-    const symbol = elementSymbol(a.z);
     // 혼자인 원자: 16·17족은 수소를 앞에 (H₂O, H₂S, HCl), 나머지는 뒤에 (NH₃, CH₄) — 교과서 관행
-    const alone = (nbrs[i]?.length ?? 0) === 0;
     labels.push({
       at: pos[i] as P2,
-      symbol,
+      symbol: elementSymbol(a.z),
       hydrogens: a.h,
-      hLeft: alone ? HYDRIDE_H_FIRST.has(symbol) : meanDx > opt.bond * 0.1,
+      hLeft: hLeftOf(i),
       charge: chargeText(a.chg),
     });
   });

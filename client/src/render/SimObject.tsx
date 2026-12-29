@@ -20,8 +20,6 @@ const APPS: Record<SimData["app"], ComponentType<SimAppProps>> = {
   turing: lazy(() => import("../sim/cs/TuringApp")),
   theorem: lazy(() => import("../sim/theorem/TheoremApp")),
   material: lazy(() => import("../sim/material/MaterialApp")),
-  astro: lazy(() => import("../sim/astro/AstroApp")),
-  earth: lazy(() => import("../sim/earth/EarthApp")),
 };
 
 export default memo(function SimObject({ item, interactive }: { item: ObjectItem; interactive: boolean }): ReactElement | null {
@@ -135,8 +133,6 @@ function SimBox({ item, ir, interactive }: { item: ObjectItem; ir: SimIR; intera
 export function simTitle(data: SimData): string {
   if (data.app === "physics") return tr("물리 샌드박스", "Physics sandbox");
   if (data.app === "material") return tr("재료·결정", "Materials & crystals");
-  // 3D 지구는 안에서 겹쳐 보기를 켜고 끄므로 앱 이름 (천문학은 고른 천체 이름이 preset을 따라간다)
-  if (data.app === "earth") return tr("3D 지구", "3D Earth");
   // 안에서 고른 것(정리 탭·튜링 기계)이 있으면 제목도 따라간다
   let key = data.preset;
   try {
