@@ -181,7 +181,7 @@ export default function Fluid3D({
     const el = ctrl.current;
     if (!el) return;
     const ro = new ResizeObserver(() =>
-      setCtrlH(Math.ceil(el.getBoundingClientRect().height) + 6),
+      setCtrlH(Math.ceil(el.offsetHeight) + 6), // 노트 확대·축소와 무관한 실제 높이
     );
     ro.observe(el);
     return () => ro.disconnect();

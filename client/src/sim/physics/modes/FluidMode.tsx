@@ -776,8 +776,8 @@ function Fluid2D({ width, height, interactive, saved, save }: ModeProps): ReactE
             </>
           ) : null}
         </Panel>
-      </div>
-      <Note>
+        {/* 캔버스 위에 겹쳐 보여 준다 — 설명을 켜고 꺼도 시뮬레이션 크기가 바뀌지 않게 */}
+        <Note style={{ position: "absolute", left: 0, right: 0, bottom: 4, margin: 0, padding: "2px 8px", pointerEvents: "none", background: "rgba(255,255,255,0.82)" }}>
         {o.sub === "water"
           ? o.tool === "push"
             ? tr("끌어서 물 밀기 · 공·장애물은 끌어 옮기기", "Drag to push water · drag balls and obstacles")
@@ -792,7 +792,8 @@ function Fluid2D({ width, height, interactive, saved, save }: ModeProps): ReactE
             <Tex tex={"\\rho\\Big(\\frac{\\partial \\mathbf u}{\\partial t}+(\\mathbf u\\cdot\\nabla)\\mathbf u\\Big)=-\\nabla p+\\mu\\nabla^2\\mathbf u+\\rho\\mathbf g,\\quad \\nabla\\cdot\\mathbf u=0"} size={12} />
           </div>
         )}
-      </Note>
+        </Note>
+      </div>
       <Row style={{ padding: "4px 8px 6px" }}>
         {o.sub === "water" ? (
           <>
@@ -883,7 +884,7 @@ export default function FluidMode(props: ModeProps): ReactElement {
             }
           }}
         />
-        {notes && <span style={{ fontSize: 12, color: C.muted }}>{dim === "2d" ? tr("단면", "Cross-section") : tr("돌리고 흔들기", "Rotate and shake")}</span>}
+        {notes && props.width >= 420 && <span style={{ fontSize: 12, color: C.muted, whiteSpace: "nowrap" }}>{dim === "2d" ? tr("단면", "Cross-section") : tr("돌리고 흔들기", "Rotate and shake")}</span>}
       </Row>
       {dim === "2d" ? (
         <Fluid2D key={sub} {...props} height={props.height - ROW} saved={all.current} save={(st, label) => put(st as Saved, label)} />

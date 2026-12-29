@@ -143,7 +143,10 @@ export function SofaView({ W, interactive, st, set, tabs }: ViewProps<SofaState>
         <button type="button" aria-pressed={st.frame === "sofa"} style={st.frame === "sofa" ? onBtn : btn} onClick={() => set({ frame: st.frame === "sofa" ? "hall" : "sofa" }, true, tr("보는 기준", "Frame"))}>
           {tr("소파 기준", "Sofa frame")}
         </button>
-        <button type="button" style={play ? onBtn : btn} onClick={() => setPlay(!play)} disabled={!interactive}>
+        <button type="button" style={play ? onBtn : btn} onClick={() => {
+            if (play) set({}, true, tr("소파 재생", "Sofa playback"));
+            setPlay(!play);
+          }} disabled={!interactive}>
           {play ? <Pause size={14} /> : <Play size={14} />} {play ? tr("멈추기", "Pause") : tr("움직이기", "Move")}
         </button>
       </Controls>

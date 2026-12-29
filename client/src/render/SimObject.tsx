@@ -36,6 +36,7 @@ function SimBox({ item, ir, interactive }: { item: ObjectItem; ir: SimIR; intera
   const W = item.transform.scale;
   const App = APPS[ir.data.app];
   const boxRef = useRef<HTMLDivElement>(null);
+  const beforePreview = useRef<SimIR | null>(null);
   const fresh = isFresh(item.id);
 
   // 실제 높이에 맞춰 객체 상자(선택·지우개·겹침 판정)를 고친다
@@ -60,11 +61,16 @@ function SimBox({ item, ir, interactive }: { item: ObjectItem; ir: SimIR; intera
     interactive,
     commit: (patch, label) => {
       const cur = now(item);
-      if (cur) sessionStore.getState().commitObjectIR(item.id, cur, { ...cur, data: { ...cur.data, ...patch } }, label);
+      // 미리보기(슬라이더 끌기)가 있었다면 그 전 상태가 Undo의 "이전"이다
+      const before = beforePreview.current ?? cur;
+      beforePreview.current = null;
+      if (cur && before) sessionStore.getState().commitObjectIR(item.id, before, { ...cur, data: { ...cur.data, ...patch } }, label);
     },
     preview: (patch) => {
       const cur = now(item);
-      if (cur) sessionStore.getState().previewObjectIR(item.id, { ...cur, data: { ...cur.data, ...patch } });
+      if (!cur) return;
+      if (!beforePreview.current) beforePreview.current = cur;
+      sessionStore.getState().previewObjectIR(item.id, { ...cur, data: { ...cur.data, ...patch } });
     },
     setHeight: (h) => {
       const cur = now(item);
@@ -111,7 +117,8 @@ export function simTitle(data: SimData): string {
   let key = data.preset;
   try {
     const st = data.state ? (JSON.parse(data.state) as { tab?: unknown; key?: unknown }) : null;
-    const inner = data.app === "theorem" ? st?.tab : data.app === "turing" ? st?.key : undefined;
+    let inner = data.app === "theorem" ? st?.tab : data.app === "turing" ? st?.key : undefined;
+    if (inner === "bb3s") inner = "bb3"; // BB(3) 1의 개수 기계는 따로 예시 줄이 없다
     if (typeof inner === "string" && SIM_PRESETS.some((s) => s.app === data.app && s.preset === inner)) key = inner;
   } catch {
     /* 깨진 상태면 처음 예시 이름 */

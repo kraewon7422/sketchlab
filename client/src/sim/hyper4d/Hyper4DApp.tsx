@@ -88,7 +88,8 @@ export default function Hyper4DApp({ data, width, interactive, commit, setHeight
   // 바깥(Undo 등)에서 상태가 바뀌면 따라간다
   useEffect(() => {
     const s = data.state ?? "";
-    if (s && s !== savedJson.current) {
+    // 첫 변경을 되돌리면 state가 비게 된다 — 그때도 처음 예시로 돌아가야 한다
+    if (s !== savedJson.current) {
       S.current = { ...readState(data, initial(data.preset)), playing: false };
       savedJson.current = s;
       dirty.current = true;

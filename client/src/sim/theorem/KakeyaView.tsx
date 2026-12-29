@@ -203,14 +203,20 @@ export function KakeyaView({ W, interactive, st, set, tabs }: ViewProps<KakeyaSt
       </Note>
 
       <Controls>
-        <button type="button" style={play === "needle" ? onBtn : btn} onClick={() => setPlay(play === "needle" ? null : "needle")}>
+        <button type="button" style={play === "needle" ? onBtn : btn} onClick={() => {
+            if (play) set({}, true, tr("카케야 재생", "Kakeya playback"));
+            setPlay(play === "needle" ? null : "needle");
+          }}>
           {play === "needle" ? <Pause size={14} /> : <Play size={14} />} {tr("바늘 돌리기", "Turn needle")}
         </button>
         <button
           type="button"
           style={play === "build" ? onBtn : btn}
           onClick={() => {
-            if (play === "build") return setPlay(null);
+            if (play === "build") {
+              set({}, true, tr("카케야 재생", "Kakeya playback"));
+              return setPlay(null);
+            }
             buildT.current = 0;
             set({ n: 0 }, false, "");
             setPlay("build");

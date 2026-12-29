@@ -50,7 +50,8 @@ export default function TheoremApp({ data, width, interactive, commit, setHeight
   const savedJson = useRef(data.state ?? "");
   useEffect(() => {
     const s = data.state ?? "";
-    if (s && s !== savedJson.current) {
+    // 첫 변경을 되돌리면 state가 비게 된다 — 그때도 처음 예시로 돌아가야 한다
+    if (s !== savedJson.current) {
       savedJson.current = s;
       setSt(loadTheorem(data));
     }

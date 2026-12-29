@@ -732,7 +732,7 @@ function StatView({ o, set, width, height }: { o: Opts; set: SetFn; width: numbe
   const P = (q: number) => Math.exp(table[q]! - mx);
   return (
     <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", padding: "6px 8px", gap: 6, boxSizing: "border-box", overflow: "hidden" }}>
-      <div style={{ display: "flex", gap: 14, flex: 1, minHeight: 0, flexWrap: "wrap", overflow: "hidden" }}>
+      <div style={{ display: "flex", gap: 14, flex: 1, minHeight: 0, flexWrap: "wrap", overflowX: "hidden", overflowY: "auto" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <Block from={0} to={o.NA} label={<b>A · {tr(`진동자 ${o.NA}개`, `${o.NA} oscillators`)}</b>} color={C.orange} T={TA} />
           <div style={{ fontSize: 11.5, color: TA > TB * 1.05 ? C.red : TB > TA * 1.05 ? C.accent : C.green }}>{TA > TB * 1.05 ? tr("열이 A → B로 흘러요", "Heat flows A → B") : TB > TA * 1.05 ? tr("열이 B → A로 흘러요", "Heat flows B → A") : tr("열평형 (온도가 같아요)", "Thermal equilibrium")}</div>

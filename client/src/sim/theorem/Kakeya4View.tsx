@@ -158,7 +158,11 @@ export function Kakeya4View({ W, interactive, st, set, tabs }: ViewProps<Kakeya4
         <span style={{ color: theme.color.asymptote }}>{` / ${NDIR}`}</span>
       </Readout>
       <Controls>
-        <button type="button" style={play ? onBtn : btn} onClick={() => setPlay(!play)} disabled={!interactive}>
+        <button type="button" style={play ? onBtn : btn} onClick={() => {
+            // 멈출 때 지금 각도를 저장 (Undo 한 단계)
+            if (play) set({}, true, tr("4차원 돌리기", "4D rotation"));
+            setPlay(!play);
+          }} disabled={!interactive}>
           {play ? <Pause size={14} /> : <Play size={14} />} {play ? tr("멈추기", "Pause") : tr("4차원 돌리기", "Rotate in 4D")}
         </button>
       </Controls>
