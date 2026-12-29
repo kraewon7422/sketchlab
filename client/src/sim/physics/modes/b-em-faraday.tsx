@@ -247,11 +247,14 @@ export default function Faraday({ interactive, st, set }: SubProps<FState>): Rea
 
   useEffect(() => {
     if (!dragging.current && !auto) {
-      S.current.x = st.x;
-      S.current.target = st.x;
+      // 좁은 화면에서도 자석이 그림 안에 있게
+      const [lo, hi] = range();
+      const x = w > 0 ? Math.max(lo, Math.min(hi, st.x)) : st.x;
+      S.current.x = x;
+      S.current.target = x;
     }
     draw();
-  }, [st, draw, auto]);
+  }, [st, draw, auto, range, w]);
 
   useLoop(active || auto, (dt) => {
     const s = S.current;

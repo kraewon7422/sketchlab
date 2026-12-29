@@ -187,7 +187,7 @@ function Engines({ o, set, width }: { o: Opts; set: SetFn; width: number }) {
           <EtaBar label={tr("효율", "Efficiency")} sym="η" v={c.eta} color={C.accent} />
           <EtaBar label={tr("카르노 한계", "Carnot limit")} sym="η_C" v={c.carnot} color={C.muted} />
           <div style={{ marginTop: 4, color: C.ink }}>
-            <Tex tex={`\\eta=\\dfrac{W_{\\text{net}}}{Q_{\\text{in}}}=\\dfrac{${e(c.W)}}{${e(c.Qin)}}`} size={12} />
+            <Tex tex={`\\eta=W_{\\text{net}}/Q_{\\text{in}}=${e(c.W)}/${e(c.Qin)}`} size={12} />
           </div>
           {c.warn && (
             <div style={{ marginTop: 3, color: C.orange, fontSize: 11.5 }}>
@@ -724,9 +724,11 @@ function StatView({ o, set, width, height }: { o: Opts; set: SetFn; width: numbe
       </div>
     );
   };
-  const cw = Math.max(180, width - blockW - 40);
-  const ch = Math.max(120, Math.round((height - 70) * 0.52));
-  const bh = Math.max(96, Math.round((height - 70) * 0.36));
+  // 좁으면 그래프가 블록 아래로 내려가므로 높이를 나눠 쓰고, 막대그래프는 숨긴다
+  const narrow = width < 480;
+  const cw = narrow ? Math.max(160, width - 24) : width - blockW - 40;
+  const ch = narrow ? Math.max(100, Math.round((height - 70) * 0.28)) : Math.max(120, Math.round((height - 70) * 0.52));
+  const bh = narrow ? 0 : Math.max(96, Math.round((height - 70) * 0.36));
   const P = (q: number) => Math.exp(table[q]! - mx);
   return (
     <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", padding: "6px 8px", gap: 6, boxSizing: "border-box", overflow: "hidden" }}>
@@ -763,11 +765,11 @@ function StatView({ o, set, width, height }: { o: Opts; set: SetFn; width: numbe
               <i>S</i>/<i>k</i> = ln Ω: A {fmt(SA, 1)} + B {fmt(SB, 1)} = <b>{fmt(SA + SB, 1)}</b> <span style={{ color: C.muted }}>({tr("최대", "max")} {fmt(mx, 1)})</span>
             </div>
           </div>
-          <svg width={cw} height={bh} style={{ display: "block", marginTop: 4 }}>
+          <svg width={cw} height={bh} style={{ display: bh ? "block" : "none", marginTop: 4 }}>
             <text x={0} y={11} fontSize={11.5} fontWeight={600} fill={C.ink}>
               {tr("B 진동자의 양자 수", "Quanta per oscillator in B")}
             </text>
-            {cnt.map((c, n) => {
+            {bh > 0 && cnt.map((c, n) => {
               const bw = (cw - 8) / (nmax + 1);
               const top = bh - 12;
               const span = bh - 30;

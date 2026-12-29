@@ -331,11 +331,6 @@ export default function Photo({ p, set, interactive }: SubProps<PhotoP>): ReactE
           <div>
             V<sub>s</sub> = {fix(km, 2)} V · i = {fmtI(cur)} μA
           </div>
-          {narrow && (
-            <div style={{ color: MUTED, fontSize: 11.5 }}>
-              λ₀ = {Math.round(thresholdNm(metal.phi))} nm
-            </div>
-          )}
         </div>
       </Stage>
       <div style={controls}>
