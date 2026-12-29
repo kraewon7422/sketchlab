@@ -1,9 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { tr } from "../../i18n";
-import { btn, onBtn } from "../../render/figureKit";
+import { btn, onBtn, Slider } from "../../render/figureKit";
 import { theme } from "../../render/theme";
-import { Note } from "../notes";
-import { Slide } from "../theorem/kit";
 import { readState, type SimAppProps } from "../types";
 import { byId, CATS, ENTRIES, type Cat, type Entry, type Piezo } from "./catalog";
 import { buildChain, dipoleSum, type PolymerId } from "./chains";
@@ -100,40 +98,53 @@ export default function MaterialApp(props: SimAppProps): ReactElement {
     save({ id, view: undefined, ...initFor(e.id), plane: false, press: 0, field: 0, pol: 1, pan: DEF.pan, cof3d: false }, tr("재료 바꾸기", "Change material"));
   };
 
-  // 그림 바로 아래: 지금 재료 이름 한 줄 + 분류 알약 줄 + 재료 알약 줄
-  const head = (
-    <>
-      <div style={{ textAlign: "center", fontSize: 13, lineHeight: 1.4, padding: "0 8px", wordBreak: "keep-all", overflowWrap: "anywhere" }}>
-        {tr(entry.ko, entry.en)} <span style={{ fontFamily: SERIF, fontSize: 14 }}>{entry.formula}</span>
-        {entry.schematic && <span style={{ fontSize: 12, color: theme.color.asymptote }}> · {tr("모식도", "schematic")}</span>}
-      </div>
-      <Row>
-        {CATS.map((c) => (
-          <button key={c.id} type="button" aria-pressed={cat === c.id} onClick={() => setCat(c.id)} style={catPill(cat === c.id, interactive)}>
-            {tr(c.ko, c.en)}
-          </button>
-        ))}
-      </Row>
-      <Row>
-        {ENTRIES.filter((e) => e.cats.includes(cat)).map((e) => (
-          <button key={e.id} type="button" aria-pressed={e.id === st.id} onClick={() => pick(e.id)} style={chip(e.id === st.id, interactive)}>
-            {tr(...(SHORT[e.id] ?? [e.ko, e.en]))}
-          </button>
-        ))}
-      </Row>
-    </>
-  );
-  const facts = entry.facts.map((f) => `${tr(f.ko, f.en)} ${f.vEn ? tr(f.v, f.vEn) : f.v}`).join(" · ");
+  const pad = 14;
+  const inner = W - pad * 2;
   return (
-    <div ref={root} style={{ width: W, boxSizing: "border-box", display: "grid", gap: 8, fontFamily: theme.font.ui, color: theme.color.ink, pointerEvents: interactive ? "auto" : "none" }}>
-      <Body key={entry.id} entry={entry} st={st} save={save} peek={peek} W={W} interactive={interactive} head={head} />
-      {/* 설명 — 기본은 숨김 */}
-      <Note>{tr(entry.desc.ko, entry.desc.en)}</Note>
-      <Note>{facts}</Note>
-      <Note style={{ fontSize: 11 }}>
-        {tr("출처", "Source")} · {entry.src}
-        {entry.piezo && ` · ${entry.piezo.src}`}
-      </Note>
+    <div ref={root} style={{ width: W, boxSizing: "border-box", background: theme.color.bg, border: "1px solid #E5E7EB", borderRadius: 14, boxShadow: "0 1px 2px rgba(17,24,39,0.04)", fontFamily: theme.font.ui, color: theme.color.ink, pointerEvents: interactive ? "auto" : "none", overflow: "hidden" }}>
+      {/* 분류 · 항목 */}
+      <div style={{ padding: `12px ${pad}px 10px`, borderBottom: "1px solid #F0F1F3", display: "grid", gap: 8 }}>
+        <div role="tablist" aria-label={tr("분류", "Category")} style={{ display: "flex", flexWrap: "wrap", gap: 2 }}>
+          {CATS.map((c) => (
+            <button key={c.id} type="button" role="tab" aria-selected={cat === c.id} onClick={() => setCat(c.id)} style={tab(cat === c.id, interactive)}>
+              {tr(c.ko, c.en)}
+            </button>
+          ))}
+        </div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+          {ENTRIES.filter((e) => e.cats.includes(cat)).map((e) => (
+            <button key={e.id} type="button" aria-pressed={e.id === st.id} onClick={() => pick(e.id)} style={chip(e.id === st.id, interactive)}>
+              {tr(...(SHORT[e.id] ?? [e.ko, e.en]))}
+            </button>
+          ))}
+        </div>
+      </div>
+      {/* 제목 */}
+      <div style={{ padding: `12px ${pad}px 4px`, display: "flex", alignItems: "baseline", flexWrap: "wrap", gap: "4px 10px" }}>
+        <span style={{ fontSize: 17, fontWeight: 700, letterSpacing: -0.2, minWidth: 0 }}>{tr(entry.ko, entry.en)}</span>
+        <span style={{ fontFamily: SERIF, fontSize: 17 }}>{entry.formula}</span>
+        <span style={{ display: "inline-flex", gap: 6, marginLeft: "auto" }}>
+          <Badge>{entry.dim}</Badge>
+          {entry.schematic && <Badge tone="warm">{tr("모식도", "Schematic")}</Badge>}
+        </span>
+      </div>
+      <Body key={entry.id} entry={entry} st={st} save={save} peek={peek} W={inner} pad={pad} interactive={interactive} />
+      {/* 설명 */}
+      <div style={{ padding: `4px ${pad}px 14px`, display: "grid", gap: 10 }}>
+        <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.6, color: "#374151", wordBreak: "keep-all", overflowWrap: "anywhere" }}>{tr(entry.desc.ko, entry.desc.en)}</p>
+        <dl style={{ margin: 0, display: "grid", gridTemplateColumns: inner > 520 ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)", gap: "6px 18px" }}>
+          {entry.facts.map((f) => (
+            <div key={f.ko} style={{ display: "grid", gridTemplateColumns: "88px minmax(0, 1fr)", gap: 10, alignItems: "baseline", borderTop: "1px solid #F0F1F3", paddingTop: 6 }}>
+              <dt style={{ fontSize: 12, color: theme.color.asymptote, wordBreak: "keep-all" }}>{tr(f.ko, f.en)}</dt>
+              <dd style={{ margin: 0, fontSize: 13, fontFamily: /[가-힣]/.test(f.v) ? undefined : SERIF, wordBreak: "keep-all", overflowWrap: "anywhere" }}>{f.vEn ? tr(f.v, f.vEn) : f.v}</dd>
+            </div>
+          ))}
+        </dl>
+        <div style={{ fontSize: 11, color: theme.color.asymptote, lineHeight: 1.5, overflowWrap: "anywhere" }}>
+          {tr("출처", "Source")} · {entry.src}
+          {entry.piezo && ` · ${entry.piezo.src}`}
+        </div>
+      </div>
     </div>
   );
 }
@@ -146,9 +157,8 @@ interface BodyProps {
   save: (p: Partial<St>, label: string) => void;
   peek: (p: Partial<St>) => void;
   W: number;
+  pad: number;
   interactive: boolean;
-  /** 그림 바로 아래에 놓을 이름·고르기 줄 */
-  head: ReactNode;
 }
 
 function Body(p: BodyProps): ReactElement {
@@ -187,7 +197,7 @@ function strainer(axis: 0 | 2, eps: number, c: V3) {
   };
 }
 
-function ThreeBody({ entry, st, save, peek, W, interactive, head }: BodyProps): ReactElement {
+function ThreeBody({ entry, st, save, peek, W, interactive }: BodyProps): ReactElement {
   const uid = useId().replace(/:/g, "");
   const v = entry.view;
   const pz = entry.piezo;
@@ -322,20 +332,22 @@ function ThreeBody({ entry, st, save, peek, W, interactive, head }: BodyProps): 
           <Scene3DView scene={shown} P={P} H={H} sel={sel} uid={uid} axesView={view} />
         </svg>
         {info && (
-          <div style={{ position: "absolute", top: 6, right: 10, maxWidth: Math.min(240, W - 40), background: "rgba(255,255,255,0.9)", border: `1px solid ${theme.color.sub}`, borderRadius: 8, padding: "5px 9px", fontSize: 12, lineHeight: 1.45, pointerEvents: "none" }}>
+          <div style={{ position: "absolute", top: 8, right: 22, maxWidth: Math.min(260, W - 40), background: "rgba(255,255,255,0.94)", border: "1px solid #E5E7EB", borderRadius: 10, padding: "7px 10px", fontSize: 12.5, lineHeight: 1.5, boxShadow: "0 2px 8px rgba(17,24,39,0.06)", pointerEvents: "none" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 600 }}>
               <Dot el={info.el} />
               {info.title}
             </div>
             {info.rows.map((r) => (
-              <div key={r} style={{ color: theme.color.asymptote, fontFamily: SERIF }}>
+              <div key={r} style={{ color: "#4B5563", fontFamily: SERIF }}>
                 {r}
               </div>
             ))}
           </div>
         )}
       </div>
-      {head}
+      <div style={{ textAlign: "center", fontSize: 11.5, color: theme.color.asymptote, marginTop: -4, padding: "0 14px", wordBreak: "keep-all" }}>
+        {W < 420 ? tr("끌어서 돌리기 · 원자를 톡", "Drag to rotate · tap an atom") : tr("끌어서 돌리기 · 원자를 톡 → 배위수·거리 · 두 번 톡 = 처음 각도", "Drag to rotate · tap an atom for CN & distances · double-tap to reset")}
+      </div>
 
       {/* 조작 */}
       <Row>
@@ -429,14 +441,13 @@ function ThreeBody({ entry, st, save, peek, W, interactive, head }: BodyProps): 
       {pz && ps && <PiezoPanel pz={pz} ps={ps} st={st} save={save} peek={peek} interactive={interactive} polymer={v.t === "polymer"} />}
 
       {v.t === "polymer" && (
-        <div style={{ display: "grid", justifyItems: "center", gap: 2 }}>
+        <div style={{ display: "grid", justifyItems: "center", gap: 4, padding: "6px 0 2px", borderTop: "1px solid #F0F1F3", margin: "0 0" }}>
+          <div style={{ fontSize: 11.5, color: theme.color.asymptote }}>{tr("반복 단위 (2D 구조식)", "Repeat unit (2D structure)")}</div>
           <div style={{ maxWidth: W, overflowX: "auto" }}>
             <Formula2D id={v.id} width={W} />
           </div>
-          <div style={{ fontSize: 12, color: theme.color.asymptote }}>{tr("반복 단위", "Repeat unit")}</div>
         </div>
       )}
-      <Note>{tr("끌어서 돌리기 · 원자를 톡 → 배위수·거리 · 두 번 톡 = 처음 각도", "Drag to rotate · tap an atom for neighbours · double-tap to reset")}</Note>
     </div>
   );
 }
@@ -478,60 +489,61 @@ function PiezoPanel({ pz, ps, st, save, peek, interactive, polymer }: { pz: Piez
   const fmt = (x: number, dgt = 2) => (Math.abs(x) < 1e-12 ? "0" : x.toFixed(dgt).replace("-", "−"));
   const axisName = pz.axis === 0 ? tr("a축", "a-axis") : tr("c축", "c-axis");
   const dimLabel = polymer ? tr("두께 방향", "thickness") : axisName;
-  if (polymer && st.phase === "alpha") return <Note>{tr("α상은 쌍극자가 서로 상쇄돼 압전성이 거의 없다 → β상으로.", "In the α phase the dipoles cancel, so there is almost no piezo effect. Try β.")}</Note>;
+  if (polymer && st.phase === "alpha")
+    return (
+      <Panel>
+        <span style={{ fontSize: 12.5, color: "#4B5563", wordBreak: "keep-all" }}>{tr("α상은 사슬 안 쌍극자가 서로 상쇄돼 압전성이 거의 없다 → β상으로 바꿔 보세요.", "In the α phase the chain dipoles cancel — almost no piezoelectricity. Switch to β.")}</span>
+      </Panel>
+    );
   return (
-    <div style={{ display: "grid", gap: 6, justifyItems: "center" }}>
-      <Row>
+    <Panel>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
         <Seg
           items={[
-            ["press", tr("누르기", "Squeeze")],
-            ["field", tr("전기장", "Field")],
+            ["press", tr("누르기 · 정압전", "Squeeze · direct")],
+            ["field", tr("전기장 · 역압전", "Field · converse")],
           ]}
           value={st.mode}
           onPick={(m) => save({ mode: m as St["mode"], press: 0, field: 0, pol: ps.pol }, tr("압전 효과", "Piezo effect"))}
           interactive={interactive}
         />
-        <Readout>
+        <span style={{ fontFamily: SERIF, fontSize: 14 }}>
           {pz.dName} = {fmt(pz.d, Math.abs(pz.d) < 10 ? 2 : 0)} pC/N
-        </Readout>
-      </Row>
-      <div style={{ width: "100%", maxWidth: 380, padding: "0 8px", boxSizing: "border-box", pointerEvents: interactive ? "auto" : "none" }}>
-        {st.mode === "press" ? (
-          <Slide label="σ" name={tr("누르는 응력", "Compressive stress")} value={st.press} min={0} max={ps.sigMax} step={ps.sigMax / 100} show={`${fmt(st.press, 0)} MPa`} onSlide={(x, done) => (done ? save({ press: x }, tr("누르기", "Squeeze")) : peek({ press: x }))} />
-        ) : (
-          <Slide label="E" name={tr("전기장", "Electric field")} value={st.field} min={-pz.Emax} max={pz.Emax} step={pz.Emax / 100} show={`${fmt(st.field, pz.Emax >= 10 ? 0 : 2)} kV/mm`} onSlide={(x, done) => (done ? save({ field: x, pol: ps.pol }, tr("전기장", "Electric field")) : peek({ field: x }))} />
-        )}
+        </span>
       </div>
-      <Row>
-        {st.mode === "press" ? (
+      {st.mode === "press" ? (
+        <>
+          <Slider label="σ" name={tr("누르는 응력", "Compressive stress")} value={st.press} min={0} max={ps.sigMax} step={ps.sigMax / 100} show={`${fmt(st.press, 0)} MPa`} onSlide={(x, done) => (done ? save({ press: x }, tr("누르기", "Squeeze")) : peek({ press: x }))} />
           <Readout>
-            Δ<i>P</i> = {fmt(ps.dP, 3)} μC/cm² · <i>Q</i> = {Math.abs(ps.Q) >= 1000 ? `${fmt(Math.abs(ps.Q) / 1000, 2)} μC` : `${fmt(Math.abs(ps.Q), 1)} nC`} <span style={{ color: theme.color.asymptote }}>(1 cm²)</span> · {dimLabel} {tr("변형", "strain")} {fmt(ps.eps * 100, 4)} %
+            Δ<i>P</i> = −<i>d</i>·σ = {fmt(ps.dP, 3)} μC/cm² · {tr("1 cm² 판", "1 cm² plate")}: <i>Q</i> = <i>d</i>·<i>F</i> = {Math.abs(ps.Q) >= 1000 ? `${fmt(Math.abs(ps.Q) / 1000, 2)} μC` : `${fmt(Math.abs(ps.Q), 1)} nC`} · {dimLabel} {tr("변형", "strain")} {fmt(ps.eps * 100, 4)} %
           </Readout>
-        ) : (
+        </>
+      ) : (
+        <>
+          <Slider label="E" name={tr("전기장", "Electric field")} value={st.field} min={-pz.Emax} max={pz.Emax} step={pz.Emax / 100} show={`${fmt(st.field, pz.Emax >= 10 ? 0 : 2)} kV/mm`} onSlide={(x, done) => (done ? save({ field: x, pol: ps.pol }, tr("전기장", "Electric field")) : peek({ field: x }))} />
           <Readout>
-            <i>S</i> = {fmt(ps.eps * 100, 4)} % · Δ<i>t</i> = {fmt(ps.eps * 1e6, 0)} nm <span style={{ color: theme.color.asymptote }}>(1 mm)</span>
+            <i>S</i> = <i>d</i>·<i>E</i> = {fmt(ps.eps * 100, 4)} % · {tr("1 mm 두께 판이", "a 1 mm plate changes by")} {fmt(ps.eps * 1e6, 0)} nm{tr(" 변함", "")}
             {ferro && (
               <>
                 {" · "}
                 <i>E</i>
-                <sub>c</sub> ≈ {pz.Ec} kV/mm {st.field * st.pol <= -(pz.Ec ?? 0) ? <b style={{ color: "#E2733F", whiteSpace: "nowrap" }}>{tr("→ 분극 뒤집힘", "→ switched")}</b> : null}
+                <sub>c</sub> ≈ {pz.Ec} kV/mm {st.field * st.pol <= -(pz.Ec ?? 0) ? <b style={{ color: "#E2733F" }}>{tr("→ 분극 뒤집힘!", "→ polarization switched!")}</b> : null}
               </>
             )}
           </Readout>
-        )}
-      </Row>
-      <Note>
-        {st.mode === "press" ? tr("누르면 표면에 전하가 생긴다 (정압전). ", "Squeezing puts charge on the faces (direct effect). ") : tr("전압을 걸면 늘거나 준다 (역압전). ", "A voltage makes it stretch or shrink (converse effect). ")}
-        {tr("그림의 변형은 과장했다.", "The drawn strain is exaggerated.")}
-        {ferro && pz.Ps ? tr(` 파란 화살표 = 자발 분극 ${pz.Ps} μC/cm².`, ` Blue arrow = spontaneous polarization, ${pz.Ps} μC/cm².`) : ""}
-      </Note>
-    </div>
+        </>
+      )}
+      <div style={{ fontSize: 11.5, color: theme.color.asymptote, wordBreak: "keep-all" }}>
+        {tr("그림의 변형은 보이게 크게 과장했다 (실제 값은 위 숫자). ", "The drawn deformation is exaggerated (real values above). ")}
+        {ferro && pz.Ps ? tr(`자발 분극 Ps ≈ ${pz.Ps} μC/cm² (파란 화살표).`, `Spontaneous polarization Ps ≈ ${pz.Ps} μC/cm² (blue arrow).`) : tr("자발 분극을 뒤집을 수 없는 압전체.", "Not ferroelectric: polarization cannot be switched.")}
+      </div>
+    </Panel>
   );
 }
 
 // ─────────────────────────────────────────── 2D 본문
 
-function PenroseBody({ st, save, W, interactive, head }: BodyProps): ReactElement {
+function PenroseBody({ st, save, W, interactive }: BodyProps): ReactElement {
   const H = Math.round(Math.max(260, Math.min(620, W * 0.72)));
   const [gen, setGen] = useState(st.gen);
   useEffect(() => setGen(st.gen), [st.gen]);
@@ -545,20 +557,19 @@ function PenroseBody({ st, save, W, interactive, head }: BodyProps): ReactElemen
   return (
     <div style={{ display: "grid", gap: 8 }}>
       <div style={{ display: "flex", gap: 10, justifyContent: "center", alignItems: "center", flexWrap: "wrap" }}>
-        <div style={{ overflow: "hidden" }}>
+        <div style={{ borderRadius: 12, overflow: "hidden", boxShadow: "inset 0 0 0 1px #EEF0F3" }}>
           <PanZoom W={tileW} H={side ? dsz : H} world={1} pan={st.pan} onPan={(pp, done) => done && save({ pan: pp }, tr("옮기기·확대", "Pan · zoom"))} interactive={interactive} label={tr("펜로즈 타일링", "Penrose tiling")}>
             {(s) => <PenroseTiles gen={gen} sym={st.sym} s={s} />}
           </PanZoom>
         </div>
         {st.diff && <Diffraction gen={gen} size={dsz} />}
       </div>
-      {head}
-      <div style={{ width: "100%", maxWidth: 380, justifySelf: "center", padding: "0 8px", boxSizing: "border-box" }}>
-        <Slide label="g" name={tr("접어 넣기 세대", "Deflation generation")} value={gen} min={1} max={7} step={1} show={tr(`${gen}세대`, `gen ${gen}`)} onSlide={(x, done) => (done ? save({ gen: x }, tr("세대", "Generation")) : setGen(x))} />
-      </div>
       <Row>
+        <div style={{ flex: "1 1 220px", minWidth: 200 }}>
+          <Slider label="g" name={tr("접어 넣기 세대", "Deflation generation")} value={gen} min={1} max={7} step={1} show={tr(`${gen}세대`, `gen ${gen}`)} onSlide={(x, done) => (done ? save({ gen: x }, tr("세대", "Generation")) : setGen(x))} />
+        </div>
         <Toggle on={st.sym} onClick={() => save({ sym: !st.sym }, tr("5회 대칭", "5-fold symmetry"))} interactive={interactive}>
-          {tr("5회 대칭선", "5-fold mirrors")}
+          {tr("5회 대칭 거울선", "5-fold mirror lines")}
         </Toggle>
         <Toggle on={st.diff} onClick={() => save({ diff: !st.diff }, tr("회절 무늬", "Diffraction"))} interactive={interactive}>
           {tr("회절 무늬", "Diffraction")}
@@ -566,27 +577,25 @@ function PenroseBody({ st, save, W, interactive, head }: BodyProps): ReactElemen
         <Zoom pan={st.pan} save={save} interactive={interactive} />
       </Row>
       <Row>
-        <Readout>
-          <Sw c="#DCE6FA" /> {tr("굵은", "thick")} {live.thick} · <Sw c="#FBE2D3" /> {tr("얇은", "thin")} {live.thin} · {tr("비", "ratio")} {ratio ? ratio.toFixed(4) : "—"} <span style={{ color: theme.color.asymptote }}>(φ {err} %)</span>
-        </Readout>
+      <Readout>
+        <Sw c="#DCE6FA" /> {tr("굵은", "thick")} {live.thick} · <Sw c="#FBE2D3" /> {tr("얇은", "thin")} {live.thin} · {tr("비", "ratio")} = {ratio ? ratio.toFixed(4) : "—"} <span style={{ color: theme.color.asymptote }}>(φ = 1.6180, {tr("차이", "off by")} {err} %)</span>
+      </Readout>
       </Row>
-      <Note>{tr("두 마름모의 개수 비가 황금비 φ에 다가간다 · 끌기 = 옮기기", "The tile ratio approaches the golden ratio φ · drag to pan")}</Note>
     </div>
   );
 }
 
-function Cof2DBody({ st, save, W, interactive, k, head }: BodyProps & { k: "cof1" | "cof5" }): ReactElement {
+function Cof2DBody({ st, save, W, interactive, k }: BodyProps & { k: "cof1" | "cof5" }): ReactElement {
   const H = Math.round(Math.max(260, Math.min(620, W * 0.72)));
   const f = useMemo(() => cof(k, 2.7, 1), [k]);
   const world = f.D * 2.2;
   return (
     <div style={{ display: "grid", gap: 8 }}>
-      <div style={{ margin: "0 auto", overflow: "hidden" }}>
+      <div style={{ margin: "0 auto", borderRadius: 12, overflow: "hidden", boxShadow: "inset 0 0 0 1px #EEF0F3" }}>
         <PanZoom W={W} H={H} world={world} pan={st.pan} onPan={(pp, done) => done && save({ pan: pp }, tr("옮기기·확대", "Pan · zoom"))} interactive={interactive} label={tr("COF 2차원 층", "COF 2D sheet")}>
           {(s) => <CofSheet k={k} s={s} />}
         </PanZoom>
       </div>
-      {head}
       <Row>
         <Seg
           items={[
@@ -598,13 +607,10 @@ function Cof2DBody({ st, save, W, interactive, k, head }: BodyProps & { k: "cof1
           interactive={interactive}
         />
         <Zoom pan={st.pan} save={save} interactive={interactive} />
-      </Row>
-      <Row>
         <Readout>
-          {tr("마디 간격", "Node spacing")} {f.D.toFixed(1)} Å · <i>a</i> = {f.a.toFixed(1)} Å <span style={{ color: theme.color.asymptote }}>({tr("실험", "exp.")} {k === "cof1" ? "15.42" : "29.7"} Å)</span>
+          {tr("마디 간격", "Node spacing")} {f.D.toFixed(1)} Å · <i>a</i> = {f.a.toFixed(1)} Å <span style={{ color: theme.color.asymptote }}>({tr("실험", "exp.")} {k === "cof1" ? "15.42" : "29.7"} Å)</span> · {tr("꼭짓점 = C, H 생략", "vertices = C, H omitted")}
         </Readout>
       </Row>
-      <Note>{tr("꼭짓점 = 탄소, 수소는 생략 · 끌기 = 옮기기", "Vertices are carbon, H omitted · drag to pan")}</Note>
     </div>
   );
 }
@@ -761,22 +767,41 @@ function atomInfo(base: Base, scene: Scene, sel: number, pol: 1 | -1): { el: str
 
 // ─────────────────────────────────────────── 작은 부품
 
-/** 분류 알약 — 고른 분류는 파란 테두리·글자 (고른 재료의 꽉 찬 파란 알약과 구별) */
-function catPill(on: boolean, interactive: boolean): CSSProperties {
-  return { ...btn, ...(on ? { border: `1px solid ${theme.color.accent}`, color: theme.color.accent } : { color: theme.color.asymptote }), pointerEvents: interactive ? "auto" : "none" };
+function tab(on: boolean, interactive: boolean): CSSProperties {
+  return {
+    border: "none",
+    background: on ? "#EEF3FE" : "transparent",
+    color: on ? theme.color.accent : "#4B5563",
+    fontWeight: on ? 600 : 500,
+    fontSize: 13,
+    padding: "6px 11px",
+    borderRadius: 999,
+    cursor: "pointer",
+    whiteSpace: "nowrap",
+    flex: "0 0 auto",
+    pointerEvents: interactive ? "auto" : "none",
+  };
 }
 
 function chip(on: boolean, interactive: boolean): CSSProperties {
-  return { ...(on ? onBtn : btn), pointerEvents: interactive ? "auto" : "none" };
+  return { ...(on ? onBtn : btn), minHeight: 28, padding: "2px 11px", fontSize: 12.5, pointerEvents: interactive ? "auto" : "none" };
 }
 const pill = chip;
 
+function Badge({ children, tone }: { children: ReactNode; tone?: "warm" }) {
+  return <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: 0.3, padding: "2px 8px", borderRadius: 999, background: tone ? "#FDF0E8" : "#F1F4F9", color: tone ? "#B4561F" : "#475569", whiteSpace: "nowrap" }}>{children}</span>;
+}
+
 function Row({ children }: { children: ReactNode }) {
-  return <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: 8, padding: "0 8px" }}>{children}</div>;
+  return <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, padding: "0 14px" }}>{children}</div>;
+}
+
+function Panel({ children }: { children: ReactNode }) {
+  return <div style={{ margin: "2px 14px 0", padding: "10px 12px", borderRadius: 12, background: "#F8FAFC", border: "1px solid #EEF1F5", display: "grid", gap: 8 }}>{children}</div>;
 }
 
 function Readout({ children }: { children: ReactNode }) {
-  return <span style={{ fontSize: 12.5, color: theme.color.ink, fontFamily: SERIF, lineHeight: 1.5, textAlign: "center", wordBreak: "keep-all", overflowWrap: "anywhere" }}>{children}</span>;
+  return <span style={{ fontSize: 12.5, color: "#374151", fontFamily: SERIF, lineHeight: 1.55, wordBreak: "keep-all", overflowWrap: "anywhere" }}>{children}</span>;
 }
 
 function Toggle({ on, onClick, interactive, children }: { on: boolean; onClick: () => void; interactive: boolean; children: ReactNode }) {
@@ -789,9 +814,16 @@ function Toggle({ on, onClick, interactive, children }: { on: boolean; onClick: 
 
 function Seg({ items, value, onPick, interactive }: { items: Array<[string, string]>; value: string; onPick: (v: string) => void; interactive: boolean }) {
   return (
-    <span role="radiogroup" style={{ display: "inline-flex", flexWrap: "wrap", justifyContent: "center", gap: 4, maxWidth: "100%" }}>
+    <span role="radiogroup" style={{ display: "inline-flex", padding: 2, borderRadius: 15, background: "#F1F3F6", gap: 2, maxWidth: "100%", flexWrap: "wrap" }}>
       {items.map(([k, label]) => (
-        <button key={k} type="button" role="radio" aria-checked={value === k} onClick={() => onPick(k)} style={pill(value === k, interactive)}>
+        <button
+          key={k}
+          type="button"
+          role="radio"
+          aria-checked={value === k}
+          onClick={() => onPick(k)}
+          style={{ border: "none", borderRadius: 999, padding: "4px 11px", minHeight: 26, fontSize: 12.5, cursor: "pointer", whiteSpace: "nowrap", background: value === k ? "#fff" : "transparent", color: value === k ? theme.color.ink : "#6B7280", fontWeight: value === k ? 600 : 500, boxShadow: value === k ? "0 1px 2px rgba(17,24,39,0.12)" : "none", pointerEvents: interactive ? "auto" : "none" }}
+        >
           {label}
         </button>
       ))}
@@ -800,9 +832,9 @@ function Seg({ items, value, onPick, interactive }: { items: Array<[string, stri
 }
 
 function Step({ label, value, min, max, show, onChange, interactive, italic }: { label: string; value: number; min: number; max: number; show: string; onChange: (v: number) => void; interactive: boolean; italic?: boolean }) {
-  const b = (dis: boolean): CSSProperties => ({ ...btn, padding: 0, opacity: dis ? 0.4 : 1, pointerEvents: interactive ? "auto" : "none" });
+  const b = (dis: boolean): CSSProperties => ({ ...btn, minWidth: 26, minHeight: 26, padding: 0, opacity: dis ? 0.35 : 1, pointerEvents: interactive ? "auto" : "none" });
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, color: theme.color.asymptote, whiteSpace: "nowrap" }}>
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12.5, color: "#4B5563", whiteSpace: "nowrap" }}>
       <span style={italic ? { fontFamily: SERIF, fontStyle: "italic", fontSize: 14 } : undefined}>{label}</span>
       <button type="button" aria-label={`${label} −`} disabled={value <= min} onClick={() => onChange(value - 1)} style={b(value <= min)}>
         −
@@ -817,7 +849,7 @@ function Step({ label, value, min, max, show, onChange, interactive, italic }: {
 
 function Zoom({ pan, save, interactive }: { pan: Pan; save: BodyProps["save"]; interactive: boolean }) {
   const set = (z: number) => save({ pan: { ...pan, zoom: Math.max(0.6, Math.min(12, z)) } }, tr("확대", "Zoom"));
-  const b: CSSProperties = { ...btn, padding: 0, pointerEvents: interactive ? "auto" : "none" };
+  const b: CSSProperties = { ...btn, minWidth: 28, minHeight: 28, padding: 0, pointerEvents: interactive ? "auto" : "none" };
   return (
     <span style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>
       <button type="button" aria-label={tr("축소", "Zoom out")} onClick={() => set(pan.zoom / 1.4)} style={b}>
@@ -826,7 +858,7 @@ function Zoom({ pan, save, interactive }: { pan: Pan; save: BodyProps["save"]; i
       <button type="button" aria-label={tr("확대", "Zoom in")} onClick={() => set(pan.zoom * 1.4)} style={b}>
         +
       </button>
-      <button type="button" onClick={() => save({ pan: { zoom: 1, x: 0, y: 0 } }, tr("처음 보기", "Reset view"))} style={{ ...b, padding: "3px 10px" }}>
+      <button type="button" onClick={() => save({ pan: { zoom: 1, x: 0, y: 0 } }, tr("처음 보기", "Reset view"))} style={{ ...b, padding: "0 10px", fontSize: 12 }}>
         {tr("처음", "Reset")}
       </button>
     </span>

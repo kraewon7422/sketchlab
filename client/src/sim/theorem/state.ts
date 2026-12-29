@@ -1,5 +1,7 @@
+import type { ReactNode } from "react";
+
 /** 정리 상자의 저장 상태 — 탭마다 칸 하나 */
-export type Tab = "kakeya" | "sofa" | "hat" | "riemann";
+export type Tab = "kakeya" | "kakeya4" | "sofa" | "hat" | "riemann";
 
 export interface KakeyaState {
   /** 페론 나무 단계 (2ⁿ 조각) */
@@ -8,6 +10,13 @@ export interface KakeyaState {
   dir: number;
   /** 세 묶음(120°씩)으로 모든 방향 덮기 */
   all: boolean;
+}
+/** 4차원 카케야 — 명제 그림 (증명 아님) */
+export interface Kakeya4State {
+  /** 4번째 축: 방향의 |w| 성분이 이 값 근처인 바늘을 강조 (0 ~ 1) */
+  w: number;
+  /** xw 평면 회전각 (도) */
+  spin: number;
 }
 export interface SofaState {
   kind: "hammersley" | "gerver";
@@ -33,6 +42,7 @@ export interface RiemannState {
 export interface TheoremState {
   tab: Tab;
   k: KakeyaState;
+  k4: Kakeya4State;
   s: SofaState;
   h: HatState;
   r: RiemannState;
@@ -41,6 +51,7 @@ export interface TheoremState {
 export const DEFAULTS: TheoremState = {
   tab: "kakeya",
   k: { n: 4, dir: 75, all: false },
+  k4: { w: 0.4, spin: 30 },
   s: { kind: "gerver", u: 0.5, frame: "hall" },
   h: { level: 3, mirror: true, meta: false },
   r: { view: "line", T: 50, logX: 4 },
@@ -52,4 +63,6 @@ export interface ViewProps<T> {
   interactive: boolean;
   st: T;
   set: SetFn<T>;
+  /** 정리 고르기 알약 줄 — 그림 바로 아래에 둔다 */
+  tabs?: ReactNode;
 }

@@ -2,7 +2,9 @@ import { Pause, Play, Plus, RotateCcw, StepForward, Minus } from "lucide-react";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { tr } from "../../i18n";
 import { theme } from "../../render/theme";
-import { btn, frame, grouped, Header, LINE, MONO, Note, onBtn, ORANGE, Row, Seg, Slide, SOFT, Stat, useAutoHeight, useUnmount } from "../theorem/kit";
+import { Slider } from "../../render/figureKit";
+import { Note } from "../notes";
+import { bare, btn, Controls, grouped, LINE, MONO, Num, onBtn, ORANGE, Readout, SliderBox, useAutoHeight, useUnmount } from "../theorem/kit";
 import { readState, type SimAppProps } from "../types";
 import { parseStandard, Runner, TM_PRESETS, toStandard, type Machine, type Move, type Rule } from "./turing";
 
@@ -12,6 +14,7 @@ import { parseStandard, Runner, TM_PRESETS, toStandard, type Machine, type Move,
  *   한 걸음 / 재생 / 멈춤 / 처음으로 · 속도는 초당 1걸음 ~ 5천만 걸음 (BB(5)도 몇 초 만에 끝까지).
  *   아래 시공간 그림: 가로 = 테이프, 세로 = 시간 (긴 실행은 걸음·칸을 줄여 담는다).
  *   기록(Undo 1단계)은 멈출 때·표를 고칠 때만 — 걸음 수(at)를 남기고, 다시 열면 그 걸음까지 다시 돌린다.
+ * 모양은 그림 객체와 같게: 카드 없음 · 테이프와 시공간 그림 먼저 · 아래 가운데 알약 단추. 전이표는 [표 고치기]로 펼친다.
  */
 
 interface TState {
@@ -74,6 +77,7 @@ function advance(r: Runner, d: Diagram, n: number, budgetMs: number): number {
 }
 
 const CELL = 30;
+const DIAG_H = 150;
 
 export default function TuringApp({ data, width, interactive, commit, setHeight }: SimAppProps): ReactElement {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -218,14 +222,14 @@ export default function TuringApp({ data, width, interactive, commit, setHeight 
     if (!cv) return;
     const rows = diagram.current.rows;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const cw = W - 28;
-    const chh = 150;
+    const cw = W;
+    const chh = DIAG_H;
     cv.width = Math.round(cw * dpr);
     cv.height = Math.round(chh * dpr);
     const ctx = cv.getContext("2d");
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = SOFT;
+    ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, cw, chh);
     if (rows.length === 0) return;
     let lo = Infinity;
@@ -269,19 +273,19 @@ export default function TuringApp({ data, width, interactive, commit, setHeight 
         if (!col) continue;
         for (let y = y0; y < Math.min(y1, IH); y++) {
           const k = (y * IW + px) * 4;
-          img.data[k] = Math.round(247 + (col[0]! - 247) * a);
-          img.data[k + 1] = Math.round(248 + (col[1]! - 248) * a);
-          img.data[k + 2] = Math.round(250 + (col[2]! - 250) * a);
+          img.data[k] = Math.round(255 + (col[0]! - 255) * a);
+          img.data[k + 1] = Math.round(255 + (col[1]! - 255) * a);
+          img.data[k + 2] = Math.round(255 + (col[2]! - 255) * a);
           img.data[k + 3] = 255;
         }
       }
     });
-    // 빈 칸(알파 0)은 배경색으로
+    // 빈 칸(알파 0)은 종이색(흰색)으로
     for (let k = 0; k < img.data.length; k += 4)
       if (img.data[k + 3] === 0) {
-        img.data[k] = 247;
-        img.data[k + 1] = 248;
-        img.data[k + 2] = 250;
+        img.data[k] = 255;
+        img.data[k + 1] = 255;
+        img.data[k + 2] = 255;
         img.data[k + 3] = 255;
       }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -289,7 +293,7 @@ export default function TuringApp({ data, width, interactive, commit, setHeight 
   });
 
   // ── 테이프 보기 (머리가 가운데)
-  const nCells = Math.max(7, Math.floor((W - 28) / CELL) | 1);
+  const nCells = Math.max(7, Math.floor(W / CELL) | 1);
   const half = (nCells - 1) >> 1;
   const sym = (v: number) => m.symbols[v] ?? "?";
   const stateName = (q: number) => (q < 0 ? "H" : (m.states[q] ?? "?"));
@@ -334,6 +338,8 @@ export default function TuringApp({ data, width, interactive, commit, setHeight 
   const [inputText, setInputText] = useState<string | null>(null);
   const inputShown = inputText ?? st.input.map(sym).join("");
   const [stdText, setStdText] = useState<string | null>(null);
+  /** 전이표 펼치기 — 화면 상태만 (저장 안 함) */
+  const [showTable, setShowTable] = useState(false);
   const two = m.symbols.length === 2;
 
   const sel: React.CSSProperties = { font: `13px ${MONO}`, border: `1px solid ${LINE}`, borderRadius: 6, background: "#fff", color: theme.color.ink, padding: "1px 2px", minWidth: 0 };
@@ -342,143 +348,149 @@ export default function TuringApp({ data, width, interactive, commit, setHeight 
     return v >= 1e6 ? `${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}M/s` : v >= 1000 ? `${(v / 1000).toFixed(v >= 1e4 ? 0 : 1)}k/s` : `${v < 10 ? v.toFixed(1) : Math.round(v)}/s`;
   })();
 
+  const bbLabel = (k: string) => (k === "bb3" ? "BB(3) S" : k === "bb3s" ? "BB(3) Σ" : `BB(${k.slice(2)})`);
+  const cellTd: React.CSSProperties = { padding: "3px 4px", textAlign: "center", whiteSpace: "nowrap" };
+
   return (
-    <div ref={rootRef} style={{ ...frame(interactive), width: W }}>
-      <Header
-        title={tr("튜링 기계", "Turing machine")}
-        tag={preset ? tr(preset.ko, preset.en) + (isPresetMachine ? "" : tr(" · 고침", " · edited")) : tr("직접 만든 기계", "Custom machine")}
-        tagColor={preset?.bb ? ORANGE : undefined}
-      />
-      <div style={{ display: "grid", gap: 10, padding: "10px 14px 12px" }}>
-        <Row style={{ justifyContent: "flex-start" }}>
-          <Seg value={st.key} options={TM_PRESETS.filter((p) => !p.bb).map((p) => ({ v: p.key, label: tr(p.ko, p.en) }))} onChange={loadPreset} label={tr("예제", "Examples")} />
-        </Row>
-        <Row style={{ justifyContent: "flex-start" }}>
-          <span style={{ fontSize: 11.5, color: ORANGE, fontWeight: 600, whiteSpace: "nowrap" }}>{tr("바쁜 비버", "Busy Beaver")}</span>
-          <Seg
-            value={st.key}
-            options={TM_PRESETS.filter((p) => p.bb).map((p) => ({ v: p.key, label: p.key === "bb3" ? "BB(3) S" : p.key === "bb3s" ? "BB(3) Σ" : `BB(${p.key.slice(2)})`, title: tr(p.ko, p.en) }))}
-            onChange={loadPreset}
-            label={tr("바쁜 비버", "Busy Beaver")}
-          />
-        </Row>
-        {preset && isPresetMachine && <Note>{tr(preset.noteKo, preset.noteEn)}</Note>}
-
-        {/* 테이프 */}
-        <div style={{ position: "relative", height: CELL + 46, overflow: "hidden", borderRadius: 10, background: SOFT, border: `1px solid ${LINE}` }}>
-          <div style={{ position: "absolute", left: "50%", top: 10, transform: `translateX(${-CELL / 2 - half * CELL}px)`, display: "flex" }}>
-            {Array.from({ length: nCells }, (_, i) => {
-              const pos = r.head - half + i;
-              const v = r.read(pos);
-              const isHead = i === half;
-              const visited = pos >= r.lo && pos <= r.hi;
-              return (
-                <div
-                  key={pos}
-                  style={{
-                    width: CELL,
-                    height: CELL,
-                    boxSizing: "border-box",
-                    border: `1px solid ${isHead ? ORANGE : theme.color.sub}`,
-                    marginLeft: i ? -1 : 0,
-                    background: v ? (isHead ? "#FDEBDD" : "#E8EFFD") : visited ? "#fff" : "#FBFBFC",
-                    display: "grid",
-                    placeItems: "center",
-                    font: `15px ${MONO}`,
-                    color: v ? theme.color.ink : theme.color.asymptote,
-                    position: "relative",
-                    zIndex: isHead ? 1 : 0,
-                    transition: st.sp < 1.2 ? "background 120ms" : undefined,
-                  }}
-                >
-                  {sym(v) === "_" ? "" : sym(v)}
-                </div>
-              );
-            })}
-          </div>
-          <div style={{ position: "absolute", left: "50%", top: CELL + 12, transform: "translateX(-50%)", display: "grid", justifyItems: "center", pointerEvents: "none" }}>
-            <svg width={14} height={8} viewBox="0 0 14 8" aria-hidden>
-              <path d="M7 0 L14 8 L0 8 Z" fill={ORANGE} />
-            </svg>
-            <span style={{ fontSize: 12, fontWeight: 650, color: ORANGE, fontFamily: MONO, whiteSpace: "nowrap" }}>{r.halted && !r.stuck ? "H" : stateName(r.state)}</span>
-          </div>
-          <span style={{ position: "absolute", left: 8, bottom: 4, fontSize: 11, color: theme.color.asymptote, fontFamily: MONO }}>{`${r.lo}`.replace("-", "−")}</span>
-          <span style={{ position: "absolute", right: 8, bottom: 4, fontSize: 11, color: theme.color.asymptote, fontFamily: MONO }}>{r.hi}</span>
+    <div ref={rootRef} style={{ ...bare(interactive), width: W }}>
+      {/* 테이프 — 머리가 가운데 */}
+      <div style={{ position: "relative", height: CELL + 30, overflow: "hidden" }}>
+        <div style={{ position: "absolute", left: "50%", top: 2, transform: `translateX(${-CELL / 2 - half * CELL}px)`, display: "flex" }}>
+          {Array.from({ length: nCells }, (_, i) => {
+            const pos = r.head - half + i;
+            const v = r.read(pos);
+            const isHead = i === half;
+            const visited = pos >= r.lo && pos <= r.hi;
+            return (
+              <div
+                key={pos}
+                style={{
+                  width: CELL,
+                  height: CELL,
+                  boxSizing: "border-box",
+                  border: `1px solid ${isHead ? ORANGE : theme.color.sub}`,
+                  marginLeft: i ? -1 : 0,
+                  background: v ? (isHead ? "#FDEBDD" : "#E8EFFD") : visited ? "#fff" : "#FBFBFC",
+                  display: "grid",
+                  placeItems: "center",
+                  font: `15px ${MONO}`,
+                  color: v ? theme.color.ink : theme.color.asymptote,
+                  position: "relative",
+                  zIndex: isHead ? 1 : 0,
+                  transition: st.sp < 1.2 ? "background 120ms" : undefined,
+                }}
+              >
+                {sym(v) === "_" ? "" : sym(v)}
+              </div>
+            );
+          })}
         </div>
+        <div style={{ position: "absolute", left: "50%", top: CELL + 4, transform: "translateX(-50%)", display: "grid", justifyItems: "center", pointerEvents: "none" }}>
+          <svg width={12} height={7} viewBox="0 0 14 8" aria-hidden>
+            <path d="M7 0 L14 8 L0 8 Z" fill={ORANGE} />
+          </svg>
+          <span style={{ fontSize: 12, fontWeight: 650, color: ORANGE, fontFamily: MONO, whiteSpace: "nowrap", lineHeight: 1.2 }}>{r.halted && !r.stuck ? "H" : stateName(r.state)}</span>
+        </div>
+      </div>
 
-        <Row>
-          <Stat label={tr("걸음", "Steps")} value={grouped(r.steps)} />
-          <Stat label={two ? tr("1의 개수", "Ones") : tr("빈칸 아닌 칸", "Non-blank")} value={grouped(ones)} />
-          <Stat label={tr("쓴 테이프", "Tape used")} value={grouped(r.hi - r.lo + 1)} />
-          <Stat label={tr("상태", "State")} value={r.halted && !r.stuck ? "H" : stateName(r.state)} color={ORANGE} />
-        </Row>
-        {expect && (
-          <div style={{ display: "grid", gap: 3 }}>
-            <div style={{ height: 6, borderRadius: 6, background: LINE, overflow: "hidden" }}>
-              <div style={{ width: `${Math.min(100, (r.steps / expect.steps) * 100)}%`, height: "100%", background: r.halted ? theme.color.ok : theme.color.accent, transition: "width 90ms linear" }} />
-            </div>
-            <Note style={{ fontSize: 11.5 }}>
-              {tr(`챔피언 기록: ${grouped(expect.steps)}걸음 · 1이 ${grouped(expect.ones)}개`, `Champion: ${grouped(expect.steps)} steps · ${grouped(expect.ones)} ones`)}
-              {ok && <b style={{ color: theme.color.ok }}> ✓ {tr("직접 돌려서 확인", "confirmed by running it")}</b>}
-            </Note>
-          </div>
-        )}
-        {haltMsg && <div style={{ textAlign: "center", fontSize: 13, fontWeight: 600, color: theme.color.ok }}>{haltMsg}</div>}
+      {/* 시공간 그림 — 가로: 테이프, 세로: 시간 */}
+      <canvas ref={canvasRef} style={{ width: W, height: DIAG_H, borderRadius: 6, display: "block", marginTop: 4 }} aria-label={tr("시공간 그림", "Space-time diagram")} />
+      {expect && (
+        <div style={{ height: 3, borderRadius: 3, background: LINE, overflow: "hidden", margin: "6px auto 0", width: Math.min(W, 320) }}>
+          <div style={{ width: `${Math.min(100, (r.steps / expect.steps) * 100)}%`, height: "100%", background: r.halted ? theme.color.ok : theme.color.accent, transition: "width 90ms linear" }} />
+        </div>
+      )}
 
-        <Row>
-          <button type="button" onClick={play} disabled={r.halted} style={{ ...(playing ? onBtn : btn), opacity: r.halted ? 0.45 : 1 }} aria-label={playing ? tr("멈추기", "Pause") : tr("재생", "Run")}>
-            {playing ? <Pause size={14} /> : <Play size={14} />} {playing ? tr("멈추기", "Pause") : tr("재생", "Run")}
-          </button>
-          <button type="button" onClick={step} disabled={playing || r.halted} style={{ ...btn, opacity: playing || r.halted ? 0.45 : 1 }}>
-            <StepForward size={14} /> {tr("한 걸음", "Step")}
-          </button>
-          <button type="button" onClick={reset} style={btn}>
-            <RotateCcw size={14} /> {tr("처음으로", "Reset")}
-          </button>
-          <Slide label="⏱" name={tr("속도 (초당 걸음)", "Speed (steps per second)")} value={st.sp} min={0} max={7.7} step={0.1} show={speedShow} width={Math.min(260, W - 40)} onSlide={(v, done) => {
+      <Readout>
+        {tr("걸음 ", "Steps ")}
+        <Num>{grouped(r.steps)}</Num>
+        {expect && <span style={{ color: theme.color.asymptote }}>{` / ${grouped(expect.steps)}`}</span>}
+        {two ? tr(" · 1의 개수 ", " · ones ") : tr(" · 빈칸 아닌 칸 ", " · non-blank ")}
+        <Num>{grouped(ones)}</Num>
+        {tr(" · 테이프 ", " · tape ")}
+        <Num>{grouped(r.hi - r.lo + 1)}</Num>
+        {ok && <b style={{ color: theme.color.ok }}> ✓</b>}
+      </Readout>
+      {haltMsg && <Readout style={{ color: theme.color.ok, fontWeight: 600, marginTop: 2 }}>{haltMsg}</Readout>}
+
+      <Controls>
+        <button type="button" onClick={play} disabled={r.halted} style={{ ...(playing ? onBtn : btn), opacity: r.halted ? 0.45 : 1 }} aria-label={playing ? tr("멈추기", "Pause") : tr("재생", "Run")}>
+          {playing ? <Pause size={14} /> : <Play size={14} />} {playing ? tr("멈추기", "Pause") : tr("재생", "Run")}
+        </button>
+        <button type="button" onClick={step} disabled={playing || r.halted} style={{ ...btn, opacity: playing || r.halted ? 0.45 : 1 }}>
+          <StepForward size={14} /> {tr("한 걸음", "Step")}
+        </button>
+        <button type="button" onClick={reset} style={btn}>
+          <RotateCcw size={14} /> {tr("처음으로", "Reset")}
+        </button>
+        <button type="button" aria-pressed={showTable} onClick={() => setShowTable(!showTable)} style={showTable ? onBtn : btn}>
+          {tr("표 고치기", "Edit table")}
+        </button>
+      </Controls>
+      <SliderBox interactive={interactive} width={W}>
+        <Slider
+          label="v"
+          name={tr("속도 (초당 걸음)", "Speed (steps per second)")}
+          value={st.sp}
+          min={0}
+          max={7.7}
+          step={0.1}
+          show={speedShow}
+          onSlide={(v, done) => {
             const next = { ...stRef.current, sp: v };
             setSt(next);
             if (done && !playRef.current) save({ ...next, at: r.steps }, tr("속도", "Speed"));
-          }} />
-        </Row>
+          }}
+        />
+      </SliderBox>
+      {/* 기계 고르기 — 예제 · 바쁜 비버 */}
+      <Controls role="group" label={tr("기계 고르기", "Pick a machine")}>
+        {TM_PRESETS.map((p) => (
+          <button key={p.key} type="button" title={tr(p.ko, p.en)} aria-pressed={p.key === st.key} onClick={() => loadPreset(p.key)} style={p.key === st.key ? onBtn : btn}>
+            {p.bb ? bbLabel(p.key) : tr(p.ko, p.en).replace(/\s*\(.*\)$/, "")}
+          </button>
+        ))}
+      </Controls>
 
-        {/* 시공간 그림 */}
-        <div style={{ display: "grid", gap: 3 }}>
-          <span style={{ fontSize: 11.5, color: theme.color.asymptote }}>
-            {tr("시공간 그림 — 가로: 테이프, 세로: 시간 ↓", "Space-time diagram — across: tape, down: time")}
-            {diagram.current.every > 1 && tr(` · 한 줄 = ${grouped(diagram.current.every)}걸음`, ` · one row = ${grouped(diagram.current.every)} steps`)}
-          </span>
-          <canvas ref={canvasRef} style={{ width: W - 28, height: 150, borderRadius: 8, border: `1px solid ${LINE}`, display: "block" }} aria-label={tr("시공간 그림", "Space-time diagram")} />
-        </div>
+      <Note>
+        {preset && isPresetMachine ? tr(preset.noteKo, preset.noteEn) : tr("직접 고친 기계", "Edited machine")}
+        <br />
+        {tr("아래 그림: 가로 = 테이프, 세로 = 시간 ↓", "Diagram: across = tape, down = time")}
+        {diagram.current.every > 1 && tr(` · 한 줄 = ${grouped(diagram.current.every)}걸음`, ` · one row = ${grouped(diagram.current.every)} steps`)}
+      </Note>
 
-        {/* 전이표 */}
-        <div style={{ display: "grid", gap: 6 }}>
-          <Row style={{ justifyContent: "space-between" }}>
-            <span style={{ fontSize: 12.5, fontWeight: 600 }}>{tr("전이표", "Transition table")}</span>
-            <span style={{ display: "inline-flex", gap: 4, alignItems: "center", fontSize: 12, color: theme.color.asymptote }}>
+      {/* 전이표 — [표 고치기]로 펼친다 */}
+      {showTable && (
+        <div inert={!interactive} style={{ display: "grid", gap: 6, marginTop: 10 }}>
+          <Controls style={{ marginTop: 0, fontSize: 12.5, color: theme.color.asymptote }}>
+            <span style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>
               {tr("상태", "States")}
               <button type="button" style={{ ...btn, padding: 0 }} onClick={removeState} aria-label={tr("상태 빼기", "Remove state")} disabled={m.states.length <= 1}>
                 <Minus size={13} />
               </button>
+              <b style={{ color: theme.color.ink, minWidth: 12, textAlign: "center" }}>{m.states.length}</b>
               <button type="button" style={{ ...btn, padding: 0 }} onClick={addState} aria-label={tr("상태 더하기", "Add state")} disabled={m.states.length >= 12}>
                 <Plus size={13} />
               </button>
+            </span>
+            <span style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>
               {tr("기호", "Symbols")}
               <button type="button" style={{ ...btn, padding: 0 }} onClick={removeSymbol} aria-label={tr("기호 빼기", "Remove symbol")} disabled={m.symbols.length <= 2}>
                 <Minus size={13} />
               </button>
+              <b style={{ color: theme.color.ink, minWidth: 12, textAlign: "center" }}>{m.symbols.length}</b>
               <button type="button" style={{ ...btn, padding: 0 }} onClick={addSymbol} aria-label={tr("기호 더하기", "Add symbol")} disabled={m.symbols.length >= 6}>
                 <Plus size={13} />
               </button>
             </span>
-          </Row>
-          <div style={{ overflowX: "auto", border: `1px solid ${LINE}`, borderRadius: 10 }}>
-            <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 12.5 }}>
+          </Controls>
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ borderCollapse: "collapse", margin: "0 auto", fontSize: 12.5 }}>
               <thead>
-                <tr style={{ background: SOFT }}>
-                  <th style={{ padding: "5px 8px", textAlign: "left", fontWeight: 600, color: theme.color.asymptote, whiteSpace: "nowrap" }}>{tr("상태 · 읽은 기호 →", "state · read →")}</th>
+                <tr>
+                  <th style={{ padding: "4px 8px", fontWeight: 400, color: theme.color.asymptote, whiteSpace: "nowrap" }} aria-label={tr("상태 · 읽은 기호", "state · read")} />
                   {m.symbols.map((s, j) => (
-                    <th key={j} style={{ padding: "5px 6px", fontFamily: MONO, fontWeight: 600 }}>
+                    <th key={j} style={{ padding: "4px 6px", fontFamily: MONO, fontWeight: 600 }}>
                       {s}
                     </th>
                   ))}
@@ -492,7 +504,7 @@ export default function TuringApp({ data, width, interactive, commit, setHeight 
                       const rule = m.rules[i]?.[j] ?? null;
                       const active = !r.halted && r.state === i && curSym === j;
                       return (
-                        <td key={j} style={{ padding: "3px 4px", textAlign: "center", background: active ? "#FDEBDD" : undefined, whiteSpace: "nowrap" }}>
+                        <td key={j} style={{ ...cellTd, background: active ? "#FDEBDD" : undefined }}>
                           {rule ? (
                             <span style={{ display: "inline-flex", gap: 2 }}>
                               <select aria-label={tr("쓸 기호", "Write")} value={rule.write} style={sel} onChange={(e) => setRule(i, j, { ...rule, write: Number(e.target.value) })}>
@@ -521,7 +533,7 @@ export default function TuringApp({ data, width, interactive, commit, setHeight 
                             </span>
                           ) : (
                             <button type="button" onClick={() => setRule(i, j, { write: j, move: "R", next: i })} style={{ ...btn, minHeight: 24, padding: "0 8px", color: theme.color.asymptote }}>
-                              {tr("— 멈춤 · 규칙 넣기", "— halt · add rule")}
+                              {tr("멈춤 +", "halt +")}
                             </button>
                           )}
                         </td>
@@ -532,9 +544,9 @@ export default function TuringApp({ data, width, interactive, commit, setHeight 
               </tbody>
             </table>
           </div>
-          <Note style={{ fontSize: 11.5 }}>{tr("칸마다: 쓸 기호 · 움직임(L 왼쪽 / R 오른쪽 / N 그대로) · 다음 상태 (H = 멈춤)", "Each cell: write · move (L left / R right / N stay) · next state (H = halt)")}</Note>
-          <Row style={{ justifyContent: "flex-start", flexWrap: "nowrap" }}>
-            <span style={{ fontSize: 12, color: theme.color.asymptote, whiteSpace: "nowrap" }}>{tr("입력 테이프", "Input")}</span>
+          <Note>{tr("칸마다: 쓸 기호 · 움직임(L/R/N) · 다음 상태 (H = 멈춤)", "Each cell: write · move (L/R/N) · next state (H = halt)")}</Note>
+          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, color: theme.color.asymptote, width: Math.min(W, 420), margin: "0 auto" }}>
+            <span style={{ whiteSpace: "nowrap" }}>{tr("입력", "Input")}</span>
             <input
               value={inputShown}
               aria-label={tr("입력 테이프", "Input tape")}
@@ -547,12 +559,12 @@ export default function TuringApp({ data, width, interactive, commit, setHeight 
               }}
               onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
               placeholder={tr("(빈 테이프)", "(blank tape)")}
-              style={{ flex: 1, minWidth: 0, font: `13px ${MONO}`, padding: "5px 8px", border: `1px solid ${theme.color.sub}`, borderRadius: 8, background: "#fff", color: theme.color.ink }}
+              style={{ flex: 1, minWidth: 0, font: `13px ${MONO}`, padding: "4px 10px", border: `1px solid ${theme.color.sub}`, borderRadius: 999, background: theme.color.bg, color: theme.color.ink }}
             />
-          </Row>
+          </label>
           {two && (
-            <Row style={{ justifyContent: "flex-start", flexWrap: "nowrap" }}>
-              <span style={{ fontSize: 12, color: theme.color.asymptote, whiteSpace: "nowrap" }}>{tr("표준 표기", "Standard text")}</span>
+            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, color: theme.color.asymptote, width: Math.min(W, 420), margin: "0 auto" }}>
+              <span style={{ whiteSpace: "nowrap" }}>{tr("표준 표기", "Standard")}</span>
               <input
                 value={stdText ?? toStandard(m)}
                 aria-label={tr("표준 표기 (bbchallenge 형식)", "Standard text format (bbchallenge)")}
@@ -564,12 +576,12 @@ export default function TuringApp({ data, width, interactive, commit, setHeight 
                   if (/^([01-][LRN-][A-Z-]){2}(_([01-][LRN-][A-Z-]){2}){0,11}$/.test(t)) edit({ m: parseStandard(t), input: [] }, tr("표준 표기로 불러오기", "Load standard text"));
                 }}
                 onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-                style={{ flex: 1, minWidth: 0, font: `12.5px ${MONO}`, padding: "5px 8px", border: `1px solid ${theme.color.sub}`, borderRadius: 8, background: "#fff", color: theme.color.ink }}
+                style={{ flex: 1, minWidth: 0, font: `12.5px ${MONO}`, padding: "4px 10px", border: `1px solid ${theme.color.sub}`, borderRadius: 999, background: theme.color.bg, color: theme.color.ink }}
               />
-            </Row>
+            </label>
           )}
         </div>
-      </div>
+      )}
     </div>
   );
 }
