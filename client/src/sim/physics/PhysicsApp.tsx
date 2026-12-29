@@ -47,6 +47,20 @@ const MAX_H = 2400;
 const isMode = (k: unknown): k is ModeKey => typeof k === "string" && MODES.some((m) => m.key === k);
 
 /**
+ * 처음 놓을 때의 상태 — 예시 이름 "모드/세부탭" 또는 "모드/세부탭:보기" 를 그 화면으로 연다.
+ *   예) "quantum/hyd" → 양자 · 수소 원자,  "quantum/tunnel:box" → 양자 · 슈뢰딩거 · 상자 속 입자
+ */
+function startFrom(preset: string | undefined): Saved {
+  const [m, sub] = (preset ?? "").split("/");
+  const mode: ModeKey = isMode(m) ? m : "mechanics";
+  if (!sub || !isMode(m)) return { mode, modes: {} };
+  const [tab, view] = sub.split(":");
+  const inner: Record<string, unknown> = { tab };
+  if (view) inner[tab!] = { view };
+  return { mode, modes: { [mode]: inner } };
+}
+
+/**
  * 되돌리기(Undo)·다시하기가 data.state를 바꾸면, 안의 탭들은 처음 읽은 상태를 들고 있으므로
  * 우리가 쓴 값이 아닐 때 통째로 다시 연다 (key 바꾸기).
  */
@@ -62,7 +76,7 @@ export default function PhysicsApp(sim: SimAppProps): ReactElement {
 
 function PhysicsInner({ sim, onWrote }: { sim: SimAppProps; onWrote: (state: string) => void }): ReactElement {
   const { width, data, interactive } = sim;
-  const [first] = useState(() => readState<Saved>(data, { mode: isMode(data.preset) ? data.preset : "mechanics", modes: {} }));
+  const [first] = useState(() => readState<Saved>(data, startFrom(data.preset)));
   const [mode, setMode] = useState<ModeKey>(isMode(first.mode) ? first.mode : "mechanics");
   const modesRef = useRef<Partial<Record<ModeKey, unknown>>>(first.modes ?? {});
   const [liveH, setLiveH] = useState<number | null>(null);
