@@ -139,3 +139,42 @@ describe("골격식 그리기 (RDKit 배치 + 교과서 관행)", () => {
     expect(moleculeJson(rd, "C1CC(", false)).toBeNull();
   });
 });
+
+describe("기호와 결합선", () => {
+  it("모든 원소 기호가 있다 (? 없음) — Pt·Au·U까지", () => {
+    for (const [smiles, name] of MOLECULES) {
+      for (const l of draw(smiles).labels) expect(l.symbol, name).not.toBe("?");
+    }
+  });
+
+  it("결합선이 원자 기호 글자(전하·수소 포함) 속으로 들어가지 않는다", () => {
+    const fs = chem.bond * chem.fontScale;
+    const cw = fs * 0.62;
+    const bad: string[] = [];
+    for (const [smiles, name] of MOLECULES) {
+      const d = draw(smiles);
+      for (const l of d.labels) {
+        // 글자 영역: [원소 기호 + 수소] 가운데 높이, [전하] 오른쪽 위 첨자 높이
+        const half = (cw * l.symbol.length) / 2;
+        const hw = l.hydrogens > 0 ? cw : 0;
+        const left = -half - (l.hLeft ? hw : 0);
+        const right = half + (l.hLeft ? 0 : hw);
+        const c0 = l.hydrogens > 0 && !l.hLeft ? right : half;
+        const c1 = c0 + (l.charge ? cw * 0.7 * l.charge.length : 0);
+        for (const [p, q] of d.lines) {
+          for (let k = 0; k <= 20; k++) {
+            const x = p[0] + ((q[0] - p[0]) * k) / 20 - l.at[0];
+            const y = p[1] + ((q[1] - p[1]) * k) / 20 - l.at[1];
+            const inSym = x > left && x < right && y > -fs * 0.3 && y < fs * 0.3;
+            const inChg = x > c0 && x < c1 && y > -fs * 0.6 && y < -fs * 0.15;
+            if (inSym || inChg) {
+              bad.push(`${name} ${l.symbol}`);
+              k = 21;
+            }
+          }
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  }, 60_000);
+});
