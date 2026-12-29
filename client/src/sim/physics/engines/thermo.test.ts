@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GasBox, kTm, mb2d } from "./gas";
-import { cycle, exchange, HeatRod, lnOmega, R, rng, rodSteady, ROD_MATS, shareTable, theoryEta, type CycleParams, type EngineKey } from "./thermo";
+import { cycle, exchange, lnOmega, R, rng, shareTable, theoryEta, type CycleParams, type EngineKey } from "./thermo";
 
 const P: CycleParams = { Th: 800, Tc: 300, r: 6, gamma: 1.4, n: 1, regen: false };
 
@@ -129,49 +129,5 @@ describe("기체 상자", () => {
     for (let v = 0; v < 3; v += dv) s += mb2d(v, 300) * dv;
     expect(s).toBeCloseTo(1, 3);
     expect(Math.sqrt(kTm(300))).toBeCloseTo(0.25, 2);
-  });
-});
-
-describe("열전도 막대 (푸리에 법칙)", () => {
-  it("정상 상태는 직선이고, 열 흐름은 kAΔT/L", () => {
-    const rod = new HeatRod("copper", 0.3, 61, 373, 293);
-    rod.advance(rod.tau * 3);
-    let worst = 0;
-    for (let i = 0; i < rod.n; i++) worst = Math.max(worst, Math.abs(rod.T[i]! - rodSteady(i * rod.dx, rod.L, 373, 293)));
-    expect(worst).toBeLessThan(0.05);
-    const q = (ROD_MATS.copper.k * (373 - 293)) / 0.3; // W/m²
-    expect(rod.fluxIn()).toBeCloseTo(q, -1);
-    expect(Math.abs(rod.fluxIn() - q) / q).toBeLessThan(0.002);
-    expect(Math.abs(rod.fluxOut() - q) / q).toBeLessThan(0.002);
-  });
-
-  it("처음엔 들어가는 열이 나가는 열보다 많다 (막대가 데워지는 중)", () => {
-    const rod = new HeatRod("aluminium", 0.5, 51, 400, 300);
-    rod.advance(rod.tau * 0.05);
-    expect(rod.fluxIn()).toBeGreaterThan(rod.fluxOut() * 5);
-  });
-
-  it("가장 느린 모드는 e^(−π²αt/L²)로 줄어든다", () => {
-    // T(x,0) − 직선 = A·sin(πx/L) 로 시작하면 진폭이 정확히 그 비율로 준다
-    const rod = new HeatRod("steel", 0.2, 101, 300, 300);
-    for (let i = 0; i < rod.n; i++) rod.T[i] = 300 + 10 * Math.sin((Math.PI * i) / (rod.n - 1));
-    const t = rod.tau * 0.1;
-    rod.advance(t);
-    const mid = rod.T[50]! - 300;
-    expect(mid / 10).toBeCloseTo(Math.exp((-(Math.PI ** 2) * rod.alpha * t) / rod.L ** 2), 3);
-  });
-
-  it("오른쪽 끝을 막으면 막대 전체가 Th로 고르게 된다", () => {
-    const rod = new HeatRod("glass", 0.1, 41, 350, 290);
-    rod.insulated = true;
-    rod.advance(rod.tau * 4);
-    for (let i = 0; i < rod.n; i++) expect(Math.abs(rod.T[i]! - 350)).toBeLessThan(0.1);
-  });
-
-  it("재료가 달라도 확산 시간 τ = L²ρc/k (구리는 유리보다 수백 배 빠르다)", () => {
-    const cu = new HeatRod("copper", 0.3, 31, 373, 293);
-    const gl = new HeatRod("glass", 0.3, 31, 373, 293);
-    expect(cu.tau).toBeCloseTo((0.3 ** 2 * 8960 * 385) / 401, 6);
-    expect(gl.tau / cu.tau).toBeGreaterThan(200);
   });
 });

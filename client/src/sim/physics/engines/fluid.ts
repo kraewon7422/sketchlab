@@ -20,8 +20,6 @@ export interface Obstacle {
   rho?: number;
   /** 손으로 잡고 있으면 물리로 움직이지 않는다 */
   held?: boolean;
-  /** 잠긴 넓이 비율 (읽기용) */
-  sub?: number;
 }
 
 export class FlipFluid {
@@ -65,8 +63,6 @@ export class FlipFluid {
   /** 마지막 단계에서 실제로 쓴 FLIP 비율 (점성이 크면 PIC 쪽으로) */
   flipUsed = 0.92;
   pressureIters = 30;
-  /** 밀도 보정 세기 (위치만 옮긴다) */
-  driftGain = 0.3;
   overRelax = 1.9;
   obstacles: Obstacle[] = [];
   /** 물결 판 (왼쪽 벽이 움직인다) — x 위치와 속도 */
@@ -187,171 +183,74 @@ export class FlipFluid {
     this.prevV.set(this.v);
     const a = (this.viscosity * dt) / (this.h * this.h);
     if (a > 1e-4) this.viscous(a);
-    // 속도는 밀도 보정 없이 투영한다: 보정 속도가 FLIP 차이로 입자에 쌓이면 가만둔 물이 계속 떤다 (멈추지 않는 출렁임의 원인)
-    this.solve(dt, false, false);
+    this.solve(dt, true, false);
     // 끈끈할수록 입자 속도를 격자(PIC)에 더 맞춘다 — 끈끈한 유체가 덜덜 떨지 않게
     this.flipUsed = this.flipRatio / (1 + 4 * a);
     this.toParticles();
-    // 밀도 보정은 위치만 옮긴다: 뭉친 곳은 펴고, 묽어진 곳(가라앉은 공이 지나간 자리)은 둘레 물로 메운다
-    this.driftPositions(dt);
-  }
-
-  /** 밀도 오차만으로 만든 보정 흐름을 풀어 입자 "위치"만 그만큼 옮긴다 (속도에는 넣지 않는다) */
-  private driftPositions(dt: number): void {
-    if (this.restDensity <= 0) return;
-    const { u, v, s, nx, ny, h, pos } = this;
-    u.fill(0);
-    v.fill(0);
-    const it = this.pressureIters;
-    this.pressureIters = Math.max(10, Math.round(it * 0.5));
-    this.solve(dt, true, false);
-    this.pressureIters = it;
-    // 한 걸음에 오차의 일부만 고친다 (한꺼번에 고치면 넘쳐서 물이 튄다)
-    const k = dt * this.driftGain;
-    for (let q = 0; q < this.count; q++) {
-      const x = clampF(pos[2 * q] as number, h, (nx - 1) * h);
-      const y = clampF(pos[2 * q + 1] as number, h, (ny - 1) * h);
-      // u 는 (i·h, (j+½)h), v 는 ((i+½)h, j·h)
-      const sx = (x: number, y: number, f: Float32Array, ox: number, oy: number) => {
-        const fx = (x - ox) / h;
-        const fy = (y - oy) / h;
-        const i0 = Math.max(0, Math.min(nx - 2, Math.floor(fx)));
-        const j0 = Math.max(0, Math.min(ny - 2, Math.floor(fy)));
-        const tx = Math.max(0, Math.min(1, fx - i0));
-        const ty = Math.max(0, Math.min(1, fy - j0));
-        const c = i0 * ny + j0;
-        return (1 - tx) * (1 - ty) * f[c]! + tx * (1 - ty) * f[c + ny]! + tx * ty * f[c + ny + 1]! + (1 - tx) * ty * f[c + 1]!;
-      };
-      const du = sx(x, y, u, 0, h / 2);
-      const dv = sx(x, y, v, h / 2, 0);
-      const nxp = pos[2 * q]! + du * k;
-      const nyp = pos[2 * q + 1]! + dv * k;
-      const c = Math.floor(nxp / h) * ny + Math.floor(nyp / h);
-      if (s[c] === 0) continue; // 벽·공 속으로는 옮기지 않는다
-      pos[2 * q] = nxp;
-      pos[2 * q + 1] = nyp;
-    }
-    // 다음 걸음은 입자에서 격자를 다시 만든다 — 고체 면 속도(공·판)는 setSolids 가 다시 넣는다
-    u.fill(0);
-    v.fill(0);
   }
 
   /**
-   * 뜨는 공 (2D 원기둥, 깊이 1 m 당) — 양방향 결합.
-   *   잠긴 넓이 A_sub: 공이 걸친 칸 줄마다, 공 바로 옆(좌우) 물 칸의 채움 정도(밀도/정지 밀도)로 젖은 정도를 재고
-   *     그 줄의 원 조각 넓이(정확한 활꼴 넓이)로 더한다 → 수면에 걸친 공도 매끈하게.
-   *   (m + C_a ρ A_sub) dv/dt = (m − ρ A_sub) g − c (v − u),   원기둥 C_a = 1 (u = 공에서 조금 떨어진 고리의 물 속도)
-   *   c = ½ρ C_d (2r) |v − u| + 스토크스풍 4πμ — 암시적으로 풀어 아무리 끈적여도 안정.
-   *   수면에 걸치면 물결로 빠지는 에너지만큼 위아래 감쇠 (감쇠비 ζ ≈ 0.5, 복원 강성 ρ g × 수선 폭) → 몇 번 흔들리고 멈춘다.
-   *   반작용: 끌림 충격량을 둘레 입자에 돌려준다. 공은 고체 칸(공 속도)으로 물을 민다.
+   * 뜨는 공 — 잠긴 넓이 × 물 밀도 × g 만큼 위로(아르키메데스), 공 무게는 아래로,
+   * 주변 물 속도와의 차이에 비례하는 끌림. 잠긴 넓이는 공 안의 물 칸 수로 센다.
    */
   private floaters(dt: number): void {
-    const { nx, ny, h, type, u, v, density } = this;
-    const rest = this.restDensity > 0 ? this.restDensity : 1;
-    const g = Math.hypot(this.gx, this.gy);
-    const gxu = g > 0 ? this.gx / g : 0;
-    const gyu = g > 0 ? this.gy / g : -1;
-    const rf = this.rho;
-    const mu = Math.min(this.viscosity * rf, 30);
-    const F = (y: number, r: number) => {
-      const q = Math.max(-r, Math.min(r, y));
-      return q * Math.sqrt(Math.max(0, r * r - q * q)) + r * r * Math.asin(q / r);
-    };
+    const { nx, ny, h, type, u, v } = this;
     for (const o of this.obstacles) {
       if (o.rho === undefined || o.held) continue;
-      const r = o.r;
-      const i0 = Math.max(1, Math.floor((o.x - r) / h));
-      const i1 = Math.min(nx - 2, Math.floor((o.x + r) / h));
-      const j0 = Math.max(1, Math.floor((o.y - r) / h));
-      const j1 = Math.min(ny - 2, Math.floor((o.y + r) / h));
-      // 공 위가 물이면 통째로 잠김
-      const top = Math.min(ny - 2, Math.floor((o.y + r) / h) + 1);
-      const ic = Math.max(1, Math.min(nx - 2, Math.floor(o.x / h)));
-      const covered = type[ic * ny + top] === FLUID && density[ic * ny + top]! > 0.5 * rest;
-      let asub = 0;
-      let wetH = 0;
-      for (let j = j0; j <= j1; j++) {
-        const y0 = Math.max(j * h, o.y - r) - o.y;
-        const y1 = Math.min((j + 1) * h, o.y + r) - o.y;
-        if (y1 <= y0) continue;
-        let wet: number;
-        if (covered) wet = 1;
-        else {
-          let sum = 0;
-          let cnt = 0;
-          for (const dir of [-1, 1]) {
-            // 공 가장자리 바깥 첫 고체 아닌 칸 (최대 3칸)
-            const ie = dir < 0 ? i0 - 1 : i1 + 1;
-            for (let k = 0; k < 3; k++) {
-              const i = ie + dir * k;
-              if (i < 1 || i > nx - 2) break;
-              const c = i * ny + j;
-              if (this.s[c] === 0) continue;
-              sum += type[c] === FLUID ? Math.min(1, density[c]! / rest) : 0;
-              cnt++;
-              break;
-            }
-          }
-          wet = cnt ? sum / cnt : 0;
-        }
-        asub += wet * (F(y1, r) - F(y0, r));
-        wetH += wet * (y1 - y0);
-      }
-      // 둘레 물의 평균 속도 — 공에 닿은 칸은 공 속도가 섞여 있으니 빼고, 1.5~3 칸 떨어진 고리에서
+      let wet = 0;
+      let all = 0;
       let fu = 0;
       let fv = 0;
+      const i0 = Math.max(1, Math.floor((o.x - o.r) / h));
+      const i1 = Math.min(nx - 2, Math.ceil((o.x + o.r) / h));
+      const j0 = Math.max(1, Math.floor((o.y - o.r) / h));
+      const j1 = Math.min(ny - 2, Math.ceil((o.y + o.r) / h));
+      for (let i = i0; i <= i1; i++)
+        for (let j = j0; j <= j1; j++) {
+          const dx = (i + 0.5) * h - o.x;
+          const dy = (j + 0.5) * h - o.y;
+          if (dx * dx + dy * dy > o.r * o.r) continue;
+          all++;
+          // 공 칸은 고체라, 이웃에 물이 있으면 잠긴 칸으로 본다
+          const c = i * ny + j;
+          const near = type[c - ny] === FLUID || type[c + ny] === FLUID || type[c - 1] === FLUID || type[c + 1] === FLUID || (j < ny - 2 && type[c + 2] === FLUID);
+          if (near || type[c] === FLUID) wet++;
+        }
+      // 둘레 물의 평균 속도
       let cnt = 0;
-      const rin = r + 1.5 * h;
-      const rout = r + 3 * h;
-      for (let i = Math.max(1, Math.floor((o.x - rout) / h)); i <= Math.min(nx - 2, Math.floor((o.x + rout) / h)); i++)
-        for (let j = Math.max(1, Math.floor((o.y - rout) / h)); j <= Math.min(ny - 2, Math.floor((o.y + rout) / h)); j++) {
-          const dd = Math.hypot((i + 0.5) * h - o.x, (j + 0.5) * h - o.y);
-          if (dd < rin || dd > rout) continue;
+      for (let i = i0 - 1; i <= i1 + 1; i++)
+        for (let j = j0 - 1; j <= j1 + 1; j++) {
+          if (i < 1 || j < 1 || i > nx - 2 || j > ny - 2) continue;
           const c = i * ny + j;
           if (type[c] !== FLUID) continue;
-          fu += 0.5 * (u[c]! + u[c + ny]!);
-          fv += 0.5 * (v[c]! + v[c + 1]!);
+          fu += u[c]!;
+          fv += v[c]!;
           cnt++;
         }
-      const ux = cnt ? fu / cnt : o.vx;
-      const uy = cnt ? fv / cnt : o.vy;
-      const area = Math.PI * r * r;
-      const frac = Math.min(1, asub / area);
-      o.sub = frac;
+      const frac = all > 0 ? wet / all : 0;
+      const area = Math.PI * o.r * o.r;
       const m = o.rho * area;
-      const M = m + rf * asub; // 더해진 질량 C_a = 1
-      const vr = Math.hypot(o.vx - ux, o.vy - uy);
-      const c = 0.5 * rf * 1.0 * 2 * r * frac * vr + 4 * Math.PI * mu * frac;
-      const level = o.y - r + wetH;
-      const dy = level - o.y;
-      const bw = frac > 0.02 && frac < 0.98 ? 2 * Math.sqrt(Math.max(0, r * r - dy * dy)) : 0;
-      const cH = 2 * 0.5 * Math.sqrt(rf * g * bw * M);
-      const fb = (m - rf * asub) / M;
-      const ax = this.gx * fb;
-      const ay = this.gy * fb;
-      // 중력 방향(위아래) 성분에만 수면 감쇠를 더한다
-      const k = (dt * c) / M;
-      const kh = (dt * cH) / M;
-      let nvx = (o.vx + dt * ax + k * ux) / (1 + k);
-      let nvy = (o.vy + dt * ay + k * uy) / (1 + k);
-      const along = nvx * gxu + nvy * gyu;
-      const uAlong = ux * gxu + uy * gyu;
-      const damped = (along + kh * uAlong) / (1 + kh);
-      nvx += (damped - along) * gxu;
-      nvy += (damped - along) * gyu;
-      const Jx = M * (o.vx + dt * ax - nvx);
-      const Jy = M * (o.vy + dt * ay - nvy);
-      o.vx = nvx;
-      o.vy = nvy;
-      if (frac > 0.01) this.giveImpulse(o, Jx, Jy, rf * h * h / rest);
+      const g = Math.hypot(this.gx, this.gy);
+      const ux = g > 0 ? this.gx / g : 0;
+      const uy = g > 0 ? this.gy / g : -1;
+      const buoy = (this.rho * area * frac * g) / m;
+      let ax = this.gx - ux * buoy;
+      let ay = this.gy - uy * buoy;
+      if (cnt > 0) {
+        const k = 6 * frac;
+        ax += k * (fu / cnt - o.vx);
+        ay += k * (fv / cnt - o.vy);
+      }
+      o.vx += ax * dt;
+      o.vy += ay * dt;
       o.x += o.vx * dt;
       o.y += o.vy * dt;
-      const minX = h + r;
-      const maxX = (nx - 1) * h - r;
+      const minX = h + o.r;
+      const maxX = (nx - 1) * h - o.r;
       if (o.x < minX) [o.x, o.vx] = [minX, Math.abs(o.vx) * 0.3];
       if (o.x > maxX) [o.x, o.vx] = [maxX, -Math.abs(o.vx) * 0.3];
-      if (o.y < h + r) [o.y, o.vy] = [h + r, Math.abs(o.vy) * 0.2];
-      if (o.y > (ny - 1) * h - r) [o.y, o.vy] = [(ny - 1) * h - r, 0];
+      if (o.y < h + o.r) [o.y, o.vy] = [h + o.r, Math.abs(o.vy) * 0.3];
+      if (o.y > (ny - 1) * h - o.r) [o.y, o.vy] = [(ny - 1) * h - o.r, 0];
     }
     // 공끼리 겹치지 않게
     const fl = this.obstacles;
@@ -373,27 +272,6 @@ export class FlipFluid {
         B.x += (dx / d) * k * mb;
         B.y += (dy / d) * k * mb;
       }
-  }
-
-  /** 공 둘레(표면에서 2칸 안) 입자들에 충격량 J 를 고르게 나눈다 */
-  private giveImpulse(o: Obstacle, Jx: number, Jy: number, mp: number): void {
-    const { pos, vel } = this;
-    const R2 = (o.r + 2 * this.h) ** 2;
-    let cnt = 0;
-    for (let k = 0; k < this.count; k++) {
-      const dx = pos[2 * k]! - o.x;
-      const dy = pos[2 * k + 1]! - o.y;
-      if (dx * dx + dy * dy < R2) cnt++;
-    }
-    if (!cnt) return;
-    const s = 1 / (cnt * mp);
-    for (let k = 0; k < this.count; k++) {
-      const dx = pos[2 * k]! - o.x;
-      const dy = pos[2 * k + 1]! - o.y;
-      if (dx * dx + dy * dy >= R2) continue;
-      vel[2 * k] = vel[2 * k]! + Jx * s;
-      vel[2 * k + 1] = vel[2 * k + 1]! + Jy * s;
-    }
   }
 
   private integrate(dt: number): void {
@@ -634,9 +512,6 @@ export class FlipFluid {
           if (drift && this.restDensity > 0) {
             const comp = (density[c] as number) - this.restDensity;
             if (comp > 0) div -= comp;
-            // 묽어진 곳(물속인데 입자가 모자람 — 가라앉는 공이 지나간 자리)은 둘레 물을 끌어와 메운다.
-            // 수면 칸(공기와 닿음)은 빼서 물이 위로 빨려 올라가지 않게.
-            else if (type[left] !== AIR && type[right] !== AIR && type[bottom] !== AIR && type[top] !== AIR) div -= 0.5 * comp;
           }
           const pp = (-div / st) * this.overRelax;
           p[c] = p[c]! + cp * pp;
