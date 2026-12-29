@@ -196,6 +196,14 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
     let predicted: Point[] = [];
     let frame: number | null = null;
     let holdTimer: ReturnType<typeof setTimeout> | null = null;
+    /** 멈춤 도형을 풀었을 때 연필 도장 엔진을 다시 켠다 (pointerdown에서 채운다) */
+    const startRaster = (): void => {
+      if (!drawing || !isRasterBrush(drawing.style) || drawing.style.brush === "brush" || !liveRasterRef.current) return;
+      const st = drawing.style;
+      const b = st.brush === "custom" ? customBrush(st.stamp) : BUILTIN[st.brush];
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      if (b) drawing.live = createLiveStamp(b, st.color, st.width * sizeScale(st), view().k * dpr, liveRasterRef.current, st.pressure ?? true);
+    };
     /** 화면에 닿아 있는 손가락 (화면 좌표) */
     const touches = new Map<number, { x: number; y: number }>();
     /** 두 손가락 제스처: 시작 때의 중점·거리·화면 상태 */
@@ -730,8 +738,11 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
       // 만년필: 굵기 흐름(속도·필압 저역 필터)은 처음부터 이어서 계산하고(산수라 싸다), 비싼 외곽선만 조각으로
       const fountain = look.tool === "pen" && look.brush === "fountain" && look.line !== "thin";
       const all = predicted.length > 0 ? [...pts, ...predicted] : pts;
+      // 멈춰서 반듯한 도형으로 바뀐 동안에는 그 도형을 그대로 둔다 — 손이 살짝 떨려 점이 더 들어와도
+      // 손글씨 끝부분으로 덮어쓰면 도형이 사라졌다가 펜을 뗄 때 다시 나타난다
+      if (drawing.snap) return;
       // 연필·가져온 브러시: 도장 엔진 조각 (벡터 경로는 비워 둔다)
-      if (drawing.live && !drawing.snap) {
+      if (drawing.live) {
         drawing.live.update(pts);
         return;
       }
@@ -1133,6 +1144,7 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
         const dpr = Math.min(2, window.devicePixelRatio || 1);
         if (b) drawing.live = createLiveStamp(b, style.color, style.width * sizeScale(style), view().k * dpr, liveRasterRef.current, style.pressure ?? true);
       }
+
       armHold();
       armLongPress(event);
 
@@ -1286,6 +1298,9 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
               frozenUpTo = 0;
               prefixD = "";
               livePrefixRef.current?.setAttribute("d", "");
+              liveTailRef.current?.setAttribute("d", "");
+              // 연필은 도장 엔진을 다시 켜서 처음부터 다시 그린다 (벡터로 두면 떼는 순간 모양이 바뀐다)
+              startRaster();
               schedulePaint();
             }
           }
