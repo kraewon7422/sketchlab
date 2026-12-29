@@ -48,6 +48,7 @@ that must pass before the next one starts. The full design is in the
 | **P6** | **Into your notes: tap → Copy / Save / Share as a crisp 3× PNG, or drag the preview into a split-screen notes app** (re-edit links next) | ✅ / 🔜 |
 | **P7** | **Note-app editing: tool rail, tap/lasso select, move, resize, duplicate, recolor, lock, stroke/area eraser, rich text boxes, shape tool, pen presets, notebook pages with ruled/grid/graph paper, whole-page PNG/PDF export, dark screen, installable offline app (PWA)** | ✅ |
 | **P8** | **Linear algebra: systems of linear equations (lines + exact intersection, or augmented matrix → RREF → solution) and matrices (det, inverse, rank, transpose, product) with exact fractions** | ✅ |
+| **P9** | **Interactive science boxes inside the note: physics sandbox, materials and crystals, astronomy, a 3D Earth, life science, theorems, 4D shapes, computation; Korean / English UI** | ✅ |
 
 ## Textbook graphs
 
@@ -94,6 +95,36 @@ Textbook solids are line drawings, so SketchLab draws them that way — as vecto
 - No WebGL and no 3D library: a few hundred edges per frame in plain SVG, sharp at any zoom, and ready to
   export as vectors. 14 solids: cube, box, the five Platonic solids, prism, pyramid, frustum, cylinder, cone,
   conical frustum, sphere, hemisphere.
+
+## Science boxes
+
+Type a name in **ƒ** (for example `3D 유체`, `핵분열`, `엘니뇨`, `광합성`, `tesseract`) or pick it from the
+formula sheet, and a live, resizable box opens in the note. Each box saves its settings in the note and
+follows undo/redo; boxes off screen pause, so several can run on one page.
+
+- **Physics sandbox** (one box, tabs): mechanics with rewind and state comparison; fluids in 2D (FLIP water,
+  smoke) and 3D (position-based fluid in a Web Worker: water, oil, honey, lava, floating and sinking bodies);
+  thermodynamics (Carnot, Stirling, Otto, Diesel, Brayton, Rankine, gas box); electromagnetism (free
+  experiment where charges, wires, magnets and loops share one field, plus a 3D view); optics; waves; quantum
+  (double slit, electron diffraction, Compton, 1D Schrödinger, hydrogen orbitals); solid state and solar
+  cells; nuclear (fission, fusion and the p-p chain, nuclear batteries).
+- **Materials and crystals**: quartz, PZT, PVDF, BaTiO₃, MOF-5, ZIF-8, COFs, polymers, quasicrystals and
+  Penrose tilings, in 3D with Miller planes and the piezoelectric response.
+- **Astronomy**: the Sun, Moon and planets, stars on the HR diagram, Proxima Centauri, clusters, nebulae,
+  a supernova, Kepler orbits and galaxies.
+- **3D Earth**: real coastlines and relief (Natural Earth, NOAA ETOPO1 — both public domain), atmospheric
+  cells and winds, surface and deep ocean currents, El Niño / La Niña, seasons, tides and climate layers;
+  rotation, orbit, axial tilt and date controls.
+- **Life science** (38 subjects): DNA, replication, transcription and translation, codons, PCR, gel
+  electrophoresis, Mendel and Hardy–Weinberg, 3D cells, action potentials and synapses, photosynthesis,
+  cellular respiration and ATP synthase, enzymes, heart, oxygen dissociation, blood glucose, immunity and SIR,
+  ecology, natural selection, phylogenetic trees, viruses, bacteria, Lenia, slime mould, Turing patterns.
+- **Mathematics**: recently proved theorems, each in its own box, and classics (central limit theorem,
+  Buffon's needle, Basel problem, fundamental theorem of algebra, Napoleon, Pick); the Riemann zeros on the
+  critical line Re s = ½; 4D shapes (tesseract and others) and Julia sets; Turing machines, busy beavers
+  and an expandable Game of Life.
+- **Chemistry**: property cards, structure editing (rings, wedges, addition reactions) and 3D models;
+  bonds stop at the edge of each atom label, charges included.
 
 ## Into your notes
 
@@ -222,6 +253,8 @@ client/src/
   math/            graph engine: sampling, asymptotes, ticks, view, LaTeX analysis
   solid/           3D catalog meshes, projection and hidden-line classification
   render/          SVG renderers, design tokens
+  chem/            structural formulas: layout, catalogue, editing
+  sim/             science boxes: physics/, material/, astro/, earth/, bio/, theorem/, hyper4d/, turing/
   store/           session store (undo/redo), IndexedDB persistence
   ui/              responsive layout modes
 server/src/        API proxy (P3b)
@@ -259,6 +292,11 @@ docs/              master spec (design source of truth, Korean)
 기울기 보존, 직각 표시). 인식은 전부 브라우저 안에서 돌아가며
 서버·네트워크가 필요 없습니다. **AI**(🤖 AI 설정에서 OpenRouter 키 또는 내 PC의 Ollama 연결)를 켜면 ✨가 손글씨 글자·수식·그래프·분자·반응식을 알아보고, ƒ의 "AI에게 부탁" 탭에서 "에탄올을 산화하면?"처럼 말로 부탁해 분자·반응식·그래프를 그릴 수 있습니다 (분자 구조는 항상 PubChem·RDKit으로 확인). 펜은 색(무지개·색상·채도·밝기)·굵기·형광펜·흔들림 보정을 고를 수 있고, 두 손가락으로 화면을 옮기고 확대합니다. 그린 것은 눌러서 복사·저장·공유하거나, 분할 화면에서 미리보기를 끌어 삼성노트·GoodNotes에 놓을 수 있습니다. 다음은 손글씨 수식·구조식 인식입니다.
 전체 설계: [마스터 스펙 v4](docs/MASTERSPEC_v4.md).
+
+**과학 상자:** ƒ에 이름을 치면(`3D 유체`, `핵분열`, `엘니뇨`, `광합성`, `테서랙트` 등) 노트 안에 움직이는 상자가 열립니다.
+물리 샌드박스(역학·2D/3D 유체·열역학·전자기·광학·파동·양자·고체·원자핵), 재료·결정(석영·PZT·PVDF·MOF·준결정),
+천문학, 3D 지구(실제 지형·대기와 해양 순환·엘니뇨), 생명과학 38주제, 수학 정리, 4차원 도형, 튜링 기계와 라이프 게임이 있습니다.
+보관함 오른쪽 위의 한/EN 버튼으로 한국어·영어를 바꿀 수 있습니다.
 
 ### 로컬 실행
 
