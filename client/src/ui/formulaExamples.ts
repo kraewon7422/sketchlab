@@ -175,7 +175,7 @@ export const GROUPS: Array<{ title: string; examples: Example[]; solids?: true; 
     examples: [
       ["튜링 기계", "튜링 기계"],
       ["바쁜 비버 BB(5)", "바쁜 비버"],
-      ["라이프 게임 (칸 늘리기)", "라이프 게임"],
+      ["라이프 게임 (칸 늘리기)", "game of life"],
     ],
   },
   {
