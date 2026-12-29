@@ -140,6 +140,22 @@ export const SIM_PRESETS: SimPreset[] = [
   { app: "earth", preset: "seasons", ko: "3D 지구 · 계절과 공전", en: "3D Earth · Seasons and the orbit", w: 760, h: 900, alias: /^(계절(의\s*변화)?|계절\s*변화|(지구\s*)?공전(\s*궤도)?|자전축(\s*기울기)?|seasons?|earth'?s?\s*orbit|axial\s*tilt|밀란코비치(\s*주기)?|milankovitch(\s*cycles?)?|남중\s*고도|낮의?\s*길이|solar\s*altitude|day\s*length)$/i },
   { app: "earth", preset: "climate", ko: "3D 지구 · 기후와 온실 효과", en: "3D Earth · Climate and the greenhouse effect", w: 760, h: 900, alias: /^(기후(\s*변화)?|온실\s*효과|복사\s*평형|알베도|지구\s*온난화|greenhouse(\s*effect)?|climate(\s*change)?|global\s*warming|albedo|energy\s*balance|radiative\s*equilibrium)$/i },
   { app: "earth", preset: "tides", ko: "3D 지구 · 달과 조석", en: "3D Earth · The Moon and tides", w: 760, h: 900, alias: /^(조석|밀물(과|\s*·?\s*)?\s*썰물|조수|사리|조금|기조력|tides?|tidal\s*(forces?|bulges?)|spring\s*tides?|neap\s*tides?)$/i },
+  // ── 생명과학 (상자 하나 = 주제 하나 · 복제/전사/번역과 동물/식물/세균 세포는 안의 알약으로 갈아탄다)
+  { app: "bio", preset: "dna", ko: "DNA 이중 나선", en: "DNA double helix", w: 600, h: 520, alias: /^(dna(\s*(이중\s*)?나선)?|이중\s*나선|디엔에이|double\s*helix|dna\s*double\s*helix|염기\s*쌍|base\s*pairs?)$/i },
+  { app: "bio", preset: "replication", ko: "DNA 복제", en: "DNA replication", w: 640, h: 560, alias: /^((dna\s*)?복제|복제\s*분기점|오카자키(\s*절편)?|(dna\s*)?replication|replication\s*fork|okazaki(\s*fragments?)?)$/i },
+  { app: "bio", preset: "transcription", ko: "전사 (DNA → mRNA)", en: "Transcription (DNA → mRNA)", w: 640, h: 560, alias: /^(전사|transcription|rna\s*중합\s*효소|rna\s*polymerase)$/i },
+  { app: "bio", preset: "translation", ko: "번역 (mRNA → 단백질)", en: "Translation (mRNA → protein)", w: 640, h: 560, alias: /^(번역|리보솜|단백질\s*합성|translation|ribosomes?|protein\s*synthesis|central\s*dogma|중심\s*원리|복제\s*·?\s*전사\s*·?\s*번역)$/i },
+  { app: "bio", preset: "codon", ko: "코돈 번역기 · 돌연변이", en: "Codon translator · mutations", w: 600, h: 900, alias: /^(코돈(\s*(표|번역기?|바퀴))?|유전\s*암호|돌연변이|틀\s*이동|codons?(\s*(table|translator|wheel))?|genetic\s*code|mutations?|frameshift)$/i },
+  { app: "bio", preset: "pcr", ko: "PCR (중합 효소 연쇄 반응)", en: "PCR (polymerase chain reaction)", w: 600, h: 640, alias: /^(pcr|중합\s*효소\s*연쇄\s*반응|polymerase\s*chain\s*reaction)$/i },
+  { app: "bio", preset: "gel", ko: "전기 영동 · DNA 지문", en: "Gel electrophoresis · DNA fingerprinting", w: 600, h: 640, alias: /^((겔\s*)?전기\s*영동|dna\s*지문|유전자\s*감식|친자\s*확인|범인\s*찾기|(gel\s*)?electrophoresis|dna\s*fingerprint(ing)?|paternity(\s*test)?)$/i },
+  { app: "bio", preset: "mendel", ko: "멘델 교배기", en: "Mendel's crosses", w: 600, h: 820, alias: /^(멘델(의)?(\s*(교배기?|유전\s*법칙|법칙))?|퍼넷\s*사각형|교배|유전\s*법칙|반성\s*유전|불완전\s*우성|abo\s*혈액형|mendel(ian)?(\s*(genetics|crosses?|inheritance))?|punnett\s*square|sex[-\s]*linked(\s*inheritance)?|incomplete\s*dominance)$/i },
+  { app: "bio", preset: "hw", ko: "하디–바인베르크 · 유전적 부동", en: "Hardy–Weinberg & genetic drift", w: 600, h: 700, alias: /^(하디[-–\s]*바인베르크(\s*(법칙|평형))?|유전적\s*부동|유전자\s*부동|병목\s*효과|창시자\s*효과|집단\s*유전학?|hardy[-–\s]*weinberg(\s*(equilibrium|principle))?|genetic\s*drift|bottleneck\s*effect|founder\s*effect|population\s*genetics)$/i },
+  { app: "bio", preset: "animalcell", ko: "3D 세포 · 동물 세포", en: "3D cell · Animal cell", w: 600, h: 700, alias: /^((3d\s*)?세포(\s*구조)?|동물\s*세포|소기관|세포\s*소기관|(3d\s*)?cell(\s*structure)?|animal\s*cell|organelles?)$/i },
+  { app: "bio", preset: "plantcell", ko: "3D 세포 · 식물 세포", en: "3D cell · Plant cell", w: 600, h: 700, alias: /^(식물\s*세포|plant\s*cell)$/i },
+  { app: "bio", preset: "bacterium", ko: "3D 세포 · 세균", en: "3D cell · Bacterium", w: 600, h: 700, alias: /^(세균(\s*세포)?|박테리아|원핵\s*세포|bacteri(um|a|al\s*cell)|prokaryotic\s*cell|prokaryote)$/i },
+  { app: "bio", preset: "ap", ko: "활동 전위 (호지킨–헉슬리)", en: "Action potential (Hodgkin–Huxley)", w: 600, h: 720, alias: /^(활동\s*전위|막\s*전위|호지킨[-–\s]*헉슬리|뉴런|신경\s*세포|action\s*potential|hodgkin[-–\s]*huxley|neurons?|nerve\s*impulse)$/i },
+  { app: "bio", preset: "myelin", ko: "도약 전도 · 말이집", en: "Saltatory conduction · myelin", w: 600, h: 420, alias: /^(도약\s*전도|말이집|수초|랑비에\s*결절|흥분\s*전도|saltatory\s*conduction|myelin(ated\s*axon)?|nodes?\s*of\s*ranvier|nerve\s*conduction)$/i },
+  { app: "bio", preset: "synapse", ko: "시냅스", en: "Synapse", w: 600, h: 700, alias: /^(시냅스|흥분\s*전달|신경\s*전달\s*물질|synapses?|synaptic\s*transmission|neurotransmitters?)$/i },
 ];
 
 export function parseSim(input: string): SimPreset | null {
