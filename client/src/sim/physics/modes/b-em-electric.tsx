@@ -3,8 +3,9 @@ import { Slider } from "../../../render/figureKit";
 import { tr } from "../../../i18n";
 import { Note } from "../../notes";
 import { contour, eField, electricLines } from "../engines/b-em";
+import { useDeleteKey } from "../ui";
 import { bar, fitCanvas, INK, KE, local, mathText, NEG, ORANGE, POS, readout, sci, stage, uiText, useSize } from "../engines/b-kit";
-import { Btn, Line, Presets, Toggle, type SubProps } from "./b-em-ui";
+import { Btn, Line, Presets, strokeLines, Toggle, type SubProps } from "./b-em-ui";
 
 /**
  * 전기장 — 점전하를 놓고 끌면 전기력선·등전위선·벡터장·전위 색이 바로 바뀐다. 시험 전하 q₀로 E·V·F를 잰다.
@@ -23,7 +24,19 @@ export interface EState {
   vec: boolean;
   heat: boolean;
   probe: { x: number; y: number } | null;
+  /** 마지막으로 고른 예시 (설명 글) — 없으면 쌍극자 */
+  ex?: string;
 }
+
+/** 예시마다 무엇이 보이고 어떤 법칙인지 */
+const EX_NOTE: Record<string, [string, string]> = {
+  dipole: ["+에서 나온 선이 모두 −로 들어가요. 선이 촘촘할수록 전기장이 세고(E = Σkq/r²), 점선 등전위선은 전기력선과 늘 직각입니다.", "Every line leaving + ends on −. Denser lines mean a stronger field (E = Σkq/r²), and the dashed equipotentials always cross the lines at right angles."],
+  like: ["같은 부호 두 전하: 선이 서로 밀려나 가운데에 E = 0인 점이 생기고, 모든 선이 멀리(무한대)로 나갑니다.", "Two like charges: the lines push each other apart, leaving a point with E = 0 in the middle, and every line runs off to infinity."],
+  unequal: ["+4와 −1: 선의 수는 전하량에 비례(가우스 법칙)해서 −로는 ¼만 들어가고 나머지는 멀리 나가요.", "+4 and −1: the number of lines is proportional to charge (Gauss's law), so only a quarter end on −; the rest run off to infinity."],
+  plates: ["평행판 사이는 선이 곧고 고르게 늘어서 E가 거의 일정해요(E = σ/ε₀). 판 끝에서는 장이 바깥으로 휩니다(가장자리 효과).", "Between the plates the lines are straight and evenly spaced, so E is nearly uniform (E = σ/ε₀); at the edges the field bulges out (fringing)."],
+  quad: ["사중극자: 가운데는 E = 0이고, 멀어지면 쌍극자보다도 빨리(1/r⁴) 약해집니다.", "Quadrupole: E = 0 at the centre, and far away it fades even faster than a dipole (1/r⁴)."],
+  one: ["점전하 하나: 선이 사방으로 고르게 퍼져 E = kq/r², 등전위선은 동심원(V = kq/r).", "A single charge: lines spread evenly in all directions, E = kq/r², and the equipotentials are circles (V = kq/r)."],
+};
 export const E_DEFAULT: EState = {
   charges: [
     { x: -90, y: 0, q: 2 },
@@ -201,37 +214,7 @@ export default function Electric({ interactive, st, set }: SubProps<EState>): Re
         px[3 * i + 2] = c.q;
         rc = Math.min(rc, rOf(c.q));
       }
-      const lines = electricLines(px, n, 6, rc, [0, 0, w, h], 2.5);
-      ctx.strokeStyle = "rgba(26,26,26,0.82)";
-      ctx.fillStyle = INK;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      for (const l of lines) {
-        ctx.moveTo(l.pts[0]!, l.pts[1]!);
-        for (let k = 1; k < l.n; k++) ctx.lineTo(l.pts[2 * k]!, l.pts[2 * k + 1]!);
-      }
-      ctx.stroke();
-      // 화살촉: 길이 70 px마다
-      for (const l of lines) {
-        let acc = 0;
-        let next = 46;
-        for (let k = 1; k < l.n; k++) {
-          const x0 = l.pts[2 * k - 2]!;
-          const y0 = l.pts[2 * k - 1]!;
-          const x1 = l.pts[2 * k]!;
-          const y1 = l.pts[2 * k + 1]!;
-          acc += Math.hypot(x1 - x0, y1 - y0);
-          if (acc < next) continue;
-          next += 90;
-          if (x1 < 0 || y1 < 0 || x1 > w || y1 > h) continue;
-          const a = Math.atan2(y1 - y0, x1 - x0) + (l.dir < 0 ? Math.PI : 0);
-          ctx.beginPath();
-          ctx.moveTo(x1 + 4 * Math.cos(a), y1 + 4 * Math.sin(a));
-          ctx.lineTo(x1 - 4 * Math.cos(a) + 3.4 * Math.sin(a), y1 - 4 * Math.sin(a) - 3.4 * Math.cos(a));
-          ctx.lineTo(x1 - 4 * Math.cos(a) - 3.4 * Math.sin(a), y1 - 4 * Math.sin(a) + 3.4 * Math.cos(a));
-          ctx.fill();
-        }
-      }
+      strokeLines(ctx, electricLines(px, n, 6, rc, [0, 0, w, h], 2.5), w, h, "rgba(26,26,26,0.82)", 1.2, 90);
     }
 
     // 전하
@@ -407,6 +390,8 @@ export default function Electric({ interactive, st, set }: SubProps<EState>): Re
     set({ charges: st.charges.filter((_, i) => i !== sel) }, tr("전하 지우기", "Delete charge"));
     setSel(-1);
   };
+  // Delete / Backspace: 고른 전하 지우기 (상자 자체는 그대로)
+  useDeleteKey(box, () => interactive && sel >= 0 && sel < st.charges.length, remove);
   const selQ = sel >= 0 ? st.charges[sel] : undefined;
   const qText = (q: number) => `${q > 0 ? "+" : q < 0 ? "−" : ""}${Math.abs(q).toFixed(1)} nC`;
 
@@ -467,7 +452,7 @@ export default function Electric({ interactive, st, set }: SubProps<EState>): Re
           ]}
           onPick={(k) => {
             setSel(-1);
-            set({ charges: preset(k) }, tr("예시 고르기", "Load example"));
+            set({ charges: preset(k), ex: k }, tr("예시 고르기", "Load example"));
           }}
         />
       </div>
@@ -498,7 +483,9 @@ export default function Electric({ interactive, st, set }: SubProps<EState>): Re
             onSlide={(v, done) => set({ charges: st.charges.map((c, i) => (i === sel ? { ...c, q: v } : c)) }, done ? tr("전하량", "Charge") : undefined)}
           />
         ) : (
-          <Note style={{ margin: 0 }}>{tr("전하를 누르면 크기 바꾸기 · 점선 = 등전위선", "Tap a charge to resize it · dashed = equipotentials")}</Note>
+          <Note style={{ margin: 0 }}>
+            {tr(...(EX_NOTE[st.ex ?? "dipole"] ?? EX_NOTE.dipole!))} {tr("전하를 누르면 크기 바꾸기 · Delete 키로 지우기.", "Tap a charge to resize it · Delete key removes it.")}
+          </Note>
         )}
       </div>
     </>

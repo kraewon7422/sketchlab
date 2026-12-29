@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { borisStep, coilLinkage, contour, cyclotronPeriod, cyclotronRadius, eField, electricLines, loopFlux, wireB } from "./b-em";
+import { bField, borisStep, coilLinkage, contour, cyclotronPeriod, cyclotronRadius, eField, electricLines, loopFlux, magneticLines, magnetPoles, wireB, wireLines, type Line } from "./b-em";
 import { KE, ME, MP, MU0, QE } from "./b-kit";
 
 describe("점전하 전기장", () => {
@@ -30,6 +30,100 @@ describe("점전하 전기장", () => {
     expect(lines.length).toBeGreaterThanOrEqual(8);
     const ends = lines.filter((l) => Math.hypot(l.pts[2 * l.n - 2]! - 300, l.pts[2 * l.n - 1]! - 150) < 12).length;
     expect(ends).toBeGreaterThanOrEqual(6);
+  });
+});
+
+
+/** 선이 이어져 있는가 — 화면 안에서 이웃 점 사이가 한 걸음(여유 포함)보다 멀면 끊긴 것 */
+const maxGapOnScreen = (l: Line, w: number, h: number) => {
+  let g = 0;
+  for (let k = 1; k < l.n; k++) {
+    const x = l.pts[2 * k]!;
+    const y = l.pts[2 * k + 1]!;
+    const px = l.pts[2 * k - 2]!;
+    const py = l.pts[2 * k - 1]!;
+    if (x < 0 || y < 0 || x > w || y > h || px < 0 || py < 0 || px > w || py > h) continue;
+    g = Math.max(g, Math.hypot(x - px, y - py));
+  }
+  return g;
+};
+
+describe("장선 — 끊기지 않는 선", () => {
+  it("쌍극자: +에서 나온 선은 (화면 밖으로 돌아 나가도) 모두 −에 닿고, 같은 선을 두 번 그리지 않는다", () => {
+    const ch = new Float64Array([300, 250, 2, 460, 250, -2]);
+    const lines = electricLines(ch, 2, 6, 12, [0, 0, 760, 500], 2.5);
+    const fromPlus = lines.filter((l) => l.dir > 0);
+    expect(fromPlus.length).toBe(12);
+    // 축을 따라 바깥으로 나가는 선(아주 멀리 감) 말고는 모두 −로
+    const reached = fromPlus.filter((l) => Math.hypot(l.pts[2 * l.n - 2]! - 460, l.pts[2 * l.n - 1]! - 250) < 12);
+    expect(reached.length).toBeGreaterThanOrEqual(11);
+    // −에 도착한 선이 이미 충분하니 −에서 거꾸로 새로 그린 선은 거의 없다
+    expect(lines.length - fromPlus.length).toBeLessThanOrEqual(1);
+    for (const l of lines) expect(maxGapOnScreen(l, 760, 500)).toBeLessThan(3.5);
+  });
+
+  it("쌍극자 그림은 축에 대해 위아래 대칭", () => {
+    const ch = new Float64Array([300, 250, 2, 460, 250, -2]);
+    const lines = electricLines(ch, 2, 6, 12, [0, 0, 760, 500], 2.5).filter((l) => l.dir > 0);
+    // 처음 점들의 y가 250을 기준으로 짝을 이룬다
+    const ys = lines.map((l) => Math.round((l.pts[1]! - 250) * 100) / 100).sort((a, b) => a - b);
+    for (let i = 0; i < ys.length; i++) expect(ys[i]! + ys[ys.length - 1 - i]!).toBeCloseTo(0, 1);
+  });
+
+  it("크기가 다른 두 전하: 작은 −에 다 못 닿은 몫은 큰 +에서 멀리 나가고, 선이 겹치지 않는다", () => {
+    const ch = new Float64Array([300, 250, 4, 440, 250, -1]);
+    const lines = electricLines(ch, 2, 6, 12, [0, 0, 760, 500], 2.5);
+    expect(lines.filter((l) => l.dir > 0).length).toBe(24);
+    expect(lines.filter((l) => l.dir < 0).length).toBe(0); // −1 몫(6줄)은 +에서 온 선이 이미 채움
+  });
+
+  it("직선 도선 하나: 모든 선이 닫힌 원 (반지름 일정)", () => {
+    const ws = new Float64Array([380, 250, 10]);
+    const lines = wireLines(ws, 1, [0, 0, 760, 500], 2.5, 4.5, 14);
+    expect(lines.length).toBeGreaterThan(4);
+    for (const l of lines) {
+      expect(l.closed).toBe(true);
+      const r0 = Math.hypot(l.pts[0]! - 380, l.pts[1]! - 250);
+      for (let k = 0; k < l.n; k++) expect(Math.abs(Math.hypot(l.pts[2 * k]! - 380, l.pts[2 * k + 1]! - 250) - r0) / r0).toBeLessThan(0.002);
+    }
+    // 이웃 고리 반지름 비 = e^(ΔΨ/I) (선 간격 ∝ 1/B)
+    const rs = lines.map((l) => Math.hypot(l.pts[0]! - 380, l.pts[1]! - 250)).sort((a, b) => a - b);
+    expect(rs[1]! / rs[0]!).toBeCloseTo(Math.exp(4.5 / 10), 3);
+  });
+
+  it("같은 방향 두 도선: 안쪽 고리 둘 + 둘을 감싸는 고리, 모두 닫힘 · 같은 고리 중복 없음", () => {
+    const ws = new Float64Array([325, 250, 10, 435, 250, 10]);
+    const lines = wireLines(ws, 2, [0, 0, 760, 500], 2.5, 4.5, 14);
+    expect(lines.every((l) => l.closed)).toBe(true);
+    const enclosesBoth = lines.filter((l) => {
+      let minX = Infinity;
+      let maxX = -Infinity;
+      for (let k = 0; k < l.n; k++) {
+        minX = Math.min(minX, l.pts[2 * k]!);
+        maxX = Math.max(maxX, l.pts[2 * k]!);
+      }
+      return minX < 325 && maxX > 435;
+    });
+    expect(enclosesBoth.length).toBeGreaterThan(2);
+    for (const l of lines) expect(maxGapOnScreen(l, 760, 500)).toBeLessThan(3.5);
+  });
+
+  it("막대자석: N극에서 나온 선은 화면 밖으로 돌아도 S극으로 돌아온다", () => {
+    const P = new Float64Array(18);
+    const MM = 1e-3;
+    const np = magnetPoles(380 * MM, 250 * MM, 0.112, 0.03, 0, 40, 3, P, 0) / 3;
+    const f = (x: number, y: number, out: Float64Array) => {
+      bField(new Float64Array(0), 0, P, np, x * MM, y * MM, out, 3 * MM);
+    };
+    const seeds: { x: number; y: number; ax: number; ay: number }[] = [];
+    for (let j = 0; j < 14; j++) {
+      const t = ((j + 0.5) / 14 - 0.5) * 5;
+      seeds.push({ x: 421 + Math.cos(t) * 18, y: 250 + Math.sin(t) * 18, ax: Math.cos(t), ay: Math.sin(t) });
+    }
+    const inS = (x: number, y: number) => x - 380 < -28 && x - 380 > -58 && Math.abs(y - 250) < 17;
+    const lines = magneticLines(f, seeds, [], inS, [0, 0, 760, 500], 2.5, 13);
+    const home = lines.filter((l) => inS(l.pts[2 * l.n - 2]!, l.pts[2 * l.n - 1]!));
+    expect(home.length).toBeGreaterThanOrEqual(12);
   });
 });
 
