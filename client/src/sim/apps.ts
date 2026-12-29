@@ -22,8 +22,10 @@ export interface SimPreset {
 export const SIM_PRESETS: SimPreset[] = [
   // ── 물리 샌드박스 (한 상자 안에서 위쪽 탭으로 갈아탈 수 있다)
   { app: "physics", preset: "mechanics", ko: "물리 샌드박스 · 역학", en: "Physics sandbox · Mechanics", w: 760, h: 600, alias: /^(물리\s*샌드박스|physics\s*sandbox|역학(\s*샌드박스)?|고전\s*역학|mechanics|classical\s*mechanics)$/i },
+  { app: "physics", preset: "fluid/3d", ko: "물리 샌드박스 · 3D 유체", en: "Physics sandbox · 3D fluid", w: 760, h: 600, alias: /^(3\s*d\s*(유체|물)(\s*시뮬레이션)?|(유체|물)\s*3\s*d|3\s*d\s*(fluids?|water)(\s*simulation)?)$/i },
   { app: "physics", preset: "fluid", ko: "물리 샌드박스 · 유체", en: "Physics sandbox · Fluids", w: 760, h: 600, alias: /^(유체(역학)?(\s*샌드박스)?|물\s*시뮬레이션|fluids?(\s*dynamics)?|navier[-\s]*stokes|나비에[-\s]*스토크스)$/i },
   { app: "physics", preset: "thermo", ko: "물리 샌드박스 · 열역학", en: "Physics sandbox · Thermodynamics", w: 760, h: 600, alias: /^(열역학|열기관|카르노(\s*기관)?|스털링(\s*기관)?|thermodynamics|heat\s*engines?|carnot(\s*engine)?|stirling(\s*engine)?)$/i },
+  { app: "physics", preset: "em/d3", ko: "물리 샌드박스 · 3D 전자기", en: "Physics sandbox · 3D electromagnetism", w: 760, h: 600, alias: /^(3\s*d\s*전자기(학)?|전자기(학)?\s*3\s*d|3\s*d\s*(electromagnetism|em))$/i },
   { app: "physics", preset: "em", ko: "물리 샌드박스 · 전자기", en: "Physics sandbox · Electromagnetism", w: 760, h: 600, alias: /^(전자기(학)?|전기장|자기장|electromagnetism|electric\s*field|magnetic\s*field)$/i },
   { app: "physics", preset: "optics", ko: "물리 샌드박스 · 광학", en: "Physics sandbox · Optics", w: 760, h: 600, alias: /^(광학|프리즘|렌즈|optics|prism|lens)$/i },
   { app: "physics", preset: "waves", ko: "물리 샌드박스 · 파동", en: "Physics sandbox · Waves", w: 760, h: 600, alias: /^(파동(\s*샌드박스)?|물결\s*통|물결파|파동\s*간섭|waves?|ripple\s*tank|wave\s*interference)$/i },

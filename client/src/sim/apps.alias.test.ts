@@ -106,3 +106,10 @@ it("생명과학 B2가 그림 이름·수식을 가로채지 않는다", () => {
     expect(parseSim(t)?.app ?? "", t).not.toBe("bio");
   }
 });
+
+it("3D 유체 · 3D 전자기는 그 3D 화면으로 바로 열린다", () => {
+  for (const t of ["3D 유체", "3d 물", "유체 3D", "3D fluid", "3D water"]) expect(parseSim(t)?.preset, t).toBe("fluid/3d");
+  for (const t of ["3D 전자기", "전자기 3D", "3D electromagnetism"]) expect(parseSim(t)?.preset, t).toBe("em/d3");
+  expect(parseSim("유체")?.preset).toBe("fluid");
+  expect(parseSim("전자기")?.preset).toBe("em");
+});

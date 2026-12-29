@@ -969,7 +969,7 @@ function muText(mu: number): string {
 type Saved = Partial<Opts> & { dim?: "2d" | "3d"; d3?: F3State };
 export default function FluidMode(props: ModeProps): ReactElement {
   const all = useRef<Saved>((props.saved ?? {}) as Saved);
-  const [dim, setDim] = useState<"2d" | "3d">(all.current.dim ?? "2d");
+  const [dim, setDim] = useState<"2d" | "3d">(all.current.dim ?? ((all.current as { tab?: string }).tab === "3d" ? "3d" : "2d")); // 프리셋 "fluid/3d"는 { tab: "3d" }로 온다
   const put = (patch: Saved, label: string) => {
     all.current = { ...all.current, ...patch };
     props.save(all.current, label);
