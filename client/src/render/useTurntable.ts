@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import type { View3 } from "../solid/project";
 import { sessionStore } from "../store/session";
 import { solid } from "./theme";
+import { tr } from "../i18n";
 
 /**
  * 3D 객체 회전 컨트롤러 (마스터스펙 v4 §12.3) — 입체도형·공간좌표가 같이 쓴다.
@@ -83,7 +84,7 @@ export function useTurntable(item: { id: string }, irView: View3 | undefined, de
     } else {
       return;
     }
-    state.commitObjectIR(item.id, before, after, "3D 회전");
+    state.commitObjectIR(item.id, before, after, tr("3D 회전", "Rotate 3D"));
   };
 
   const inertia = (wy0: number, wp0: number, start: View3) => {

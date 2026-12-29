@@ -16,6 +16,7 @@ import { parseFigure } from "./figures";
 import { circuitFromInput } from "./circuitExamples";
 import { todaySeed } from "../chem/namingPuzzle";
 import { parseSim } from "../sim/apps";
+import { tr } from "../i18n";
 
 /** 도넛 ↔ 머그잔 (위상수학) */
 export const TOPOLOGY = /^\s*(?:위상수학|위상|토폴로지|topology|도넛\s*(?:↔|<->|-|와|과)?\s*(?:컵|머그잔?)|donut\s*(?:↔|<->|-|and)?\s*(?:cup|mug))\s*$/i;
@@ -246,17 +247,17 @@ export function buildFromInput(input: string): BuildResult {
 export function describe(a: Analysis): string {
   switch (a.kind) {
     case "explicit":
-      return a.params.length ? `그래프 · 계수 ${a.params.join(", ")} 슬라이더` : "그래프 y = f(x)";
+      return a.params.length ? tr(`그래프 · 계수 ${a.params.join(", ")} 슬라이더`, `Graph · sliders for ${a.params.join(", ")}`) : tr("그래프 y = f(x)", "Graph y = f(x)");
     case "implicit":
-      return "음함수 그래프";
+      return tr("음함수 그래프", "Implicit graph");
     case "inequality":
-      return "부등식 영역 · 참인 곳을 칠해요 (< 는 점선 경계, ≤ 는 실선 경계)";
+      return tr("부등식 영역 · 참인 곳을 칠해요 (< 는 점선 경계, ≤ 는 실선 경계)", "Inequality region · shades where it's true (< dashed edge, ≤ solid edge)");
     case "polar":
-      return "극좌표 그래프 r = f(θ)";
+      return tr("극좌표 그래프 r = f(θ)", "Polar graph r = f(θ)");
     case "integral":
-      return "정적분 · 넓이와 값";
+      return tr("정적분 · 넓이와 값", "Definite integral · area and value");
     case "formula":
-      return "수식으로 표시";
+      return tr("수식으로 표시", "Show as formula");
     case "error":
       return a.message;
   }

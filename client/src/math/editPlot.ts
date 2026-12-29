@@ -1,5 +1,6 @@
 import type { SceneDataOf } from "@sketchlab/shared";
 import { buildFromInput } from "./build";
+import { tr } from "../i18n";
 
 /**
  * 그래프 식 편집 — 이미 만든 그래프(y = x², r = 2cos θ, x² + y² = 4, 부등식 …)의 식을 고치고, 지우고, 더한다.
@@ -31,12 +32,12 @@ export function applyEquations(d: PlotData, lines: readonly string[], refit = fa
   const keep = new Map((d.params ?? []).map((p) => [p.name, p]));
   let firstView: PlotData["view"] | null = null;
   const rows = lines.map((l, i) => [l.trim(), i] as const).filter(([l]) => l.length > 0);
-  if (rows.length === 0) return { ok: false, line: 0, message: "식이 하나는 있어야 해요" };
+  if (rows.length === 0) return { ok: false, line: 0, message: tr("식이 하나는 있어야 해요", "Add at least one equation") };
   for (const [line, i] of rows) {
     const r = buildFromInput(line);
     if (!r.ok) return { ok: false, line: i, message: r.message };
     if (r.ir.kind !== "plot2d" || r.ir.data.functions.length !== 1 || !canEditEquations(r.ir.data)) {
-      return { ok: false, line: i, message: "그래프로 그릴 수 있는 식이 아니에요 (y = …, r = …, x² + y² = …, 부등식)" };
+      return { ok: false, line: i, message: tr("그래프로 그릴 수 있는 식이 아니에요 (y = …, r = …, x² + y² = …, 부등식)", "This can't be graphed (try y = …, r = …, x² + y² = …, or an inequality)") };
     }
     const f = r.ir.data.functions[0] as Fn;
     // 같은 자리의 예전 색을 이어받는다
@@ -45,7 +46,7 @@ export function applyEquations(d: PlotData, lines: readonly string[], refit = fa
     for (const p of r.ir.data.params ?? []) if (!params.some((q) => q.name === p.name)) params.push(keep.get(p.name) ?? p);
     firstView ??= r.ir.data.view;
   }
-  if (params.length > 4) return { ok: false, line: rows[rows.length - 1]?.[1] ?? 0, message: "문자(계수)는 모두 합쳐 4개까지예요" };
+  if (params.length > 4) return { ok: false, line: rows[rows.length - 1]?.[1] ?? 0, message: tr("문자(계수)는 모두 합쳐 4개까지예요", "Up to 4 parameters in total") };
   const { params: _p, shade, caption, ...rest } = d;
   void _p;
   // 식이 하나도 안 바뀌었으면 캡션(∫ 식 등)도 그대로
