@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildScene, cauchy, criticalAngle, imageDistance, imageOf, makeEl, refractDir, Tracer } from "./b-optics";
+import { brewster, buildScene, cauchy, criticalAngle, imageDistance, imageOf, makeEl, malusChain, refractDir, thinFilmR, Tracer } from "./b-optics";
 
 const DEG = Math.PI / 180;
 
@@ -115,5 +115,27 @@ describe("광학 엔진", () => {
     expect(tr.snell.ok).toBe(true);
     expect(tr.snell.tir).toBe(true);
     expect(tr.snell.th1 / DEG).toBeCloseTo(50, 0); // 둥근 면은 64각형이라 조금 어긋난다
+  });
+});
+
+describe("얇은 막 · 편광", () => {
+  it("λ/4 반사 방지막: nf = √ns, t = λ/(4nf) 이면 반사 0", () => {
+    const ns = 1.52;
+    const nf = Math.sqrt(ns);
+    expect(thinFilmR(550, 550 / (4 * nf), nf, ns)).toBeLessThan(1e-12);
+    // 막이 없으면 맨 유리 반사 ((n−1)/(n+1))²
+    expect(thinFilmR(550, 0, nf, ns)).toBeCloseTo(((ns - 1) / (ns + 1)) ** 2, 10);
+  });
+  it("아주 얇은 비누막은 검게 보인다 (반 파장 뒤집힘 → 상쇄)", () => {
+    expect(thinFilmR(550, 1, 1.33, 1)).toBeLessThan(1e-3);
+    // λ/4 두께 비누막은 반사가 가장 밝다: 2nt = λ/2
+    const t = 550 / (4 * 1.33);
+    expect(thinFilmR(550, t, 1.33, 1)).toBeGreaterThan(thinFilmR(550, t * 1.5, 1.33, 1));
+  });
+  it("말뤼스: I = I₀/2 · cos²θ, 가운데 45° 판을 넣으면 1/8", () => {
+    expect(malusChain([0, 90])).toBeCloseTo(0, 12);
+    expect(malusChain([0, 60])).toBeCloseTo(0.5 * 0.25, 12);
+    expect(malusChain([0, 45, 90])).toBeCloseTo(0.125, 12);
+    expect((brewster(1, 1.5) * 180) / Math.PI).toBeCloseTo(56.31, 2);
   });
 });

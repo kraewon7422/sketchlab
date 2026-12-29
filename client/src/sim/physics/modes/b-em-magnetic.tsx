@@ -2,9 +2,10 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointer
 import { Slider } from "../../../render/figureKit";
 import { tr } from "../../../i18n";
 import { Note } from "../../notes";
-import { bField, magnetPoles, magneticLines, wireB, type FieldFn } from "../engines/b-em";
+import { bField, magnetPoles, magneticLines, wireB, wireLines, type FieldFn } from "../engines/b-em";
+import { useDeleteKey } from "../ui";
 import { ACCENT, bar, fitCanvas, INK, local, mathText, MU0, NEG, ORANGE, POS, readout, sci, stage, uiText, useSize } from "../engines/b-kit";
-import { Btn, Line, Presets, Toggle, type SubProps } from "./b-em-ui";
+import { Btn, Line, Presets, strokeLines, Toggle, type SubProps } from "./b-em-ui";
 
 /**
  * 자기장 — 직선 도선(⊙ 나오는 전류 / ⊗ 들어가는 전류)과 막대자석을 놓고 끌기·돌리기.
@@ -34,7 +35,21 @@ export interface BState {
   heat: boolean;
   force: boolean;
   probe: { x: number; y: number } | null;
+  /** 마지막으로 고른 예시 (설명 글) — 없으면 막대자석 */
+  ex?: string;
 }
+
+/** 예시마다 무엇이 보이고 어떤 법칙인지 */
+const EX_NOTE: Record<string, [string, string]> = {
+  bar: ["자기력선은 N극에서 나와 S극으로 들어가고 자석 안에서 S→N으로 이어져 닫힌 고리가 돼요 (자기 홀극이 없다, ∇·B = 0).", "Field lines leave N, enter S and continue inside the magnet from S to N, so every line is a closed loop (no magnetic monopoles, ∇·B = 0)."],
+  attract: ["N극과 S극이 마주 보면 선이 두 자석 사이를 곧장 이어요 — 끌어당깁니다.", "With N facing S the lines run straight across the gap — the magnets attract."],
+  repel: ["N극끼리 마주 보면 선이 서로 밀려 옆으로 휘고 가운데에 B = 0인 곳이 생겨요 — 밀어냅니다.", "With N facing N the lines are pushed sideways, leaving a spot with B = 0 between them — the magnets repel."],
+  wire: ["직선 전류 둘레의 자기장은 동심원, B = μ₀I/2πr — 오른손 엄지를 전류 방향으로 하면 네 손가락이 B 방향이에요. 고리 간격이 바깥으로 갈수록 벌어집니다.", "Around a straight current the field lines are circles, B = μ₀I/2πr; point your right thumb along the current and your fingers curl along B. The circles spread out as B weakens."],
+  same: ["같은 방향 전류: 가까이선 각자의 원, 멀리선 둘을 함께 감싸는 고리. 두 도선은 서로 끌어당겨요 (F/L = μ₀I₁I₂/2πd).", "Currents in the same direction: separate circles close in, loops around both farther out. The wires attract (F/L = μ₀I₁I₂/2πd)."],
+  opp: ["반대 방향 전류: 두 도선 사이에서 장이 더해져 세지고, 두 도선은 서로 밀어냅니다.", "Opposite currents: the fields add up between the wires, and the wires push each other apart."],
+  loop: ["원형 고리를 자른 단면 (⊗와 ⊙): 가운데를 지나는 선이 모두 한 방향 — 작은 막대자석과 같은 모양이에요.", "Cross-section of a current loop (⊗ and ⊙): all lines through the middle point the same way — just like a small bar magnet."],
+  solenoid: ["솔레노이드 안은 선이 곧고 촘촘해 B가 거의 일정해요 (B = μ₀nI). 바깥 장은 약하고 모양은 막대자석과 같습니다.", "Inside the solenoid the lines are straight and dense, so B is nearly uniform (B = μ₀nI); outside it is weak and looks like a bar magnet's."],
+};
 export const B_DEFAULT: BState = { wires: [], mags: [{ x: 0, y: 0, a: 0, s: 1 }], lines: true, compass: false, heat: false, force: true, probe: null };
 
 const MM = 1e-3;
@@ -44,6 +59,15 @@ const P0 = 40; // 자극 세기 A·m (배율 1)
 const KP = 3; // 끝면마다 자극 점 수
 
 type Sel = { k: "w" | "m"; i: number } | null;
+
+/** 도선만 있을 때 자기력선 간격: 흐름 함수 ψ = Σ I ln r 의 눈금 (A) — 10 A 도선 둘레 고리 반지름 비 e^0.45 ≈ 1.57 */
+const DPSI = 4.5;
+/** 도선 → [x, y, I] 화면 px (bField와 같은 거울상 부호) */
+const wirePx = (ws: Wire[], cx: number, cy: number) => {
+  const a = new Float64Array(3 * ws.length);
+  ws.forEach((wr, i) => a.set([cx + wr.x, cy + wr.y, -wr.I], 3 * i));
+  return a;
+};
 
 function preset(k: string): Pick<BState, "wires" | "mags"> {
   const row = (y: number, I: number) => Array.from({ length: 11 }, (_, i) => ({ x: (i - 5) * 24, y, I }));
@@ -119,7 +143,10 @@ export default function Magnetic({ interactive, st, set }: SubProps<BState>): Re
         }
     }
 
-    if (s.lines && !empty) {
+    if (s.lines && !empty && s.mags.length === 0) {
+      // 도선만: 흐름 함수 등고선 — 고른 간격의 닫힌 고리
+      strokeLines(ctx, wireLines(wirePx(s.wires, cx, cy), nw, [0, 0, w, h], 2.5, DPSI, 14), w, h, "rgba(26,26,26,0.8)", 1.2, 110);
+    } else if (s.lines && !empty) {
       const f: FieldFn = (x, y, out) => {
         bField(B.wires, nw, B.poles, np, x * MM, y * MM, out, 3 * MM);
       };
@@ -180,36 +207,7 @@ export default function Magnetic({ interactive, st, set }: SubProps<BState>): Re
           free.push({ x: mx + 0.5, y: yy });
         }
       }
-      const lines = magneticLines(f, nSeeds, wireSeeds, inS, [0, 0, w, h], 2.5, 13, free);
-      ctx.strokeStyle = "rgba(26,26,26,0.8)";
-      ctx.fillStyle = INK;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      for (const l of lines) {
-        ctx.moveTo(l.pts[0]!, l.pts[1]!);
-        for (let k = 1; k < l.n; k++) ctx.lineTo(l.pts[2 * k]!, l.pts[2 * k + 1]!);
-      }
-      ctx.stroke();
-      for (const l of lines) {
-        let acc = 0;
-        let next = 40;
-        for (let k = 1; k < l.n; k++) {
-          const x0 = l.pts[2 * k - 2]!;
-          const y0 = l.pts[2 * k - 1]!;
-          const x1 = l.pts[2 * k]!;
-          const y1 = l.pts[2 * k + 1]!;
-          acc += Math.hypot(x1 - x0, y1 - y0);
-          if (acc < next) continue;
-          next += 110;
-          if (x1 < 0 || y1 < 0 || x1 > w || y1 > h) continue;
-          const a = Math.atan2(y1 - y0, x1 - x0);
-          ctx.beginPath();
-          ctx.moveTo(x1 + 4 * Math.cos(a), y1 + 4 * Math.sin(a));
-          ctx.lineTo(x1 - 4 * Math.cos(a) + 3.4 * Math.sin(a), y1 - 4 * Math.sin(a) - 3.4 * Math.cos(a));
-          ctx.lineTo(x1 - 4 * Math.cos(a) - 3.4 * Math.sin(a), y1 - 4 * Math.sin(a) + 3.4 * Math.cos(a));
-          ctx.fill();
-        }
-      }
+      strokeLines(ctx, magneticLines(f, nSeeds, wireSeeds, inS, [0, 0, w, h], 2.5, 13, free), w, h, "rgba(26,26,26,0.8)", 1.2, 110);
     }
 
     if (s.compass && !empty) {
@@ -544,6 +542,8 @@ export default function Magnetic({ interactive, st, set }: SubProps<BState>): Re
     setSel(null);
   };
 
+  // Delete / Backspace: 고른 도선·자석 지우기 (상자 자체는 그대로)
+  useDeleteKey(box, () => interactive && !!sel && (sel.k === "w" ? sel.i < st.wires.length : sel.i < st.mags.length), remove);
   const selW = sel?.k === "w" ? st.wires[sel.i] : undefined;
   const selM = sel?.k === "m" ? st.mags[sel.i] : undefined;
   const two = st.wires.length === 2 ? st.wires : null;
@@ -624,7 +624,7 @@ export default function Magnetic({ interactive, st, set }: SubProps<BState>): Re
           ]}
           onPick={(k) => {
             setSel(null);
-            set(preset(k), tr("예시 고르기", "Load example"));
+            set({ ...preset(k), ex: k }, tr("예시 고르기", "Load example"));
           }}
         />
       </div>
@@ -653,7 +653,9 @@ export default function Magnetic({ interactive, st, set }: SubProps<BState>): Re
             </div>
           </>
         ) : (
-          <Note style={{ margin: 0 }}>{tr("눌러서 고르기 · 자석은 파란 손잡이로 돌리기", "Tap to select · turn a magnet by its blue handle")}</Note>
+          <Note style={{ margin: 0 }}>
+            {tr(...(EX_NOTE[st.ex ?? "bar"] ?? EX_NOTE.bar!))} {tr("눌러서 고르기 · 자석은 파란 손잡이로 돌리기 · Delete 키로 지우기.", "Tap to select · turn a magnet by its blue handle · Delete key removes it.")}
+          </Note>
         )}
       </div>
     </>

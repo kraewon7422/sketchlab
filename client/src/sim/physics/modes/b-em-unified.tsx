@@ -3,10 +3,11 @@ import { Pause, Play, RotateCcw } from "lucide-react";
 import { Slider } from "../../../render/figureKit";
 import { Note, useNotes } from "../../notes";
 import { tr } from "../../../i18n";
-import { bField, contour, electricLines, magneticLines, magnetPoles, type FieldFn } from "../engines/b-em";
+import { bField, contour, electricLines, magneticLines, magnetPoles, wireLines, type FieldFn } from "../engines/b-em";
 import { arrow, bar, fitCanvas, INK, local, MATH, MUTED, NEG, ORANGE, POS, readout, sci, sliders, stage, uiText, useLoop, useSize } from "../engines/b-kit";
 import { fieldAt, inRect, kinetic, loopFlux, newLive, potentialEnergy, stepWorld, syncLoops, type Item, type Live } from "../engines/em-unified";
-import { Btn, Line, Presets, Toggle, type SubProps } from "./b-em-ui";
+import { Btn, Line, Presets, strokeLines, Toggle, type SubProps } from "./b-em-ui";
+import { useDeleteKey } from "../ui";
 
 /**
  * 자유 실험 — 전자기의 모든 것을 한 공간에서. 전하·자유 입자·도선·자석·B 영역·E 영역(평행판)·도선 고리를 함께 놓고,
@@ -26,7 +27,22 @@ export interface UState {
   walls: boolean;
   /** 자유 입자끼리 쿨롱 힘 */
   mutual: boolean;
+  /** 마지막으로 고른 실험 (설명 글) */
+  ex?: string;
 }
+
+/** 실험마다 무엇이 보이고 어떤 법칙인지 */
+const EX_NOTE: Record<string, [string, string]> = {
+  cyclotron: ["균일한 B 속 입자는 로런츠 힘 F = qv×B가 늘 속도에 수직이라 원을 그려요: r = mv/qB, 주기 2πm/qB. +와 −는 반대로 돕니다.", "In a uniform B the Lorentz force F = qv×B is always at right angles to v, so the particle circles: r = mv/qB, period 2πm/qB. + and − turn opposite ways."],
+  selector: ["E와 B를 함께 걸면 qE = qvB인 v = E/B 입자만 곧게 지나가요. 느린 입자는 전기력 쪽, 빠른 입자는 자기력 쪽으로 휩니다.", "With E and B together only particles with qE = qvB, i.e. v = E/B, go straight; slower ones bend with the electric force, faster ones with the magnetic force."],
+  spectrometer: ["같은 속력·전하라도 무거울수록 r = mv/qB가 커서 더 큰 반원을 그려요 — 질량별로 나뉩니다.", "Same speed and charge, but heavier particles have a larger r = mv/qB and trace bigger half-circles — they separate by mass."],
+  scatter: ["고정된 + 전하 쪽으로 + 입자를 쏘면 쿨롱 반발로 휘어요. 정면에 가까울수록 크게 튕깁니다 (러더퍼드가 원자핵을 찾은 실험).", "+ particles fired at a fixed + charge are deflected by Coulomb repulsion; the closer to head-on, the bigger the bounce (how Rutherford found the nucleus)."],
+  orbit: ["− 입자가 + 전하 둘레를 돌아요. 힘이 1/r²이라 행성처럼 타원 궤도가 되고 K + U는 그대로입니다.", "A − particle orbits a + charge. The force goes as 1/r², so like a planet it follows an ellipse, and K + U stays constant."],
+  plates: ["평행판 속 균일한 E에서 입자는 일정한 힘 qE를 받아 포물선을 그려요 — 중력 속 공과 같은 꼴. +와 −는 반대로 휩니다.", "In the uniform E between plates the constant force qE bends the path into a parabola, like a ball under gravity; + and − bend opposite ways."],
+  dipole: ["쌍극자 곁을 지나는 입자는 + 쪽에선 밀리고 − 쪽으론 끌려 휘어요. 선은 그 자리에서 + 입자가 받는 힘의 방향입니다.", "Passing a dipole, a particle is pushed by the + and pulled by the − charge; the lines show the force direction on a + particle."],
+  wires: ["같은 방향 전류 두 도선과 막대자석의 자기력선이 겹쳐요. 종이 면 위의 B는 평면 위 입자를 휘게 하지 않아(힘이 종이에 수직) 선으로만 보여 줍니다.", "The field lines of two parallel currents and a bar magnet add up. An in-plane B pushes particles out of the page, so here it is only drawn, not felt."],
+  induction: ["고리가 B 영역에 들어가면 자속이 변해 ε = −dΦ/dt만큼 전류가 흐르고, 렌츠 법칙대로 그 힘이 고리를 붙잡아 느려집니다 (자기 제동).", "As the loop enters the B region the flux changes, driving a current ε = −dΦ/dt; by Lenz's law its force holds the loop back (magnetic braking)."],
+};
 
 let nextId = 100;
 const id = () => ++nextId;
@@ -301,20 +317,17 @@ export default function Unified({ interactive, st, set }: SubProps<UState>): Rea
     if (st.eLines && srcs.length) {
       const ch = new Float64Array(srcs.length * 3);
       srcs.forEach((q, i) => ch.set([X(q.x), Y(q.y), q.q], i * 3));
-      const lines = electricLines(ch, srcs.length, 5, 10 * sc, [0, 0, w, h], 3);
-      ctx.strokeStyle = "rgba(26,26,26,0.5)";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (const l of lines) {
-        ctx.moveTo(l.pts[0]!, l.pts[1]!);
-        for (let k = 1; k < l.n; k++) ctx.lineTo(l.pts[2 * k]!, l.pts[2 * k + 1]!);
-      }
-      ctx.stroke();
+      strokeLines(ctx, electricLines(ch, srcs.length, 5, 10 * sc, [0, 0, w, h], 3), w, h, "rgba(26,26,26,0.5)", 1, 100);
     }
     // 자기력선 (도선·자석 — 종이면 위의 B)
     const wires = items.filter((it): it is Extract<Item, { t: "w" }> => it.t === "w");
     const mags = items.filter((it): it is Extract<Item, { t: "mag" }> => it.t === "mag");
-    if (st.bLines && wires.length + mags.length) {
+    if (st.bLines && wires.length && !mags.length) {
+      // 도선만: 흐름 함수 ψ = Σ I ln r 의 등고선 — 고른 간격의 닫힌 고리
+      const WP = new Float64Array(wires.length * 3);
+      wires.forEach((wr, i) => WP.set([X(wr.x), Y(wr.y), -wr.I], i * 3));
+      strokeLines(ctx, wireLines(WP, wires.length, [0, 0, w, h], 2.5, 4.5, 14 * sc), w, h, "rgba(124,58,237,0.55)", 1.1, 110);
+    } else if (st.bLines && wires.length + mags.length) {
       const WB = new Float64Array(wires.length * 3 + 3);
       wires.forEach((wr, i) => WB.set([X(wr.x) * 1e-3, Y(wr.y) * 1e-3, -wr.I], i * 3));
       const PB = new Float64Array(mags.length * 18 + 6);
@@ -349,15 +362,7 @@ export default function Unified({ interactive, st, set }: SubProps<UState>): Rea
           const pe = -dx * Math.sin(a) + dy * Math.cos(a);
           return al < -MAG_LEN * 0.25 && al > -MAG_LEN / 2 - 2 && Math.abs(pe) < MAG_WID / 2 + 2;
         });
-      const lines = magneticLines(f, nSeeds, wireSeeds, inS, [0, 0, w, h], 2.5, 13);
-      ctx.strokeStyle = "rgba(124,58,237,0.55)";
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      for (const l of lines) {
-        ctx.moveTo(l.pts[0]!, l.pts[1]!);
-        for (let k = 1; k < l.n; k++) ctx.lineTo(l.pts[2 * k]!, l.pts[2 * k + 1]!);
-      }
-      ctx.stroke();
+      strokeLines(ctx, magneticLines(f, nSeeds, wireSeeds, inS, [0, 0, w, h], 2.5, 13), w, h, "rgba(124,58,237,0.55)", 1.1, 110);
     }
 
     // 자석
@@ -642,6 +647,12 @@ export default function Unified({ interactive, st, set }: SubProps<UState>): Rea
     save([...st.items, it], tr("놓기", "Add"));
   };
   const selItem = st.items.find((q) => q.id === sel) ?? null;
+  // Delete / Backspace: 고른 것 지우기 (상자 자체는 그대로)
+  useDeleteKey(box, () => interactive && !!selItem, () => {
+    if (!selItem) return;
+    setSel(null);
+    save(st.items.filter((q) => q.id !== selItem.id), tr("지우기", "Delete"));
+  });
   const patchSel = (patch: Partial<Item>, done: boolean, label: string) => {
     if (!selItem) return;
     const next = st.items.map((q) => (q.id === selItem.id ? ({ ...q, ...patch } as Item) : q));
@@ -753,7 +764,7 @@ export default function Unified({ interactive, st, set }: SubProps<UState>): Rea
             setPlaying(false);
             setSel(null);
             const p = preset(k);
-            set({ items: p.items, slow: p.slow, mutual: p.mutual }, tr("실험 고르기", "Experiment"));
+            set({ items: p.items, slow: p.slow, mutual: p.mutual, ex: k }, tr("실험 고르기", "Experiment"));
           }}
         />
         {/* 놓기 — 알약 아홉 개 대신 고르기 하나 (좁은 상자에서도 한 줄) */}
@@ -772,7 +783,7 @@ export default function Unified({ interactive, st, set }: SubProps<UState>): Rea
           ]}
           onPick={(k) => add(k)}
         />
-        <Btn onClick={() => (setSel(null), save([], tr("모두 지우기", "Clear all")))} disabled={!st.items.length}>
+        <Btn onClick={() => (setSel(null), set({ items: [], ex: undefined }, tr("모두 지우기", "Clear all")))} disabled={!st.items.length}>
           {tr("모두 지우기", "Clear all")}
         </Btn>
         <Toggle on={st.eLines} onClick={() => set({ eLines: !st.eLines }, tr("전기력선", "Electric field lines"))}>{tr("전기력선", "E lines")}</Toggle>
@@ -838,8 +849,10 @@ export default function Unified({ interactive, st, set }: SubProps<UState>): Rea
       )}
       <Note style={{ margin: 0 }}>
         {selItem
-          ? tr("끌어 옮기기 · 파란 화살표 끝 = 처음 속도 · 모서리 □ = 크기", "Drag to move · blue arrow tip = initial velocity · corner □ = size")
-          : tr("모두 F = q(E + v×B), ε = −dΦ/dt 를 따라요", "Everything follows F = q(E + v×B) and ε = −dΦ/dt")}
+          ? tr("끌어 옮기기 · 파란 화살표 끝 = 처음 속도 · 모서리 □ = 크기 · Delete 키로 지우기", "Drag to move · blue arrow tip = initial velocity · corner □ = size · Delete key removes it")
+          : st.ex && EX_NOTE[st.ex]
+            ? tr(...EX_NOTE[st.ex]!)
+            : tr("모두 F = q(E + v×B), ε = −dΦ/dt 를 따라요", "Everything follows F = q(E + v×B) and ε = −dΦ/dt")}
       </Note>
     </>
   );

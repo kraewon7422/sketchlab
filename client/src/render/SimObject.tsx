@@ -49,9 +49,17 @@ function SimBox({ item, ir, interactive }: { item: ObjectItem; ir: SimIR; intera
       if (h > 0 && Math.abs(b.maxY - b.minY - h) > 2) sessionStore.getState().fitObjectBox(item.id, { minX: item.transform.x, minY: item.transform.y, maxX: item.transform.x + W, maxY: item.transform.y + h });
     };
     fit();
-    const ro = new ResizeObserver(fit);
+    // 다음 프레임에 맞춘다 — 같은 프레임에 높이를 바꾸면 "ResizeObserver loop" 경고가 난다
+    let raf = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(fit);
+    });
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
   });
 
   const props: SimAppProps = {
@@ -71,6 +79,18 @@ function SimBox({ item, ir, interactive }: { item: ObjectItem; ir: SimIR; intera
       if (!cur) return;
       if (!beforePreview.current) beforePreview.current = cur;
       sessionStore.getState().previewObjectIR(item.id, { ...cur, data: { ...cur.data, ...patch } });
+    },
+    resize: (w, h, label) => {
+      const cur = now(item);
+      const it = sessionStore.getState().items.find((i) => i.id === item.id);
+      if (!cur || !it || it.kind !== "object") return;
+      const before = beforePreview.current ?? cur;
+      beforePreview.current = null;
+      sessionStore.getState().previewObjectIR(item.id, before);
+      const oldH = cur.data.h ?? it.bbox.maxY - it.bbox.minY;
+      const ir = h === null ? cur : { ...cur, data: { ...cur.data, h } };
+      // 자리 상자는 대충 맞추고, 실제 높이는 아래 ResizeObserver가 다시 맞춘다
+      sessionStore.getState().resizeObject(item.id, ir, w, { minX: it.transform.x, minY: it.transform.y, maxX: it.transform.x + w, maxY: it.bbox.maxY + (h === null ? 0 : h - oldH) }, label);
     },
     setHeight: (h) => {
       const cur = now(item);
