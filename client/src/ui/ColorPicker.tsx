@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import { Pipette } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from "react";
 import { hexToHsv, hexToRgb, hsvToHex, rgbToHex, type Hsv } from "../ink/color";
@@ -53,7 +54,7 @@ export function ColorPicker({ value, onChange, onCommit }: { value: string; onCh
       <div
         ref={pad}
         role="slider"
-        aria-label="색상과 채도"
+        aria-label={tr("색상과 채도", "Hue and saturation")}
         aria-valuetext={shown}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -95,7 +96,7 @@ export function ColorPicker({ value, onChange, onCommit }: { value: string; onCh
         <input
           type="range"
           className="sl-gradient-range"
-          aria-label="밝기"
+          aria-label={tr("밝기", "Brightness")}
           min={0}
           max={100}
           step={1}
@@ -111,7 +112,7 @@ export function ColorPicker({ value, onChange, onCommit }: { value: string; onCh
       <div style={{ display: "grid", gridTemplateColumns: "32px 2.2fr 1fr 1fr 1fr 34px", alignItems: "end", gap: 6 }}>
         <span aria-hidden style={{ height: 32, borderRadius: theme.radius.s, background: shown, boxShadow: `0 0 0 1px ${theme.color.sub}` }} />
         <NumField
-          label="색상 코드"
+          label={tr("색상 코드", "Hex")}
           value={hexDraft ?? shown}
           onChange={setHexDraft}
           onDone={() => {
@@ -120,7 +121,7 @@ export function ColorPicker({ value, onChange, onCommit }: { value: string; onCh
             if (/^#[0-9a-f]{6}$/i.test(v)) setHex(v.toUpperCase());
           }}
         />
-        {(["빨강", "초록", "파랑"] as const).map((name, i) => (
+        {[tr("빨강", "Red"), tr("초록", "Green"), tr("파랑", "Blue")].map((name, i) => (
           <NumField
             key={name}
             label={name}
@@ -137,9 +138,9 @@ export function ColorPicker({ value, onChange, onCommit }: { value: string; onCh
         ))}
         <button
           type="button"
-          aria-label="스포이트 — 노트에서 색 가져오기"
+          aria-label={tr("스포이트 — 노트에서 색 가져오기", "Eyedropper — pick a color from the note")}
           aria-pressed={picking}
-          title="스포이트 — 노트에서 색 가져오기"
+          title={tr("스포이트 — 노트에서 색 가져오기", "Eyedropper — pick a color from the note")}
           onClick={() => (picking ? cancelEyedropper() : void startEyedropper((c) => setHex(c)))}
           style={{
             height: 32,
@@ -155,7 +156,7 @@ export function ColorPicker({ value, onChange, onCommit }: { value: string; onCh
           <Pipette size={16} />
         </button>
       </div>
-      {picking && <span style={{ fontSize: 12, color: theme.color.accent }}>노트에서 색을 가져올 곳을 톡 하세요</span>}
+      {picking && <span style={{ fontSize: 12, color: theme.color.accent }}>{tr("노트에서 색을 가져올 곳을 톡 하세요", "Tap the spot in your note to pick its color")}</span>}
     </div>
   );
 }

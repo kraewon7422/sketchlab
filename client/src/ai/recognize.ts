@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import { IR_VERSION, type SceneIR } from "@sketchlab/shared";
 import { z } from "zod";
 import { debugLog } from "../debug";
@@ -57,13 +58,13 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 export async function recognizeWithAi(inkId: string): Promise<AiRecognizeOutcome> {
   const state = sessionStore.getState();
   const item = state.items.find((i): i is InkItem => i.id === inkId && i.kind === "ink");
-  if (!item) return { ok: false, message: "알아볼 손글씨가 없어요" };
+  if (!item) return { ok: false, message: tr("알아볼 손글씨가 없어요", "No handwriting to recognize") };
   // 이 묶음은 여기서 닫는다 — AI를 기다리는 동안 쓴 다음 획은 새 묶음으로
   if (state.activeGroupId === inkId) state.setActiveGroup(null);
   const strokeCount = item.strokes.length;
 
   const rendered = strokesToSvg(item.strokes);
-  if (!rendered) return { ok: false, message: "형광펜은 알아보지 않아요" };
+  if (!rendered) return { ok: false, message: tr("형광펜은 알아보지 않아요", "Highlighter strokes aren't recognized") };
 
   try {
     const { svgToPngDataUrl } = await import("../export/exportImage");
@@ -74,18 +75,18 @@ export async function recognizeWithAi(inkId: string): Promise<AiRecognizeOutcome
 
     // 기다리는 동안 그 손글씨를 지웠거나 고쳤으면 적용하지 않는다
     const now = sessionStore.getState().items.find((i): i is InkItem => i.id === inkId && i.kind === "ink");
-    if (!now || now.strokes.length !== strokeCount) return { ok: false, message: "그사이 손글씨가 바뀌어서 적용하지 않았어요" };
+    if (!now || now.strokes.length !== strokeCount) return { ok: false, message: tr("그사이 손글씨가 바뀌어서 적용하지 않았어요", "The handwriting changed in the meantime, so nothing was applied") };
 
     const placed = await toObject(a, now);
-    if (!placed) return { ok: false, message: "무엇인지 알아보지 못했어요" };
+    if (!placed) return { ok: false, message: tr("무엇인지 알아보지 못했어요", "Couldn't tell what it is") };
     const id = sessionStore.getState().replaceWithObject(inkId, placed.ir, placed.transform, placed.bbox);
-    if (!id) return { ok: false, message: "알아볼 손글씨가 없어요" };
+    if (!id) return { ok: false, message: tr("알아볼 손글씨가 없어요", "No handwriting to recognize") };
     markFresh(id);
     return { ok: true, label: placed.label };
   } catch (e) {
     if (e instanceof AiError) return { ok: false, message: e.message };
     debugLog.warn("ai", "손글씨 인식 실패", e);
-    return { ok: false, message: "AI 인식 중 문제가 생겼어요" };
+    return { ok: false, message: tr("AI 인식 중 문제가 생겼어요", "Something went wrong during AI recognition") };
   }
 }
 
@@ -114,7 +115,7 @@ export async function toObject(a: HandwritingAnswer, item: InkItem): Promise<Pla
       const lines = text.split("\n").length;
       const fontSize = Math.round(clamp((inkH / lines) * 0.8, 14, 72));
       const p = at(Math.max(inkW, text.length * fontSize * 0.55), lines * fontSize * 1.35);
-      return { ir: { ...meta(), kind: "text", data: { text, fontSize, ...(color ? { color } : {}) } }, transform: { x: p.x, y: p.y, scale: 1 }, bbox: p.bbox, label: `글자 "${text.length > 20 ? `${text.slice(0, 20)}…` : text}"` };
+      return { ir: { ...meta(), kind: "text", data: { text, fontSize, ...(color ? { color } : {}) } }, transform: { x: p.x, y: p.y, scale: 1 }, bbox: p.bbox, label: tr(`글자 "${text.length > 20 ? `${text.slice(0, 20)}…` : text}"`, `text "${text.length > 20 ? `${text.slice(0, 20)}…` : text}"`) };
     }
     case "graph": {
       const r = buildFromInput(a.latex || a.written);
@@ -123,7 +124,7 @@ export async function toObject(a: HandwritingAnswer, item: InkItem): Promise<Pla
         const sliders = r.ir.data.params?.length ?? 0;
         const h = w * plot.aspect + 48 + sliders * 44;
         const p = at(w, h);
-        return { ir: { ...r.ir, source: "vlm", confidence: 0.9 }, transform: { x: p.x, y: p.y, scale: w }, bbox: p.bbox, label: "그래프" };
+        return { ir: { ...r.ir, source: "vlm", confidence: 0.9 }, transform: { x: p.x, y: p.y, scale: w }, bbox: p.bbox, label: tr("그래프", "a graph") };
       }
       // 그래프로 못 그리면 수식으로
       return toObject({ ...a, kind: "math" }, item);
@@ -141,14 +142,14 @@ export async function toObject(a: HandwritingAnswer, item: InkItem): Promise<Pla
       }
       const fontSize = Math.round(clamp(inkH * 0.6, 16, 64));
       const p = at(Math.max(inkW, latex.length * fontSize * 0.4), fontSize * 1.6);
-      return { ir: { ...meta(), kind: "formula", data: { latex, evaluate: false, fontSize } }, transform: { x: p.x, y: p.y, scale: 1 }, bbox: p.bbox, label: "수식" };
+      return { ir: { ...meta(), kind: "formula", data: { latex, evaluate: false, fontSize } }, transform: { x: p.x, y: p.y, scale: 1 }, bbox: p.bbox, label: tr("수식", "a formula") };
     }
     case "reaction": {
       const ce = (a.ce || a.written).trim();
       if (!ce) return null;
       const fontSize = Math.round(clamp(inkH * 0.6, 16, 56));
       const p = at(Math.max(inkW, ce.length * fontSize * 0.45), fontSize * 1.6);
-      return { ir: { ...meta(), kind: "chemEq", data: { ce, fontSize } }, transform: { x: p.x, y: p.y, scale: 1 }, bbox: p.bbox, label: "반응식" };
+      return { ir: { ...meta(), kind: "chemEq", data: { ce, fontSize } }, transform: { x: p.x, y: p.y, scale: 1 }, bbox: p.bbox, label: tr("반응식", "an equation") };
     }
     case "chem": {
       const mol = await resolveMolecule([a.written, a.molecule], a.smiles);
@@ -157,7 +158,7 @@ export async function toObject(a: HandwritingAnswer, item: InkItem): Promise<Pla
       const { chemDrawing } = await import("../render/ChemObject");
       const d = await chemDrawing(data, bond);
       const p = at(d.width, d.height + (mol.name ? 28 : 0));
-      return { ir: { ...meta(), kind: "chem", data }, transform: { x: p.x, y: p.y, scale: bond }, bbox: p.bbox, label: mol.name || "구조식" };
+      return { ir: { ...meta(), kind: "chem", data }, transform: { x: p.x, y: p.y, scale: bond }, bbox: p.bbox, label: mol.name || tr("구조식", "a structure") };
     }
     default:
       return null;

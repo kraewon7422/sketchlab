@@ -1,4 +1,5 @@
 import type { Remote, RemoteLibrary } from "./remote";
+import { tr } from "../i18n";
 
 /**
  * 동기화 저장소 = 사용자 자신의 Google Drive (9단계).
@@ -73,7 +74,7 @@ function loadGis(): Promise<void> {
     s.onload = () => resolve();
     s.onerror = () => {
       gis = null;
-      reject(new Error("Google 로그인을 불러오지 못했어요 · 인터넷을 확인해 주세요"));
+      reject(new Error(tr("Google 로그인을 불러오지 못했어요 · 인터넷을 확인해 주세요", "Couldn't load Google sign-in · Check your internet connection")));
     };
     document.head.appendChild(s);
   });
@@ -83,20 +84,20 @@ function loadGis(): Promise<void> {
 /** Google 창을 띄워 출입증을 받는다 — 반드시 사용자가 누른 순간에 (아니면 브라우저가 창을 막는다) */
 export async function connectDrive(first: boolean): Promise<void> {
   const clientId = driveClientId();
-  if (!clientId) throw new Error("이 앱에는 Google Drive 연결이 설정되어 있지 않아요");
+  if (!clientId) throw new Error(tr("이 앱에는 Google Drive 연결이 설정되어 있지 않아요", "Google Drive isn't set up for this app"));
   await loadGis();
   const oauth = window.google?.accounts.oauth2;
-  if (!oauth) throw new Error("Google 로그인을 불러오지 못했어요");
+  if (!oauth) throw new Error(tr("Google 로그인을 불러오지 못했어요", "Couldn't load Google sign-in"));
   const r = await new Promise<TokenResponse>((resolve, reject) => {
     const client = oauth.initTokenClient({
       client_id: clientId,
       scope: SCOPE,
       callback: resolve,
-      error_callback: (e) => reject(new Error(e.type === "popup_closed" ? "연결을 취소했어요" : "Google 창을 열지 못했어요 · 팝업 차단을 확인해 주세요")),
+      error_callback: (e) => reject(new Error(e.type === "popup_closed" ? tr("연결을 취소했어요", "Connection canceled") : tr("Google 창을 열지 못했어요 · 팝업 차단을 확인해 주세요", "Couldn't open the Google window · Check your pop-up blocker"))),
     });
     client.requestAccessToken({ prompt: first ? "consent" : "" });
   });
-  if (!r.access_token) throw new Error(r.error === "access_denied" ? "Drive 사용을 허락하지 않았어요" : "연결하지 못했어요");
+  if (!r.access_token) throw new Error(r.error === "access_denied" ? tr("Drive 사용을 허락하지 않았어요", "Drive access wasn't allowed") : tr("연결하지 못했어요", "Couldn't connect"));
   const token = r.access_token;
   const about = (await (await driveFetch(token, `${API}/about?fields=user(permissionId,displayName)`)).json()) as { user?: { permissionId?: string; displayName?: string } };
   const prev = driveState();
@@ -132,10 +133,10 @@ async function driveFetch(token: string, url: string, init: RequestInit = {}, f:
   if (res.status === 401) {
     const s = driveState();
     if (s) saveState({ ...s, token: undefined, expiresAt: 0 });
-    throw new NeedsAuth("Google Drive 연결이 만료됐어요 · 다시 연결을 눌러 주세요");
+    throw new NeedsAuth(tr("Google Drive 연결이 만료됐어요 · 다시 연결을 눌러 주세요", "Your Google Drive connection expired · Tap Reconnect"));
   }
-  if (res.status === 403) throw new Error("Google Drive가 거절했어요 (권한 또는 사용량 한도) · 잠시 뒤에 다시 해 주세요");
-  if (!res.ok) throw new Error(`Google Drive 오류 (${res.status})`);
+  if (res.status === 403) throw new Error(tr("Google Drive가 거절했어요 (권한 또는 사용량 한도) · 잠시 뒤에 다시 해 주세요", "Google Drive refused the request (permission or usage limit) · Try again in a moment"));
+  if (!res.ok) throw new Error(tr(`Google Drive 오류 (${res.status})`, `Google Drive error (${res.status})`));
   return res;
 }
 
@@ -187,7 +188,7 @@ export function driveRemote(token: string, userId: string, f: Fetch = fetch): Re
     },
     async download(noteId) {
       const b = await get(`${noteId}.sketchlab`);
-      if (!b) throw new Error("Drive에 노트 파일이 없어요");
+      if (!b) throw new Error(tr("Drive에 노트 파일이 없어요", "The note file isn't in Drive"));
       return b;
     },
     async remove(noteIds) {

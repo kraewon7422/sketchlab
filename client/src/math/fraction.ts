@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 /**
  * 정확한 분수 (선형대수용) — 교과서처럼 8/5를 1.6000000001이 아니라 8/5로.
  * bigint라 소거를 여러 번 해도 넘치지 않는다.
@@ -18,7 +19,7 @@ function gcd(a: bigint, b: bigint): bigint {
 export function frac(n: bigint | number, d: bigint | number = 1n): Frac {
   let N = BigInt(n);
   let D = BigInt(d);
-  if (D === 0n) throw new Error("0으로 나눌 수 없어요");
+  if (D === 0n) throw new Error(tr("0으로 나눌 수 없어요", "Can't divide by 0"));
   if (D < 0n) {
     N = -N;
     D = -D;

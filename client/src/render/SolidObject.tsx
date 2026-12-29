@@ -6,6 +6,7 @@ import { drawSolid, fitScale } from "../solid/project";
 import { isFresh } from "./Shape2DView";
 import { solid, stroke, theme } from "./theme";
 import { defaultSolidView, useTurntable } from "./useTurntable";
+import { tr } from "../i18n";
 
 /**
  * 입체도형 객체 — 손가락/펜으로 돌려 보는 교과서 겨냥도 (마스터스펙 v4 §12).
@@ -70,7 +71,7 @@ function SolidBox({ item, ir, interactive }: { item: ObjectItem; ir: SolidIR; in
         {SOLID_NAMES[ir.data.solid]}
         {interactive && (
           <div data-export-skip style={{ fontSize: 12, color: theme.color.asymptote }}>
-            드래그해서 돌리기 · 두 번 탭하면 처음 각도
+            {tr("드래그해서 돌리기 · 두 번 탭하면 처음 각도", "Drag to rotate · double-tap to reset")}
           </div>
         )}
       </div>

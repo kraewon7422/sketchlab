@@ -1,5 +1,6 @@
 import JSCPP from "JSCPP";
 import type { CodeOutput } from "@sketchlab/shared";
+import { wtr } from "./output";
 
 /**
  * C·C++을 기기 안에서 (JSCPP — C++ 해석기, 작업자 안에서 돈다).
@@ -57,7 +58,7 @@ export function runC(code: string, stdin = ""): { items: CodeOutput[]; unsupport
     out = showUnicode(out);
     const items: CodeOutput[] = [];
     if (out) items.push({ t: "text", text: out.slice(0, 19900) });
-    if (exit !== 0) items.push({ t: "text", text: `프로그램이 ${exit}(으)로 끝났어요`, error: true });
+    if (exit !== 0) items.push({ t: "text", text: wtr(`프로그램이 ${exit}(으)로 끝났어요`, `Program exited with code ${exit}`), error: true });
     return { items };
   } catch (e) {
     const msg = showUnicode(e instanceof Error ? e.message : String(e));

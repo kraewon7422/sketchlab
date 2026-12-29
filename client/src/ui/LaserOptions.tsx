@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import type { ReactElement } from "react";
 import { theme } from "../render/theme";
 import { penStore, usePen, type LaserStyle } from "../store/pen";
@@ -72,15 +73,15 @@ export function LaserOptions(): ReactElement {
           </filter>
         </defs>
       </svg>
-      <strong style={{ fontSize: 14 }}>레이저 포인터</strong>
-      <div role="group" aria-label="모양" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: theme.space[2] }}>
-        {styleButton("glow", "빛나는 선")}
-        {styleButton("outline", "윤곽선")}
-        {styleButton("dot", "점")}
+      <strong style={{ fontSize: 14 }}>{tr("레이저 포인터", "Laser pointer")}</strong>
+      <div role="group" aria-label={tr("모양", "Style")} style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: theme.space[2] }}>
+        {styleButton("glow", tr("빛나는 선", "Glow"))}
+        {styleButton("outline", tr("윤곽선", "Outline"))}
+        {styleButton("dot", tr("점", "Dot"))}
       </div>
-      <div role="radiogroup" aria-label="색" style={{ display: "grid", gap: theme.space[2] }}>
-        {radio("rainbow", "레인보우")}
-        {radio("single", "단일 색상")}
+      <div role="radiogroup" aria-label={tr("색", "Color")} style={{ display: "grid", gap: theme.space[2] }}>
+        {radio("rainbow", tr("레인보우", "Rainbow"))}
+        {radio("single", tr("단일 색상", "Single color"))}
       </div>
       {mode === "single" && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -88,7 +89,7 @@ export function LaserOptions(): ReactElement {
             <button
               key={c}
               type="button"
-              aria-label={`레이저 색 ${c}`}
+              aria-label={tr(`레이저 색 ${c}`, `Laser color ${c}`)}
               aria-pressed={color === c}
               onClick={() => penStore.getState().set({ laserColor: c })}
               style={{
@@ -105,7 +106,7 @@ export function LaserOptions(): ReactElement {
           ))}
         </div>
       )}
-      <span style={{ fontSize: 12, color: theme.color.asymptote }}>레이저 자국은 노트에 남지 않아요 — 손을 떼면 잠시 뒤 사라져요</span>
+      <span style={{ fontSize: 12, color: theme.color.asymptote }}>{tr("레이저 자국은 노트에 남지 않아요 — 손을 떼면 잠시 뒤 사라져요", "Laser marks aren't saved to the note — they fade shortly after you lift")}</span>
     </div>
   );
 }

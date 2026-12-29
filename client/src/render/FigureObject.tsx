@@ -92,24 +92,24 @@ function FigureBox({ item, ir, interactive }: { item: ObjectItem; ir: FigIR; int
     case "klein":
     case "trefoil":
       body = <Surface item={item} data={d} interactive={interactive} W={W} />;
-      hint = "드래그해서 돌리기";
-      if (d.name === "mobius") controls = <Stepper label="반 꼬임" value={d.p?.tw ?? 1} min={1} max={5} onChange={(tw) => setP({ tw }, "꼬임 수")} />;
+      hint = tr("드래그해서 돌리기", "Drag to rotate");
+      if (d.name === "mobius") controls = <Stepper label={tr("반 꼬임", "Half-twists")} value={d.p?.tw ?? 1} min={1} max={5} onChange={(tw) => setP({ tw }, tr("꼬임 수", "Twists"))} />;
       if (d.name === "trefoil") {
         const kp = d.p?.p ?? 2;
         const kq = d.p?.q ?? 3;
         controls = (
           <>
-            <Stepper label="둘레 p" value={kp} min={2} max={5} onChange={(p) => setP({ p, q: fixQ(p, kq) }, "매듭 p")} />
-            <Stepper label="구멍 q" value={kq} min={kp + 1} max={9} onChange={(v) => setP({ q: nextQ(kp, kq, Math.sign(v - kq)) }, "매듭 q")} />
+            <Stepper label={tr("둘레 p", "Winds p")} value={kp} min={2} max={5} onChange={(p) => setP({ p, q: fixQ(p, kq) }, tr("매듭 p", "Knot p"))} />
+            <Stepper label={tr("구멍 q", "Loops q")} value={kq} min={kp + 1} max={9} onChange={(v) => setP({ q: nextQ(kp, kq, Math.sign(v - kq)) }, tr("매듭 q", "Knot q"))} />
           </>
         );
-        hint = "드래그해서 돌리기 · p·q는 서로소만";
+        hint = tr("드래그해서 돌리기 · p·q는 서로소만", "Drag to rotate · p and q must be coprime");
       }
       break;
     case "genus":
       body = <Genus item={item} data={d} interactive={interactive} W={W} />;
-      controls = <Stepper label="구멍" value={d.n ?? 2} min={0} max={4} onChange={(n) => commit({ n }, "구멍 수")} />;
-      hint = "드래그해서 돌리기";
+      controls = <Stepper label={tr("구멍", "Holes")} value={d.n ?? 2} min={0} max={4} onChange={(n) => commit({ n }, tr("구멍 수", "Holes"))} />;
+      hint = tr("드래그해서 돌리기", "Drag to rotate");
       break;
     case "lorenz": {
       const L = lorenzParams(d);
@@ -120,61 +120,61 @@ function FigureBox({ item, ir, interactive }: { item: ObjectItem; ir: FigIR; int
       analysis = (
         <>
           <div>{reg.text}</div>
-          {bf && <div style={{ color: "#C8622A" }}>{res.split === null ? "두 길이 갈라지지 않는다 — 혼돈이 아니면 처음 차이가 사라진다" : `처음 차이 0.00001 → t ≈ ${res.split.toFixed(1)} 에 완전히 다른 길`}</div>}
+          {bf && <div style={{ color: "#C8622A" }}>{res.split === null ? tr("두 길이 갈라지지 않는다 — 혼돈이 아니면 처음 차이가 사라진다", "The two paths stay together — without chaos the initial gap dies out") : tr(`처음 차이 0.00001 → t ≈ ${res.split.toFixed(1)} 에 완전히 다른 길`, `Initial gap 0.00001 → completely different paths by t ≈ ${res.split.toFixed(1)}`)}</div>}
         </>
       );
       controls = (
         <>
-          <Slider label="σ" name="σ (시그마)" value={L.s} min={0.5} max={30} step={0.5} show={num(L.s, 1)} onSlide={slideP("s", "σ")} />
-          <Slider label="ρ" name="ρ (로)" value={L.r} min={0.5} max={120} step={0.5} show={num(L.r, 1)} onSlide={slideP("r", "ρ")} />
-          <Slider label="β" name="β (베타)" value={L.b} min={0.2} max={6} step={0.01} show={num(L.b, 2)} onSlide={slideP("b", "β")} />
-          <button type="button" aria-pressed={bf} style={bf ? onBtn : btn} onClick={() => setP({ bf: bf ? 0 : 1 }, "나비 효과")}>
-            나비 효과
+          <Slider label="σ" name={tr("σ (시그마)", "σ (sigma)")} value={L.s} min={0.5} max={30} step={0.5} show={num(L.s, 1)} onSlide={slideP("s", "σ")} />
+          <Slider label="ρ" name={tr("ρ (로)", "ρ (rho)")} value={L.r} min={0.5} max={120} step={0.5} show={num(L.r, 1)} onSlide={slideP("r", "ρ")} />
+          <Slider label="β" name={tr("β (베타)", "β (beta)")} value={L.b} min={0.2} max={6} step={0.01} show={num(L.b, 2)} onSlide={slideP("b", "β")} />
+          <button type="button" aria-pressed={bf} style={bf ? onBtn : btn} onClick={() => setP({ bf: bf ? 0 : 1 }, tr("나비 효과", "Butterfly effect"))}>
+            {tr("나비 효과", "Butterfly effect")}
           </button>
           <button type="button" style={btn} onClick={() => (prog < 1 ? stopPlay() : play(6000))}>
-            {prog < 1 ? <Pause size={14} /> : <Play size={14} />} {prog < 1 ? "멈추기" : "그려지는 모습"}
+            {prog < 1 ? <Pause size={14} /> : <Play size={14} />} {prog < 1 ? tr("멈추기", "Pause") : tr("그려지는 모습", "Animate")}
           </button>
-          <button type="button" style={btn} onClick={() => commit({ p: { ...d.p, s: LORENZ0.s, r: LORENZ0.r, b: LORENZ0.b } }, "처음 값")}>
-            처음 값
+          <button type="button" style={btn} onClick={() => commit({ p: { ...d.p, s: LORENZ0.s, r: LORENZ0.r, b: LORENZ0.b } }, tr("처음 값", "Reset values"))}>
+            {tr("처음 값", "Reset")}
           </button>
         </>
       );
-      hint = "드래그해서 돌리기 · ρ를 1, 24.7 넘게 바꿔 보기";
+      hint = tr("드래그해서 돌리기 · ρ를 1, 24.7 넘게 바꿔 보기", "Drag to rotate · try pushing ρ past 1 and 24.7");
       break;
     }
     case "mandelbrot": {
       const jm = !!d.p?.jm;
       const c = d.p?.jx !== undefined ? { x: d.p.jx, y: d.p.jy ?? 0 } : null;
-      body = <Mandel data={d} interactive={interactive} W={W} julia={jm} c={c} onZoom={(zoom) => commit({ zoom }, "확대")} onPick={(cx, cy, done) => slide((x) => ({ p: { ...x.p, jx: cx, jy: cy } }), done, "줄리아 c")} />;
-      if (c) analysis = <div>{`c = ${num(c.x)} ${c.y < 0 ? "−" : "+"} ${Math.abs(c.y).toFixed(3)}i — ${inMandelbrot(c) ? "c가 집합 안: 줄리아 집합이 한 덩어리" : "c가 집합 밖: 먼지처럼 흩어짐"}`}</div>;
+      body = <Mandel data={d} interactive={interactive} W={W} julia={jm} c={c} onZoom={(zoom) => commit({ zoom }, tr("확대", "Zoom in"))} onPick={(cx, cy, done) => slide((x) => ({ p: { ...x.p, jx: cx, jy: cy } }), done, tr("줄리아 c", "Julia c"))} />;
+      if (c) analysis = <div>{`c = ${num(c.x)} ${c.y < 0 ? "−" : "+"} ${Math.abs(c.y).toFixed(3)}i — ${inMandelbrot(c) ? tr("c가 집합 안: 줄리아 집합이 한 덩어리", "c is inside the set: the Julia set is connected") : tr("c가 집합 밖: 먼지처럼 흩어짐", "c is outside the set: the Julia set breaks into dust")}`}</div>;
       controls = (
         <>
-          <button type="button" aria-pressed={!jm} style={!jm ? onBtn : btn} onClick={() => jm && setP({ jm: 0 }, "톡 = 확대")}>
-            톡 = 확대
+          <button type="button" aria-pressed={!jm} style={!jm ? onBtn : btn} onClick={() => jm && setP({ jm: 0 }, tr("톡 = 확대", "Tap = zoom"))}>
+            {tr("톡 = 확대", "Tap = zoom")}
           </button>
-          <button type="button" aria-pressed={jm} style={jm ? onBtn : btn} onClick={() => !jm && setP({ jm: 1 }, "톡 = 줄리아")}>
-            톡 = 줄리아 c
+          <button type="button" aria-pressed={jm} style={jm ? onBtn : btn} onClick={() => !jm && setP({ jm: 1 }, tr("톡 = 줄리아", "Tap = Julia"))}>
+            {tr("톡 = 줄리아 c", "Tap = Julia c")}
           </button>
-          <button type="button" style={btn} onClick={() => d.zoom && commit({ zoom: { ...d.zoom, s: Math.min(4, d.zoom.s * 2.5) } }, "축소")}>
-            축소
+          <button type="button" style={btn} onClick={() => d.zoom && commit({ zoom: { ...d.zoom, s: Math.min(4, d.zoom.s * 2.5) } }, tr("축소", "Zoom out"))}>
+            {tr("축소", "Zoom out")}
           </button>
-          <button type="button" style={btn} onClick={() => commit({ zoom: { cx: -0.6, cy: 0, s: 3.2 } }, "처음 크기")}>
-            처음으로
+          <button type="button" style={btn} onClick={() => commit({ zoom: { cx: -0.6, cy: 0, s: 3.2 } }, tr("처음 크기", "Reset zoom"))}>
+            {tr("처음으로", "Reset")}
           </button>
           {c && (
             <button
               type="button"
               style={btn}
               onClick={() => {
-                commit({ p: Object.fromEntries(Object.entries(d.p ?? {}).filter(([k]) => k !== "jx" && k !== "jy")) }, "줄리아 끄기");
+                commit({ p: Object.fromEntries(Object.entries(d.p ?? {}).filter(([k]) => k !== "jx" && k !== "jy")) }, tr("줄리아 끄기", "Hide Julia"));
               }}
             >
-              줄리아 끄기
+              {tr("줄리아 끄기", "Hide Julia")}
             </button>
           )}
         </>
       );
-      hint = jm ? "톡하거나 끌어서 c 고르기 → 오른쪽 아래 줄리아 집합" : `톡 하면 그 자리를 2.5배 확대 · 지금 ×${(3.2 / (d.zoom?.s ?? 3.2)).toPrecision(3)}`;
+      hint = jm ? tr("톡하거나 끌어서 c 고르기 → 오른쪽 아래 줄리아 집합", "Tap or drag to pick c → Julia set at bottom right") : tr(`톡 하면 그 자리를 2.5배 확대 · 지금 ×${(3.2 / (d.zoom?.s ?? 3.2)).toPrecision(3)}`, `Tap to zoom 2.5× there · now ×${(3.2 / (d.zoom?.s ?? 3.2)).toPrecision(3)}`);
       break;
     }
     case "logistic": {
@@ -188,8 +188,8 @@ function FigureBox({ item, ir, interactive }: { item: ObjectItem; ir: FigIR; int
         <>
           <div>
             {`r = ${rc.toFixed(4)} · `}
-            {o.period ? `주기 ${o.period}` : o.lyap < 0 ? "주기 판정 어려움 (분기점 근처 — 아주 천천히 모임)" : "혼돈 (주기 없음)"}
-            {` · λ = ${num(o.lyap)} ${o.lyap < 0 ? "(안정)" : "(혼돈: 가까운 두 점이 멀어진다)"}`}
+            {o.period ? tr(`주기 ${o.period}`, `Period ${o.period}`) : o.lyap < 0 ? tr("주기 판정 어려움 (분기점 근처 — 아주 천천히 모임)", "Period unclear (near a bifurcation — converges very slowly)") : tr("혼돈 (주기 없음)", "Chaos (no period)")}
+            {` · λ = ${num(o.lyap)} ${o.lyap < 0 ? tr("(안정)", "(stable)") : tr("(혼돈: 가까운 두 점이 멀어진다)", "(chaotic: nearby points drift apart)")}`}
           </div>
           {uniq.length > 0 && <div>{`x → ${uniq.map((v) => v.toFixed(3)).join(", ")}`}</div>}
           <Series r={rc} W={W} />
@@ -198,22 +198,22 @@ function FigureBox({ item, ir, interactive }: { item: ObjectItem; ir: FigIR; int
       const span = (a: number, b: number, label: string) => commit({ p: { ...d.p, r0: a, r1: b, rc: rc >= a && rc <= b ? rc : (a + b) / 2 } }, label);
       controls = (
         <>
-          <Slider label="r" name="r 고르기" value={rc} min={r0} max={r1} step={(r1 - r0) / 1000} show={rc.toFixed(3)} onSlide={slideP("rc", "r 고르기")} />
-          <button type="button" style={btn} onClick={() => span(2.5, 4, "처음 구간")}>
-            처음으로
+          <Slider label="r" name={tr("r 고르기", "Choose r")} value={rc} min={r0} max={r1} step={(r1 - r0) / 1000} show={rc.toFixed(3)} onSlide={slideP("rc", tr("r 고르기", "Choose r"))} />
+          <button type="button" style={btn} onClick={() => span(2.5, 4, tr("처음 구간", "Reset range"))}>
+            {tr("처음으로", "Reset")}
           </button>
-          <button type="button" style={btn} onClick={() => span(0, 4, "전체 구간")}>
-            전체 0~4
+          <button type="button" style={btn} onClick={() => span(0, 4, tr("전체 구간", "Full range"))}>
+            {tr("전체 0~4", "All 0–4")}
           </button>
-          <button type="button" style={btn} onClick={() => span(2.9, 3.6, "주기 배가")}>
-            주기 2·4·8…
+          <button type="button" style={btn} onClick={() => span(2.9, 3.6, tr("주기 배가", "Period doubling"))}>
+            {tr("주기 2·4·8…", "Period 2·4·8…")}
           </button>
-          <button type="button" style={btn} onClick={() => span(3.82, 3.86, "주기 3 창")}>
-            주기 3 창
+          <button type="button" style={btn} onClick={() => span(3.82, 3.86, tr("주기 3 창", "Period-3 window"))}>
+            {tr("주기 3 창", "Period-3 window")}
           </button>
         </>
       );
-      hint = "옆으로 끌면 그 r 구간 확대 · 톡 하면 그 r 분석";
+      hint = tr("옆으로 끌면 그 r 구간 확대 · 톡 하면 그 r 분석", "Drag sideways to zoom into an r range · tap to analyze that r");
       break;
     }
     case "koch":
@@ -225,18 +225,18 @@ function FigureBox({ item, ir, interactive }: { item: ObjectItem; ir: FigIR; int
       body = <Flat data={d} W={W} chaos={chaos} />;
       if (d.name === "koch") {
         const k = kochStats(n);
-        stats = `둘레 ×${k.perimeter.toFixed(3)} (→ ∞) · 넓이 ×${k.area.toFixed(4)} (→ 8/5 = 1.6)`;
-      } else if (d.name === "sierpinski") stats = chaosOn ? `점 ${chaos ?? 0}개 — 무작위로 찍어도 같은 모양이 나타난다` : `남은 넓이 (3/4)ⁿ = ${sierpinskiArea(n).toFixed(4)} (→ 0)`;
+        stats = tr(`둘레 ×${k.perimeter.toFixed(3)} (→ ∞) · 넓이 ×${k.area.toFixed(4)} (→ 8/5 = 1.6)`, `Perimeter ×${k.perimeter.toFixed(3)} (→ ∞) · area ×${k.area.toFixed(4)} (→ 8/5 = 1.6)`);
+      } else if (d.name === "sierpinski") stats = chaosOn ? tr(`점 ${chaos ?? 0}개 — 무작위로 찍어도 같은 모양이 나타난다`, `${chaos ?? 0} points — random dots still make the same shape`) : tr(`남은 넓이 (3/4)ⁿ = ${sierpinskiArea(n).toFixed(4)} (→ 0)`, `Remaining area (3/4)ⁿ = ${sierpinskiArea(n).toFixed(4)} (→ 0)`);
       else {
         const sq = golden(n).squares;
         const a = sq[sq.length - 1]?.s ?? 1;
         const b = sq[sq.length - 2]?.s ?? 1;
         const phi = (1 + Math.sqrt(5)) / 2;
-        stats = sq.length > 1 ? `${a}/${b} = ${(a / b).toFixed(5)} · φ = ${phi.toFixed(5)} (차이 ${Math.abs(a / b - phi).toExponential(1)})` : "φ = 1.61803…";
+        stats = sq.length > 1 ? `${a}/${b} = ${(a / b).toFixed(5)} · φ = ${phi.toFixed(5)} (${tr("차이", "diff")} ${Math.abs(a / b - phi).toExponential(1)})` : "φ = 1.61803…";
       }
       controls = (
         <>
-          <Stepper label={d.name === "golden" ? "정사각형" : "단계"} value={n} min={d.name === "golden" ? 1 : 0} max={max} onChange={(v) => commit({ n: v }, "단계")} />
+          <Stepper label={d.name === "golden" ? tr("정사각형", "Squares") : tr("단계", "Steps")} value={n} min={d.name === "golden" ? 1 : 0} max={max} onChange={(v) => commit({ n: v }, tr("단계", "Steps"))} />
           {d.name === "sierpinski" && (
             <button
               type="button"
@@ -252,7 +252,7 @@ function FigureBox({ item, ir, interactive }: { item: ObjectItem; ir: FigIR; int
                 }
               }}
             >
-              혼돈 게임
+              {tr("혼돈 게임", "Chaos game")}
             </button>
           )}
         </>
@@ -261,9 +261,9 @@ function FigureBox({ item, ir, interactive }: { item: ObjectItem; ir: FigIR; int
     }
     case "euler": {
       const t = d.t ?? Math.PI / 4;
-      body = <Euler data={d} W={W} interactive={interactive} onDrag={(v, done) => slide(() => ({ t: v }), done, "각 θ")} />;
-      controls = <Slider label="θ" name="각 θ" value={t} min={0} max={2 * Math.PI} step={Math.PI / 180} show={`${Math.round(t / DEG)}°`} onSlide={(v, done) => slide(() => ({ t: v }), done, "각 θ")} />;
-      hint = "점을 끌거나 슬라이더 — 15°마다 살짝 붙는다";
+      body = <Euler data={d} W={W} interactive={interactive} onDrag={(v, done) => slide(() => ({ t: v }), done, tr("각 θ", "Angle θ"))} />;
+      controls = <Slider label="θ" name={tr("각 θ", "Angle θ")} value={t} min={0} max={2 * Math.PI} step={Math.PI / 180} show={`${Math.round(t / DEG)}°`} onSlide={(v, done) => slide(() => ({ t: v }), done, tr("각 θ", "Angle θ"))} />;
+      hint = tr("점을 끌거나 슬라이더 — 15°마다 살짝 붙는다", "Drag the point or use the slider — snaps every 15°");
       break;
     }
     case "life":
@@ -285,8 +285,8 @@ function FigureBox({ item, ir, interactive }: { item: ObjectItem; ir: FigIR; int
       <button
         type="button"
         aria-expanded={!d.hideInfo}
-        aria-label={`${figureTitle(d)} — 설명 ${d.hideInfo ? "펴기" : "접기"}`}
-        onClick={() => commit({ hideInfo: !d.hideInfo }, d.hideInfo ? "설명 펴기" : "설명 접기")}
+        aria-label={`${figureTitle(d)} — ${d.hideInfo ? tr("설명 펴기", "Show description") : tr("설명 접기", "Hide description")}`}
+        onClick={() => commit({ hideInfo: !d.hideInfo }, d.hideInfo ? tr("설명 펴기", "Show description") : tr("설명 접기", "Hide description"))}
         style={{ display: "block", margin: "4px auto 0", padding: "1px 8px", border: "none", borderRadius: 8, background: "transparent", color: theme.color.ink, fontSize: 15, fontWeight: 600, fontFamily: "inherit", cursor: interactive ? "pointer" : "default", pointerEvents: interactive ? "auto" : "none" }}
       >
         {figureTitle(d)}
@@ -469,7 +469,7 @@ function Mandel({
           <rect x={W - JW - 7} y={H - JH - 7} width={JW + 2} height={JH + 2} fill="none" stroke="#fff" strokeWidth={2} rx={4} />
           <image href={jhref} x={W - JW - 6} y={H - JH - 6} width={JW} height={JH} />
           <text x={W - JW - 2} y={H - JH + 6} fontSize={11} fill="#fff" stroke="#141830" strokeWidth={3} paintOrder="stroke" fontFamily={MONO}>
-            줄리아
+            {tr("줄리아", "Julia")}
           </text>
         </g>
       )}
@@ -522,7 +522,7 @@ function Logistic({ data, interactive, W, orbit, slide }: { data: FigData; inter
         if (a === null) return;
         const r = toR(e);
         if (Math.abs(xOf(r) - xOf(a)) < 6) {
-          slide((x) => ({ p: { ...x.p, rc: r } }), true, "r 고르기");
+          slide((x) => ({ p: { ...x.p, rc: r } }), true, tr("r 고르기", "Choose r"));
           return;
         }
         const lo = Math.min(a, r);
@@ -531,7 +531,7 @@ function Logistic({ data, interactive, W, orbit, slide }: { data: FigData; inter
         slide((x) => {
           const old = x.p?.rc ?? 3.5;
           return { p: { ...x.p, r0: lo, r1: hi, rc: old >= lo && old <= hi ? old : (lo + hi) / 2 } };
-        }, true, "구간 확대");
+        }, true, tr("구간 확대", "Zoom range"));
       }}
       onPointerCancel={() => {
         down.current = null;

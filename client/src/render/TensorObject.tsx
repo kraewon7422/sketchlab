@@ -9,6 +9,7 @@ import { sessionStore } from "../store/session";
 import { isFresh } from "./Shape2DView";
 import { theme } from "./theme";
 import { useTurntable } from "./useTurntable";
+import { tr } from "../i18n";
 
 /**
  * 3D 텐서 — 칸(작은 정육면체)을 쌓은 블록. 돌려 볼 수 있고, 단면(겹·행·열) 하나를 골라 진하게 + 그 행렬을 아래에.
@@ -19,7 +20,8 @@ type TensorIR = Extract<SceneIR, { kind: "tensor" }>;
 type V = [number, number, number];
 const DEG = Math.PI / 180;
 const DEFAULT_VIEW: View3 = { yaw: -32 * DEG, pitch: 24 * DEG };
-const AXES = ["겹", "행", "열"] as const;
+/** 축 이름 — 언어에 따라 (렌더 때 부른다) */
+const axisNames = (): string[] => [tr("겹", "Layer"), tr("행", "Row"), tr("열", "Column")];
 
 /** 정육면체의 여섯 면: 바깥 법선 + 네 꼭짓점 (중심 기준 ±0.5) */
 const FACES: Array<{ n: V; v: V[] }> = [
@@ -117,7 +119,7 @@ function TensorBox({ item, ir, interactive }: { item: ObjectItem; ir: TensorIR; 
     const d = now.data.dims as Dims;
     const values = [...now.data.values];
     values[cellIndex(d, ...picked)] = v;
-    sessionStore.getState().commitObjectIR(item.id, now, { ...now, data: { ...now.data, values } }, "텐서 값");
+    sessionStore.getState().commitObjectIR(item.id, now, { ...now, data: { ...now.data, values } }, tr("텐서 값", "Tensor value"));
   };
   /** 축 하나를 늘리거나 줄이기 (값은 그대로, 새 칸은 0) */
   const resize = (axis: number, delta: number) => {
@@ -129,7 +131,7 @@ function TensorBox({ item, ir, interactive }: { item: ObjectItem; ir: TensorIR; 
     if (r.dims.every((n, i) => n === d[i])) return;
     const { slice: sl, ...rest } = now.data;
     const keep = sl && sl.index < r.dims[sl.axis]! ? { slice: sl } : {};
-    sessionStore.getState().commitObjectIR(item.id, now, { ...now, data: { ...rest, ...keep, dims: r.dims, values: r.values } }, "텐서 크기");
+    sessionStore.getState().commitObjectIR(item.id, now, { ...now, data: { ...rest, ...keep, dims: r.dims, values: r.values } }, tr("텐서 크기", "Tensor size"));
     if (picked && picked.some((v, i) => v >= r.dims[i]!)) setPicked(null);
   };
 
@@ -138,7 +140,7 @@ function TensorBox({ item, ir, interactive }: { item: ObjectItem; ir: TensorIR; 
     if (!now || now.kind !== "object" || now.ir.kind !== "tensor") return;
     const { slice: _old, ...rest } = now.ir.data;
     const after: TensorIR = { ...now.ir, data: next ? { ...rest, slice: next } : rest };
-    sessionStore.getState().commitObjectIR(item.id, now.ir, after, "텐서 단면");
+    sessionStore.getState().commitObjectIR(item.id, now.ir, after, tr("텐서 단면", "Tensor slice"));
   };
 
   const btn = (active: boolean) =>
@@ -189,9 +191,9 @@ function TensorBox({ item, ir, interactive }: { item: ObjectItem; ir: TensorIR; 
       {interactive && (
         <div data-export-skip style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 6, pointerEvents: "auto", marginTop: 2 }}>
           <button type="button" style={btn(!slice)} onClick={() => setSlice(undefined)}>
-            전체
+            {tr("전체", "All")}
           </button>
-          {AXES.map((name, axis) => (
+          {axisNames().map((name, axis) => (
             <button key={name} type="button" style={btn(slice?.axis === axis)} onClick={() => setSlice({ axis, index: slice?.axis === axis ? (slice.index + 1) % dims[axis]! : 0 })}>
               {name} {slice?.axis === axis ? `${slice.index + 1}/${dims[axis]}` : ""}
             </button>
@@ -204,7 +206,7 @@ function TensorBox({ item, ir, interactive }: { item: ObjectItem; ir: TensorIR; 
             T[{picked.map((v) => v + 1).join(", ")}] =
           </span>
           <input
-            aria-label="칸 값"
+            aria-label={tr("칸 값", "Cell value")}
             inputMode="decimal"
             autoFocus
             value={draft ?? formatCell(ir.data.values[cellIndex(dims, ...picked)] ?? 0)}
@@ -221,20 +223,20 @@ function TensorBox({ item, ir, interactive }: { item: ObjectItem; ir: TensorIR; 
             style={{ width: 72, height: 30, padding: "0 8px", border: `1px solid ${theme.color.accent}`, borderRadius: 8, fontSize: 14, textAlign: "center" }}
           />
           <button type="button" onClick={() => setPicked(null)} style={{ ...btn(false), minHeight: 30 }}>
-            닫기
+            {tr("닫기", "Close")}
           </button>
         </div>
       )}
       {interactive && (
         <div data-export-skip style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 10, pointerEvents: "auto", marginTop: 6, fontSize: 12.5, color: theme.color.asymptote }}>
-          {AXES.map((name, axis) => (
+          {axisNames().map((name, axis) => (
             <span key={name} style={{ display: "inline-flex", alignItems: "center", gap: 4, whiteSpace: "nowrap" }}>
               {name}
-              <button type="button" aria-label={`${name} 줄이기`} disabled={dims[axis] === 1} onClick={() => resize(axis, -1)} style={{ ...btn(false), minWidth: 28, minHeight: 28, padding: 0, opacity: dims[axis] === 1 ? 0.4 : 1 }}>
+              <button type="button" aria-label={tr(`${name} 줄이기`, `Remove a ${name.toLowerCase()}`)} disabled={dims[axis] === 1} onClick={() => resize(axis, -1)} style={{ ...btn(false), minWidth: 28, minHeight: 28, padding: 0, opacity: dims[axis] === 1 ? 0.4 : 1 }}>
                 −
               </button>
               <b style={{ color: theme.color.ink, minWidth: 10, textAlign: "center" }}>{dims[axis]}</b>
-              <button type="button" aria-label={`${name} 늘리기`} disabled={dims[axis] === 5} onClick={() => resize(axis, 1)} style={{ ...btn(false), minWidth: 28, minHeight: 28, padding: 0, opacity: dims[axis] === 5 ? 0.4 : 1 }}>
+              <button type="button" aria-label={tr(`${name} 늘리기`, `Add a ${name.toLowerCase()}`)} disabled={dims[axis] === 5} onClick={() => resize(axis, 1)} style={{ ...btn(false), minWidth: 28, minHeight: 28, padding: 0, opacity: dims[axis] === 5 ? 0.4 : 1 }}>
                 +
               </button>
             </span>
@@ -243,7 +245,7 @@ function TensorBox({ item, ir, interactive }: { item: ObjectItem; ir: TensorIR; 
       )}
       {interactive && (
         <div data-export-skip style={{ textAlign: "center", fontSize: 12, color: theme.color.asymptote, marginTop: 4 }}>
-          드래그해서 돌리기 · 칸을 톡 눌러 값 고치기 · 겹·행·열 단추로 단면
+          {tr("드래그해서 돌리기 · 칸을 톡 눌러 값 고치기 · 겹·행·열 단추로 단면", "Drag to rotate · Tap a cell to edit it · Layer/Row/Column picks a slice")}
         </div>
       )}
     </div>

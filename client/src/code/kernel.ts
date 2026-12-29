@@ -1,4 +1,5 @@
 import type { CodeOutput } from "@sketchlab/shared";
+import { getLang, tr } from "../i18n";
 import { libraryStore } from "../store/library";
 import { runOnline } from "./online";
 import { resetR, runR } from "./rRun";
@@ -77,11 +78,11 @@ class Kernel {
       };
       const onError = (e: ErrorEvent) => {
         this.kill();
-        done({ items: [{ t: "text", text: `실행기 오류: ${e.message || "알 수 없음"}`, error: true }], ms: 0 });
+        done({ items: [{ t: "text", text: tr(`실행기 오류: ${e.message || "알 수 없음"}`, `Runner error: ${e.message || "unknown"}`), error: true }], ms: 0 });
       };
       function onTimeout() {
         kernelKill();
-        done({ items: [{ t: "text", text: `${Math.round(limit / 1000)}초가 넘어 멈췄어요 (끝나지 않는 반복?) — 변수는 처음부터 다시예요`, error: true }], ms: limit });
+        done({ items: [{ t: "text", text: tr(`${Math.round(limit / 1000)}초가 넘어 멈췄어요 (끝나지 않는 반복?) — 변수는 처음부터 다시예요`, `Stopped after ${Math.round(limit / 1000)} s (infinite loop?) — variables start over`), error: true }], ms: limit });
       }
       const kernelKill = () => this.kill();
       // 처음 불러오기가 끝나면 그때부터 실행 시간을 잰다
@@ -96,7 +97,9 @@ class Kernel {
       w.addEventListener("message", onMessage);
       w.addEventListener("error", onError);
       const indexURL = new URL(`${import.meta.env.BASE_URL}pyodide/`, location.href).href;
-      w.postMessage(this.lang === "python" ? { id, code, indexURL, stdin } : { id, code, stdin });
+      // 작업자는 언어 설정을 못 읽는다 — 화면 언어(ui)를 같이 보낸다
+      const ui = getLang();
+      w.postMessage(this.lang === "python" ? { id, code, indexURL, stdin, ui } : { id, code, stdin, ui });
     });
   }
 }
@@ -126,7 +129,7 @@ export async function runCell(lang: Lang, code: string, onStatus?: (s: "loading"
   if ((lang === "c" || lang === "cpp") && r.unsupported) {
     // 기기 안 실행기가 못 하는 것 (vector·string 등) → 온라인 컴파일러로
     const online = await runOnline(lang, code, stdin);
-    return { items: [{ t: "text", text: `ℹ️ 기기 안 실행기가 지원하지 않아 (${r.unsupported}) 온라인(Wandbox)으로 실행했어요` }, ...online.items], ms: online.ms };
+    return { items: [{ t: "text", text: tr(`ℹ️ 기기 안 실행기가 지원하지 않아 (${r.unsupported}) 온라인(Wandbox)으로 실행했어요`, `ℹ️ Not supported by the on-device runner (${r.unsupported}), so it ran online (Wandbox)`) }, ...online.items], ms: online.ms };
   }
   return r;
 }
@@ -137,7 +140,7 @@ function runRWithLimit(code: string, onStatus?: (s: "loading" | "running") => vo
     let timer = setTimeout(onTimeout, limit);
     function onTimeout() {
       resetR();
-      resolve({ items: [{ t: "text", text: `${Math.round(limit / 1000)}초가 넘어 R을 멈췄어요 (끝나지 않는 반복?) — 변수는 처음부터 다시예요`, error: true }], ms: limit });
+      resolve({ items: [{ t: "text", text: tr(`${Math.round(limit / 1000)}초가 넘어 R을 멈췄어요 (끝나지 않는 반복?) — 변수는 처음부터 다시예요`, `Stopped R after ${Math.round(limit / 1000)} s (infinite loop?) — variables start over`), error: true }], ms: limit });
     }
     runR(
       code,
@@ -158,7 +161,7 @@ function runRWithLimit(code: string, onStatus?: (s: "loading" | "running") => vo
       .catch((e: unknown) => {
         clearTimeout(timer);
         resetR();
-        resolve({ items: [{ t: "text", text: `R을 불러오지 못했어요 — 인터넷 연결을 확인해 주세요 (${e instanceof Error ? e.message : String(e)})`, error: true }], ms: 0 });
+        resolve({ items: [{ t: "text", text: tr(`R을 불러오지 못했어요 — 인터넷 연결을 확인해 주세요 (${e instanceof Error ? e.message : String(e)})`, `Couldn't load R — check your internet connection (${e instanceof Error ? e.message : String(e)})`), error: true }], ms: 0 });
       });
   });
 }
