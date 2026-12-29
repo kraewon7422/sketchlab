@@ -4,7 +4,7 @@ import { tr } from "../../../i18n";
 import { Note } from "../../notes";
 import { contour, eField, electricLines } from "../engines/b-em";
 import { bar, fitCanvas, INK, KE, local, mathText, NEG, ORANGE, POS, readout, sci, stage, uiText, useSize } from "../engines/b-kit";
-import { Btn, Line, Presets, Toggle, type SubProps } from "./b-em-ui";
+import { Btn, Line, Presets, strokeLines, Toggle, type SubProps } from "./b-em-ui";
 
 /**
  * 전기장 — 점전하를 놓고 끌면 전기력선·등전위선·벡터장·전위 색이 바로 바뀐다. 시험 전하 q₀로 E·V·F를 잰다.
@@ -201,37 +201,7 @@ export default function Electric({ interactive, st, set }: SubProps<EState>): Re
         px[3 * i + 2] = c.q;
         rc = Math.min(rc, rOf(c.q));
       }
-      const lines = electricLines(px, n, 6, rc, [0, 0, w, h], 2.5);
-      ctx.strokeStyle = "rgba(26,26,26,0.82)";
-      ctx.fillStyle = INK;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      for (const l of lines) {
-        ctx.moveTo(l.pts[0]!, l.pts[1]!);
-        for (let k = 1; k < l.n; k++) ctx.lineTo(l.pts[2 * k]!, l.pts[2 * k + 1]!);
-      }
-      ctx.stroke();
-      // 화살촉: 길이 70 px마다
-      for (const l of lines) {
-        let acc = 0;
-        let next = 46;
-        for (let k = 1; k < l.n; k++) {
-          const x0 = l.pts[2 * k - 2]!;
-          const y0 = l.pts[2 * k - 1]!;
-          const x1 = l.pts[2 * k]!;
-          const y1 = l.pts[2 * k + 1]!;
-          acc += Math.hypot(x1 - x0, y1 - y0);
-          if (acc < next) continue;
-          next += 90;
-          if (x1 < 0 || y1 < 0 || x1 > w || y1 > h) continue;
-          const a = Math.atan2(y1 - y0, x1 - x0) + (l.dir < 0 ? Math.PI : 0);
-          ctx.beginPath();
-          ctx.moveTo(x1 + 4 * Math.cos(a), y1 + 4 * Math.sin(a));
-          ctx.lineTo(x1 - 4 * Math.cos(a) + 3.4 * Math.sin(a), y1 - 4 * Math.sin(a) - 3.4 * Math.cos(a));
-          ctx.lineTo(x1 - 4 * Math.cos(a) - 3.4 * Math.sin(a), y1 - 4 * Math.sin(a) + 3.4 * Math.cos(a));
-          ctx.fill();
-        }
-      }
+      strokeLines(ctx, electricLines(px, n, 6, rc, [0, 0, w, h], 2.5), w, h, "rgba(26,26,26,0.82)", 1.2, 90);
     }
 
     // 전하
