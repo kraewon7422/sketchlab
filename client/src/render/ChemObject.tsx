@@ -1,14 +1,18 @@
 import type { SceneIR } from "@sketchlab/shared";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
-import { nameMolecule, parseSmiles, toSmiles, valid, type El, type Mol } from "../chem/iupac";
+import { addAcross, addAtom, addGroup, addRing, cycleWedge, flipEZ, fromMolblock, GROUPS, REAGENTS, removeAtom, setElement, setOrder, shiftCharge, toMolblock, type EMol, type Group, type Reagent } from "../chem/editor";
+import { nameMolecule, parseSmiles } from "../chem/iupac";
+import { nameRing } from "../chem/ringName";
 import { layoutMolecule, type AtomLabel, type ChemDrawing } from "../chem/layout";
-import { depict, loadRDKit } from "../chem/rdkit";
+import { depict, loadRDKit, smilesFromMolblock } from "../chem/rdkit";
 import { nameByStructure } from "../chem/names";
 import { moleculeProps, type MolProps } from "../chem/props";
 import type { ObjectItem } from "../ink/types";
 import { sessionStore } from "../store/session";
 import { btn, onBtn } from "./figureKit";
 import { isFresh } from "./Shape2DView";
+import { Mol3D } from "./Mol3D";
+import { tr } from "../i18n";
 import { chem, theme } from "./theme";
 
 /**
@@ -42,6 +46,7 @@ export function chemDrawing(data: ChemIR["data"], bond: number): Promise<ChemDra
         ...(stereo ? { stereoLabels: { cip: dp.cip, ez: dp.ez } } : {}),
       });
       drawing.canonical = dp.canonical;
+      drawing.molblock = full ? (depict(rd, data.smiles, false)?.molblock ?? dp.molblock) : dp.molblock;
       const known = nameByStructure(dp.canonical, (smi) => {
         const m = rd.get_mol(smi);
         if (!m) return null;
@@ -109,7 +114,15 @@ function Label({ l, size }: { l: AtomLabel; size: number }) {
   );
 }
 
-const ELEMENTS: El[] = ["C", "O", "N", "F", "Cl", "Br", "I"];
+const ELEMENTS = ["C", "N", "O", "S", "P", "F", "Cl", "Br", "I", "B", "Si"];
+const RINGS: Array<{ n: number; aromatic?: boolean; ko: string; en: string }> = [
+  { n: 3, ko: "3각", en: "3-ring" },
+  { n: 4, ko: "4각", en: "4-ring" },
+  { n: 5, ko: "5각", en: "5-ring" },
+  { n: 6, ko: "6각", en: "6-ring" },
+  { n: 6, aromatic: true, ko: "벤젠", en: "Benzene" },
+  { n: 7, ko: "7각", en: "7-ring" },
+];
 const ACCENT = "#E2733F";
 
 function ChemBox({ item, ir, interactive }: { item: ObjectItem; ir: ChemIR; interactive: boolean }) {
@@ -119,6 +132,8 @@ function ChemBox({ item, ir, interactive }: { item: ObjectItem; ir: ChemIR; inte
   const [why, setWhy] = useState(false);
   const [edit, setEdit] = useState(false);
   const [selAtom, setSelAtom] = useState<number | null>(null);
+  const [selBond, setSelBond] = useState<number | null>(null);
+  const [editNote, setEditNote] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -161,63 +176,29 @@ function ChemBox({ item, ir, interactive }: { item: ObjectItem; ir: ChemIR; inte
     if (Math.abs(b.maxY - b.minY - h) > 2 || Math.abs(b.maxX - b.minX - w) > 2) sessionStore.getState().fitObjectBox(item.id, { minX: item.transform.x, minY: item.transform.y, maxX: item.transform.x + w, maxY: item.transform.y + h });
   });
 
-  /** 편집한 분자를 기록 (Undo 1단계) — 관용명은 더 맞지 않으니 뺀다 */
-  const commitMol = (next: Mol, label: string) => {
-    if (!valid(next) || next.atoms.length === 0) return;
-    const now = sessionStore.getState().items.find((i) => i.id === item.id);
-    if (!now || now.kind !== "object" || now.ir.kind !== "chem") return;
-    const rest = { ...now.ir.data };
-    delete rest.commonName;
-    sessionStore.getState().commitObjectIR(item.id, now.ir, { ...now.ir, data: { ...rest, smiles: toSmiles(next) } }, label);
-    setSelAtom(null);
-  };
-  const cycleBond = (k: number) => {
-    if (!mol) return;
-    const next: Mol = { atoms: [...mol.atoms], bonds: mol.bonds.map((b) => [...b] as [number, number, number]) };
-    const b = next.bonds[k];
-    if (!b) return;
-    // 단일 → 이중 → 삼중 → 단일 (원자가가 넘치면 건너뛴다)
-    for (const o of [b[2] + 1, b[2] + 2, b[2] + 3].map((v) => ((v - 1) % 3) + 1)) {
-      b[2] = o;
-      if (valid(next)) break;
-    }
-    commitMol(next, "결합 바꾸기");
-  };
-  const setElement = (i: number, el: El) => {
-    if (!mol) return;
-    commitMol({ atoms: mol.atoms.map((a, k) => (k === i ? el : a)), bonds: mol.bonds }, "원소 바꾸기");
-  };
-  const addCarbon = (i: number) => {
-    if (!mol) return;
-    commitMol({ atoms: [...mol.atoms, "C"], bonds: [...mol.bonds, [i, mol.atoms.length, 1]] }, "탄소 잇기");
-  };
-  const removeAtom = (i: number) => {
-    if (!mol) return;
-    // 남은 원자 중 가장 큰 덩어리만 (가운데 원자를 지우면 둘로 나뉜다)
-    const keep = mol.atoms.map((_, k) => k).filter((k) => k !== i);
-    const bonds = mol.bonds.filter(([a, b]) => a !== i && b !== i);
-    const comp = new Map<number, number>();
-    for (const s of keep) {
-      if (comp.has(s)) continue;
-      const stack = [s];
-      comp.set(s, s);
-      while (stack.length) {
-        const c = stack.pop() as number;
-        for (const [a, b] of bonds) {
-          const o = a === c ? b : b === c ? a : -1;
-          if (o >= 0 && !comp.has(o)) {
-            comp.set(o, s);
-            stack.push(o);
-          }
-        }
+  /** 고칠 그래프 (그림과 원자 번호가 같다) */
+  const emol = useMemo<EMol | null>(() => (d?.molblock ? fromMolblock(d.molblock) : null), [d]);
+  // 사슬 이름이 없으면 고리 이름 (사이클로헥산올, 4-나이트로페놀 …)
+  const ringName = useMemo(() => (!naming && emol ? nameRing(emol) : null), [naming, emol]);
+
+  /** 고친 분자를 RDKit으로 다시 읽어 기록 (Undo 1단계). 원자가가 맞지 않으면 알려 주고 그대로 둔다 */
+  const commitMol = (next: EMol | null, label: string, note?: string) => {
+    if (!next || next.atoms.length === 0) return;
+    void loadRDKit().then((rd) => {
+      const smiles = smilesFromMolblock(rd, toMolblock(next));
+      if (!smiles) {
+        setEditNote(tr("이렇게는 원자가가 맞지 않아요 (결합이 너무 많아요)", "That breaks valence rules (too many bonds on an atom)"));
+        return;
       }
-    }
-    const sizes = new Map<number, number>();
-    for (const r of comp.values()) sizes.set(r, (sizes.get(r) ?? 0) + 1);
-    const root = [...sizes.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-    const left = keep.filter((k) => comp.get(k) === root);
-    const idx = new Map(left.map((k, n) => [k, n]));
-    commitMol({ atoms: left.map((k) => mol.atoms[k] as El), bonds: bonds.filter(([a, b]) => idx.has(a) && idx.has(b)).map(([a, b, o]) => [idx.get(a) as number, idx.get(b) as number, o]) }, "원자 지우기");
+      const now = sessionStore.getState().items.find((i) => i.id === item.id);
+      if (!now || now.kind !== "object" || now.ir.kind !== "chem") return;
+      const rest = { ...now.ir.data };
+      delete rest.commonName;
+      sessionStore.getState().commitObjectIR(item.id, now.ir, { ...now.ir, data: { ...rest, smiles } }, label);
+      setSelAtom(null);
+      setSelBond(null);
+      setEditNote(note ?? null);
+    });
   };
 
   const at = (i: number) => d?.atoms[i];
@@ -229,7 +210,9 @@ function ChemBox({ item, ir, interactive }: { item: ObjectItem; ir: ChemIR; inte
       className={fresh ? "sl-fade-in" : undefined}
       style={{ position: "absolute", left: item.transform.x, top: item.transform.y, pointerEvents: "none", color: theme.color.ink, minWidth: d ? d.width : undefined }}
     >
-      {d ? (
+      {d && ir.data.show3d && emol ? (
+        <Mol3D item={item} molblock={emol} view={ir.data.view} interactive={interactive} width={Math.max(260, d.width)} />
+      ) : d ? (
         <svg width={d.width} height={d.height} style={{ display: "block", overflow: "visible", margin: "0 auto" }}>
           {/* 주 사슬 칠하기 */}
           {why && naming && (
@@ -281,15 +264,34 @@ function ChemBox({ item, ir, interactive }: { item: ObjectItem; ir: ChemIR; inte
               );
             })}
           {/* 편집: 결합·원자 톡 */}
-          {edit && mol && (
+          {edit && emol && (
             <g style={{ pointerEvents: "auto" }}>
-              {mol.bonds.map(([a, b], k) => {
+              {emol.bonds.map(({ a, b }, k) => {
                 const p = at(a);
                 const q = at(b);
                 if (!p || !q) return null;
-                return <line key={`b${k}`} data-bond={k} x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} stroke="transparent" strokeWidth={bond * 0.3} style={{ cursor: "pointer" }} onClick={() => cycleBond(k)} />;
+                return (
+                  <line
+                    key={`b${k}`}
+                    data-bond={k}
+                    x1={p[0]}
+                    y1={p[1]}
+                    x2={q[0]}
+                    y2={q[1]}
+                    stroke={selBond === k ? ACCENT : "transparent"}
+                    strokeOpacity={0.4}
+                    strokeWidth={bond * 0.3}
+                    strokeLinecap="round"
+                    style={{ cursor: "pointer" }}
+                    onClick={() => {
+                      setSelBond((s) => (s === k ? null : k));
+                      setSelAtom(null);
+                      setEditNote(null);
+                    }}
+                  />
+                );
               })}
-              {mol.atoms.map((_, i) => {
+              {emol.atoms.map((_, i) => {
                 const p = at(i);
                 if (!p) return null;
                 return (
@@ -305,7 +307,11 @@ function ChemBox({ item, ir, interactive }: { item: ObjectItem; ir: ChemIR; inte
                     strokeOpacity={0.6}
                     strokeDasharray={selAtom === i ? undefined : "2 2"}
                     style={{ cursor: "pointer" }}
-                    onClick={() => setSelAtom((s) => (s === i ? null : i))}
+                    onClick={() => {
+                      setSelAtom((s) => (s === i ? null : i));
+                      setSelBond(null);
+                      setEditNote(null);
+                    }}
                   />
                 );
               })}
@@ -323,6 +329,11 @@ function ChemBox({ item, ir, interactive }: { item: ObjectItem; ir: ChemIR; inte
           {naming.ko} <span style={{ color: theme.color.asymptote }}>({naming.en})</span>
         </div>
       )}
+      {d && !naming && ringName && !(caption ?? "").toLowerCase().includes(ringName.en) && !(caption ?? "").includes(ringName.ko) && (
+        <div style={{ textAlign: "center", marginTop: 2, fontSize: caption ? 13 : 15, color: caption ? theme.color.asymptote : theme.color.ink, whiteSpace: "nowrap" }}>
+          {ringName.ko} <span style={{ color: theme.color.asymptote }}>({ringName.en})</span>
+        </div>
+      )}
       {d && ir.data.showProps && props && <PropsCard p={props} width={d.width} iupac={naming?.en} />}
       {d && why && naming && (
         <ol style={{ margin: "6px auto 0", paddingLeft: 20, maxWidth: Math.max(260, d.width), fontSize: 12.5, lineHeight: 1.55, color: theme.color.ink, wordBreak: "keep-all" }}>
@@ -331,44 +342,143 @@ function ChemBox({ item, ir, interactive }: { item: ObjectItem; ir: ChemIR; inte
           ))}
         </ol>
       )}
-      {d && interactive && mol && (
+      {d && interactive && (
         <div data-export-skip style={{ marginTop: 6, display: "grid", gap: 6, justifyItems: "center", pointerEvents: "auto" }}>
           <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 6 }}>
             {naming && (
               <button type="button" style={why ? onBtn : btn} onClick={() => setWhy((v) => !v)}>
-                왜 이 이름?
+                {tr("왜 이 이름?", "Why this name?")}
               </button>
             )}
-            <button
-              type="button"
-              style={edit ? onBtn : btn}
-              onClick={() => {
-                setEdit((v) => !v);
-                setSelAtom(null);
-              }}
-            >
-              {edit ? "편집 끝" : "구조 바꾸기"}
-            </button>
-          </div>
-          {edit && selAtom !== null && (
-            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 5 }}>
-              {ELEMENTS.map((el) => (
-                <button key={el} type="button" style={mol.atoms[selAtom] === el ? onBtn : btn} onClick={() => setElement(selAtom, el)}>
-                  {el}
-                </button>
-              ))}
-              <button type="button" style={btn} onClick={() => addCarbon(selAtom)}>
-                + 탄소 잇기
+            {emol && !ir.data.show3d && (
+              <button
+                type="button"
+                style={edit ? onBtn : btn}
+                onClick={() => {
+                  setEdit((v) => !v);
+                  setSelAtom(null);
+                  setSelBond(null);
+                  setEditNote(null);
+                }}
+              >
+                {edit ? tr("편집 끝", "Done") : tr("구조 바꾸기", "Edit structure")}
               </button>
-              {mol.atoms.length > 1 && (
-                <button type="button" style={btn} onClick={() => removeAtom(selAtom)}>
-                  지우기
-                </button>
-              )}
+            )}
+          </div>
+          {edit && emol && selAtom !== null && emol.atoms[selAtom] && <AtomTools m={emol} i={selAtom} commit={commitMol} />}
+          {edit && emol && selBond !== null && emol.bonds[selBond] && <BondTools m={emol} k={selBond} commit={commitMol} />}
+          {edit && editNote && <div style={{ fontSize: 12.5, color: ACCENT, textAlign: "center", maxWidth: Math.max(280, d.width), wordBreak: "keep-all" }}>{editNote}</div>}
+          {edit && selAtom === null && selBond === null && (
+            <div style={{ fontSize: 12, color: theme.color.asymptote, textAlign: "center", wordBreak: "keep-all", maxWidth: Math.max(280, d.width) }}>
+              {tr("원자를 톡 → 원소·전하·고리·작용기 · 결합을 톡 → 단일·이중·삼중, 쐐기(입체), E/Z, 첨가 반응", "Tap an atom for element, charge, rings and groups. Tap a bond for order, wedges (stereo), E/Z and addition reactions.")}
             </div>
           )}
-          {edit && <div style={{ fontSize: 12, color: theme.color.asymptote, textAlign: "center", wordBreak: "keep-all" }}>원자를 톡 → 원소 바꾸기·탄소 잇기 · 결합을 톡 → 단일·이중·삼중</div>}
-          {edit && !naming && <div style={{ fontSize: 12, color: theme.color.danger, textAlign: "center" }}>이 모양은 아직 이름을 짓지 못해요 (에테르·에스터 등)</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+type Commit = (next: EMol | null, label: string, note?: string) => void;
+const row = { display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 5 } as const;
+const rowLabel = { fontSize: 11.5, color: theme.color.asymptote, alignSelf: "center", marginRight: 2 } as const;
+const small = { ...btn, minHeight: 32, padding: "0 10px" };
+const smallOn = { ...onBtn, minHeight: 32, padding: "0 10px" };
+
+/** 원자를 골랐을 때: 원소 · 전하 · 잇기 · 고리 · 작용기 · 지우기 */
+function AtomTools({ m, i, commit }: { m: EMol; i: number; commit: Commit }) {
+  const a = m.atoms[i] as EMol["atoms"][number];
+  const [more, setMore] = useState(false);
+  return (
+    <div style={{ display: "grid", gap: 6, justifyItems: "center" }}>
+      <div style={row}>
+        {ELEMENTS.map((el) => (
+          <button key={el} type="button" style={a.el === el ? smallOn : small} onClick={() => a.el !== el && commit(setElement(m, i, el), tr("원소 바꾸기", "Change element"))}>
+            {el}
+          </button>
+        ))}
+      </div>
+      <div style={row}>
+        <button type="button" style={small} onClick={() => commit(addAtom(m, i, "C"), tr("탄소 잇기", "Add carbon"))}>
+          {tr("+ 탄소", "+ Carbon")}
+        </button>
+        <button type="button" style={small} aria-label={tr("전하 +1", "Charge +1")} onClick={() => commit(shiftCharge(m, i, 1), tr("전하 바꾸기", "Change charge"))}>
+          ⊕
+        </button>
+        <button type="button" style={small} aria-label={tr("전하 −1", "Charge −1")} onClick={() => commit(shiftCharge(m, i, -1), tr("전하 바꾸기", "Change charge"))}>
+          ⊖
+        </button>
+        {m.atoms.length > 1 && (
+          <button type="button" style={{ ...small, color: theme.color.danger }} onClick={() => commit(removeAtom(m, i), tr("원자 지우기", "Delete atom"))}>
+            {tr("지우기", "Delete")}
+          </button>
+        )}
+      </div>
+      <div style={row}>
+        <span style={rowLabel}>{tr("고리", "Ring")}</span>
+        {RINGS.map((r) => (
+          <button key={`${r.n}${r.aromatic ? "a" : ""}`} type="button" style={small} onClick={() => commit(addRing(m, i, r.n, r.aromatic), tr("고리 붙이기", "Add ring"))}>
+            {tr(r.ko, r.en)}
+          </button>
+        ))}
+      </div>
+      <div style={row}>
+        <span style={rowLabel}>{tr("작용기", "Group")}</span>
+        {(more ? GROUPS : GROUPS.slice(0, 7)).map((g) => (
+          <button key={g.id} type="button" title={tr(g.ko, g.en)} style={small} onClick={() => commit(addGroup(m, i, g.id as Group), tr(`${g.ko} 붙이기`, `Add ${g.en}`))}>
+            {g.label}
+          </button>
+        ))}
+        <button type="button" style={small} onClick={() => setMore((v) => !v)}>
+          {more ? tr("접기", "Less") : tr("더 보기", "More")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** 결합을 골랐을 때: 차수 · 쐐기 · E/Z · 첨가 반응 */
+function BondTools({ m, k, commit }: { m: EMol; k: number; commit: Commit }) {
+  const b = m.bonds[k] as EMol["bonds"][number];
+  const ez = b.order === 2 ? flipEZ(m, k) : null;
+  return (
+    <div style={{ display: "grid", gap: 6, justifyItems: "center" }}>
+      <div style={row}>
+        {[1, 2, 3].map((o) => (
+          <button key={o} type="button" style={b.order === o ? smallOn : small} onClick={() => b.order !== o && commit(setOrder(m, k, o), tr("결합 바꾸기", "Change bond"))}>
+            {o === 1 ? tr("단일 ─", "Single ─") : o === 2 ? tr("이중 ═", "Double ═") : tr("삼중 ≡", "Triple ≡")}
+          </button>
+        ))}
+      </div>
+      <div style={row}>
+        {b.order === 1 && (
+          <button type="button" style={b.stereo ? smallOn : small} onClick={() => commit(cycleWedge(m, k), tr("입체 쐐기", "Stereo wedge"))}>
+            {b.stereo === 1 ? tr("쐐기 ▶ (앞으로)", "Wedge ▶ (toward you)") : b.stereo === 6 ? tr("점선 쐐기 (뒤로)", "Hash (away from you)") : tr("쐐기 넣기", "Add wedge")}
+          </button>
+        )}
+        {ez && (
+          <button type="button" style={small} onClick={() => commit(ez, tr("E/Z 뒤집기", "Flip E/Z"))}>
+            {tr("E ↔ Z 뒤집기", "Flip E ↔ Z")}
+          </button>
+        )}
+      </div>
+      {b.order >= 2 && (
+        <div style={row}>
+          <span style={rowLabel}>{tr("첨가 반응", "Addition")}</span>
+          {REAGENTS.map((r) => (
+            <button
+              key={r.id}
+              type="button"
+              title={tr(r.ko, r.en)}
+              style={small}
+              onClick={() => {
+                const out = addAcross(m, k, r.id as Reagent);
+                if (out) commit(out.mol, tr(`${r.label} 첨가`, `Add ${r.label}`), tr(out.note.ko, out.note.en));
+              }}
+            >
+              + {r.label}
+            </button>
+          ))}
         </div>
       )}
     </div>

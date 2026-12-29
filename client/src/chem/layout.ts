@@ -31,6 +31,8 @@ export interface ChemDrawing {
   canonical?: string;
   /** 목록에 있는 물질이면 그 이름 */
   knownName?: string;
+  /** 수소를 뺀 MOL 파일 (원자 번호가 그림의 atoms와 같다) — 구조 고치기용 */
+  molblock?: string;
   /** R/S·E/Z 글자 (opt.stereoLabels를 줬을 때만) */
   stereo: Array<{ at: P2; text: string }>;
   /** 원자 자리 (SMILES 차례 = RDKit 차례, 완전 구조식이면 H가 뒤에 붙는다) — 번호 붙이기·톡 편집용 */
