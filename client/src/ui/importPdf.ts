@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import { IR_VERSION } from "@sketchlab/shared";
 import type { ObjectItem } from "../ink/types";
 import { addPageWith } from "../store/pageActions";
@@ -28,7 +29,7 @@ export async function buildPdfPage(
   try {
     doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
   } catch (e) {
-    throw new Error(e instanceof Error && /password/i.test(e.message) ? "암호가 걸린 PDF는 열 수 없어요" : "PDF를 열지 못했어요", { cause: e });
+    throw new Error(e instanceof Error && /password/i.test(e.message) ? tr("암호가 걸린 PDF는 열 수 없어요", "Password-protected PDFs can't be opened") : tr("PDF를 열지 못했어요", "Couldn't open the PDF"), { cause: e });
   }
   const total = Math.min(doc.numPages, MAX_PAGES);
   const first = (await doc.getPage(1)).getViewport({ scale: 1 });
@@ -55,7 +56,7 @@ export async function buildPdfPage(
     items.push({
       id: newId("obj"),
       kind: "object",
-      ir: { version: IR_VERSION, confidence: 1, source: "manual", kind: "image", data: { mediaId, w, h, name: `${file.name} ${n}쪽` } },
+      ir: { version: IR_VERSION, confidence: 1, source: "manual", kind: "image", data: { mediaId, w, h, name: tr(`${file.name} ${n}쪽`, `${file.name} p.${n}`) } },
       transform: { x, y, scale },
       bbox: { minX: x, minY: y, maxX: x + w * scale, maxY: y + h * scale },
       sourceStrokes: [],
@@ -73,12 +74,14 @@ export async function buildPdfPage(
 export async function importPdf(file: File, onProgress?: (done: number, total: number) => void): Promise<string> {
   const r = await buildPdfPage(file, onProgress);
   await addPageWith(r.meta, r.items);
-  return r.skipped > 0 ? `PDF 앞 ${MAX_PAGES}쪽을 새 쪽 "${r.title}"으로 넣었어요` : `PDF ${r.meta.sheets}쪽을 새 쪽 "${r.title}"으로 넣었어요 · 그 위에 바로 쓰세요`;
+  return r.skipped > 0
+    ? tr(`PDF 앞 ${MAX_PAGES}쪽을 새 쪽 "${r.title}"으로 넣었어요`, `Added the first ${MAX_PAGES} pages of the PDF as new page "${r.title}"`)
+    : tr(`PDF ${r.meta.sheets}쪽을 새 쪽 "${r.title}"으로 넣었어요 · 그 위에 바로 쓰세요`, `Added ${r.meta.sheets} PDF page(s) as new page "${r.title}" · Write right on top`);
 }
 
 /** 보관함에서: PDF를 새 노트로 (그 노트 id) */
 export async function importPdfAsNote(file: File, folderId: string | null, onProgress?: (done: number, total: number) => void): Promise<string> {
   const r = await buildPdfPage(file, onProgress);
   const { createNote } = await import("../store/noteActions");
-  return createNote(r.title, folderId, [{ meta: { ...r.meta, title: "1쪽" }, items: r.items }]);
+  return createNote(r.title, folderId, [{ meta: { ...r.meta, title: tr("1쪽", "Page 1") }, items: r.items }]);
 }

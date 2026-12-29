@@ -6,6 +6,7 @@ import { LEGACY_NOTE_ID, libraryStore, type LibraryData } from "./library";
 import { migrateItemMedia } from "./media";
 import { itemsKey, pagesStore, type PageMeta } from "./pages";
 import { sessionStore } from "./session";
+import { tr } from "../i18n";
 
 /**
  * 세션 영속화 — 새로고침해도 그린 내용이 남게 한다.
@@ -279,7 +280,7 @@ export async function startPersistence(): Promise<() => void> {
     const legacy = await loadPages(LEGACY_NOTE_ID);
     const now = Date.now();
     data = {
-      notes: [{ id: LEGACY_NOTE_ID, title: "내 노트", folderId: null, createdAt: now, updatedAt: now, pageCount: legacy?.pages.length ?? 1 }],
+      notes: [{ id: LEGACY_NOTE_ID, title: tr("내 노트", "My notes"), folderId: null, createdAt: now, updatedAt: now, pageCount: legacy?.pages.length ?? 1 }],
       folders: [],
       sort: "updated",
       sortDesc: true,

@@ -1,6 +1,7 @@
+import { tr } from "../i18n";
 import { Plus, Trash2, X } from "lucide-react";
 import { useRef, useState, type ReactElement } from "react";
-import { HIGHLIGHT_BRUSHES, hasLineStyles, LINE_CHOICES, PEN_BRUSHES, strokeAttrs, strokeD, type LineChoice, type StrokeLook } from "../ink/brushes";
+import { hasLineStyles, highlightBrushes, lineChoices, penBrushes, strokeAttrs, strokeD, type LineChoice, type StrokeLook } from "../ink/brushes";
 import type { Point } from "../ink/types";
 import { theme } from "../render/theme";
 import { currentStrokeStyle, levelToWidth, penStore, usePen, widthToLevel, type PenPreset } from "../store/pen";
@@ -71,8 +72,8 @@ export function PenOptions(): ReactElement {
     <div style={{ display: "grid", gap: 14 }}>
       {/* 펜 그림 — 고른 펜은 위로 올라오고 아래 띠가 지금 색 */}
       {!highlighter ? (
-        <div role="radiogroup" aria-label="펜 종류" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", padding: "10px 6px 0", borderBottom: `1px solid ${theme.color.sub}` }}>
-          {PEN_BRUSHES.map(([k, label]) => {
+        <div role="radiogroup" aria-label={tr("펜 종류", "Pen type")} style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", padding: "10px 6px 0", borderBottom: `1px solid ${theme.color.sub}` }}>
+          {penBrushes().map(([k, label]) => {
             const on = style.brush === k;
             return (
               <button key={k} type="button" role="radio" aria-checked={on} aria-label={label} title={label} onClick={() => set({ penBrush: k })} style={{ display: "grid", justifyItems: "center", gap: 2, padding: 0, border: "none", background: "transparent", cursor: "pointer", color: on ? theme.color.ink : theme.color.asymptote, fontSize: 10.5, whiteSpace: "nowrap" }}>
@@ -85,8 +86,8 @@ export function PenOptions(): ReactElement {
       ) : null}
       {!highlighter && <MyBrushes active={pen.penBrush === "custom" ? pen.penStamp : undefined} color={current} onPick={(id) => set({ penBrush: "custom", penStamp: id })} />}
       {highlighter && (
-        <div role="radiogroup" aria-label="형광펜 촉" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-          {HIGHLIGHT_BRUSHES.map(([k, label]) => (
+        <div role="radiogroup" aria-label={tr("형광펜 촉", "Highlighter tip")} style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+          {highlightBrushes().map(([k, label]) => (
             <button key={k} type="button" role="radio" aria-checked={style.brush === k} aria-label={label} onClick={() => set({ highlightBrush: k === "chisel" ? "chisel" : "round" })} style={{ ...pill(style.brush === k), height: 48, gap: 0, fontSize: 11, color: theme.color.ink }}>
               <StrokeSample look={{ ...style, brush: k, width: 12 }} w={100} h={26} />
               {label}
@@ -96,7 +97,7 @@ export function PenOptions(): ReactElement {
       )}
 
       {/* 굵기 1~100 · 투명도 */}
-      <LevelSlider label={highlighter ? "형광펜 굵기" : "펜 굵기"} value={level} onChange={(L) => set(highlighter ? { highlightWidth: levelToWidth("highlighter", L) } : { penWidth: levelToWidth("pen", L) })} />
+      <LevelSlider label={highlighter ? tr("형광펜 굵기", "Highlighter size") : tr("펜 굵기", "Pen size")} value={level} onChange={(L) => set(highlighter ? { highlightWidth: levelToWidth("highlighter", L) } : { penWidth: levelToWidth("pen", L) })} />
       {(highlighter || style.brush === "pencil") && (
         <OpacitySlider
           color={current}
@@ -107,8 +108,8 @@ export function PenOptions(): ReactElement {
 
       {/* 선 모양 (펜·연필): 굵기 일정 · 필압 받기 · 긴 점선 · 짧은 점선 (삼성노트) */}
       {!highlighter && hasLineStyles(style.brush) && (
-        <div role="radiogroup" aria-label="선 모양" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-          {LINE_CHOICES.map(([k, label]) => {
+        <div role="radiogroup" aria-label={tr("선 모양", "Line style")} style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+          {lineChoices().map(([k, label]) => {
             const chosen: LineChoice = style.line === "dashed" ? "dashed" : style.line === "dotted" ? "dotted" : style.pressure ? "pressure" : "even";
             const brush = pen.penBrush;
             const pick = (c: LineChoice) =>
@@ -128,23 +129,23 @@ export function PenOptions(): ReactElement {
       )}
       {/* 필압 받기 (만년필·캘리그래피·브러시) */}
       {!highlighter && !hasLineStyles(style.brush) && (
-        <Switch label="필압 받기" hint="끄면 세게 눌러도 굵기가 일정해요" checked={style.pressure ?? true} onChange={(v) => set({ penPressure: { ...pen.penPressure, [pen.penBrush]: v } })} />
+        <Switch label={tr("필압 받기", "Pressure")} hint={tr("끄면 세게 눌러도 굵기가 일정해요", "When off, the line stays the same width however hard you press")} checked={style.pressure ?? true} onChange={(v) => set({ penPressure: { ...pen.penPressure, [pen.penBrush]: v } })} />
       )}
 
-      <Switch label="직선 자동 보정" checked={highlighter ? pen.straightHighlight : pen.straightPen} onChange={(v) => set(highlighter ? { straightHighlight: v } : { straightPen: v })} />
-      <Switch label="손글씨 자동 정리 (AI)" hint="켜면 쓰는 손글씨 묶음을 파란 상자로 보여 주고 ✨로 정리해요" checked={pen.autoTidy} onChange={(v) => set({ autoTidy: v })} />
+      <Switch label={tr("직선 자동 보정", "Auto-straighten lines")} checked={highlighter ? pen.straightHighlight : pen.straightPen} onChange={(v) => set(highlighter ? { straightHighlight: v } : { straightPen: v })} />
+      <Switch label={tr("손글씨 자동 정리 (AI)", "Auto-tidy handwriting (AI)")} hint={tr("켜면 쓰는 손글씨 묶음을 파란 상자로 보여 주고 ✨로 정리해요", "Shows handwriting groups in a blue box as you write; tap ✨ to tidy them")} checked={pen.autoTidy} onChange={(v) => set({ autoTidy: v })} />
 
       {/* 색 판 */}
       <ColorGrid value={current} recent={recent} translucent={highlighter} onPick={(c) => penStore.getState().pickColor(c)} />
 
       {/* 즐겨찾는 펜 */}
       {pen.presets.length > 0 && (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6 }} aria-label="즐겨찾는 펜">
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6 }} aria-label={tr("즐겨찾는 펜", "Favorite pens")}>
           {pen.presets.map((pr, i) => (
             <span key={`${pr.color}-${pr.width}-${i}`} style={{ position: "relative" }}>
               <button
                 type="button"
-                aria-label={`즐겨찾는 펜 ${i + 1}`}
+                aria-label={tr(`즐겨찾는 펜 ${i + 1}`, `Favorite pen ${i + 1}`)}
                 onClick={() =>
                   set(
                     pr.kind === "highlighter"
@@ -158,7 +159,7 @@ export function PenOptions(): ReactElement {
               </button>
               <button
                 type="button"
-                aria-label={`즐겨찾는 펜 ${i + 1} 빼기`}
+                aria-label={tr(`즐겨찾는 펜 ${i + 1} 빼기`, `Remove favorite pen ${i + 1}`)}
                 onClick={() => set({ presets: pen.presets.filter((_, j) => j !== i) })}
                 style={{ position: "absolute", top: -6, right: -6, width: 18, height: 18, padding: 0, display: "grid", placeItems: "center", border: "none", borderRadius: "50%", background: theme.color.sub, color: theme.color.ink, cursor: "pointer" }}
               >
@@ -171,7 +172,7 @@ export function PenOptions(): ReactElement {
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
         <button
           type="button"
-          aria-label="지금 펜을 즐겨찾는 펜에 추가"
+          aria-label={tr("지금 펜을 즐겨찾는 펜에 추가", "Add current pen to favorites")}
           disabled={pen.presets.length >= 12}
           onClick={() =>
             set({
@@ -182,20 +183,20 @@ export function PenOptions(): ReactElement {
         >
           <Plus size={18} />
         </button>
-        <button type="button" aria-label="즐겨찾는 펜 모두 빼기" disabled={pen.presets.length === 0} onClick={() => set({ presets: [] })} style={{ ...pill(false), color: theme.color.asymptote, opacity: pen.presets.length === 0 ? 0.4 : 1 }}>
+        <button type="button" aria-label={tr("즐겨찾는 펜 모두 빼기", "Remove all favorite pens")} disabled={pen.presets.length === 0} onClick={() => set({ presets: [] })} style={{ ...pill(false), color: theme.color.asymptote, opacity: pen.presets.length === 0 ? 0.4 : 1 }}>
           <Trash2 size={16} />
         </button>
       </div>
-      {pen.presets.length === 0 && <div style={{ fontSize: 12, color: theme.color.asymptote, textAlign: "center", marginTop: -6 }}>즐겨찾는 펜을 여기에 추가하고 더 간편하게 사용해 보세요.</div>}
+      {pen.presets.length === 0 && <div style={{ fontSize: 12, color: theme.color.asymptote, textAlign: "center", marginTop: -6 }}>{tr("즐겨찾는 펜을 여기에 추가하고 더 간편하게 사용해 보세요.", "Add your favorite pens here for quick access.")}</div>}
 
       {/* 더 보기 */}
       <button type="button" aria-expanded={more} onClick={() => setMore((o) => !o)} style={{ justifySelf: "start", padding: 0, border: "none", background: "transparent", color: theme.color.asymptote, fontSize: 12.5, cursor: "pointer" }}>
-        {more ? "▾" : "▸"} 더 보기 (흔들림 보정 · 손가락)
+        {more ? "▾" : "▸"} {tr("더 보기 (흔들림 보정 · 손가락)", "More (stabilizer · finger input)")}
       </button>
       {more && (
         <>
-          <LevelSlider label="흔들림 보정" value={Math.round(pen.smoothing * 100)} min={0} max={90} onChange={(v) => set({ smoothing: v / 100 })} />
-          <Switch label="손가락으로는 그리지 않기 (S Pen 전용)" hint="손가락은 화면 이동·확대와 고르기만 해요" checked={pen.penOnly} onChange={(v) => set({ penOnly: v })} />
+          <LevelSlider label={tr("흔들림 보정", "Stabilizer")} value={Math.round(pen.smoothing * 100)} min={0} max={90} onChange={(v) => set({ smoothing: v / 100 })} />
+          <Switch label={tr("손가락으로는 그리지 않기 (S Pen 전용)", "Don't draw with fingers (S Pen only)")} hint={tr("손가락은 화면 이동·확대와 고르기만 해요", "Fingers only pan, zoom and select")} checked={pen.penOnly} onChange={(v) => set({ penOnly: v })} />
         </>
       )}
     </div>
@@ -210,12 +211,12 @@ export function StyleOptions(): ReactElement {
   const set = penStore.getState().set;
   return (
     <div style={{ display: "grid", gap: 14 }}>
-      <strong style={{ fontSize: 14 }}>스타일 변경</strong>
-      <div style={{ fontSize: 13, fontWeight: 600, marginBottom: -8 }}>크기</div>
-      <LevelSlider label="스타일 변경 크기" value={widthToLevel("pen", styleWidth)} onChange={(L) => set({ styleWidth: levelToWidth("pen", L) })} />
-      <div style={{ fontSize: 13, fontWeight: 600, marginBottom: -8 }}>색상</div>
+      <strong style={{ fontSize: 14 }}>{tr("스타일 변경", "Restyle")}</strong>
+      <div style={{ fontSize: 13, fontWeight: 600, marginBottom: -8 }}>{tr("크기", "Size")}</div>
+      <LevelSlider label={tr("스타일 변경 크기", "Restyle size")} value={widthToLevel("pen", styleWidth)} onChange={(L) => set({ styleWidth: levelToWidth("pen", L) })} />
+      <div style={{ fontSize: 13, fontWeight: 600, marginBottom: -8 }}>{tr("색상", "Color")}</div>
       <ColorGrid value={styleColor} recent={recent} onPick={(c) => set({ styleColor: c.toUpperCase() })} />
-      <div style={{ fontSize: 12, color: theme.color.asymptote, wordBreak: "keep-all" }}>바꿀 손글씨 위를 펜으로 쓸고 지나가면 그 획의 크기와 색이 바뀌어요 (되돌리기 가능)</div>
+      <div style={{ fontSize: 12, color: theme.color.asymptote, wordBreak: "keep-all" }}>{tr("바꿀 손글씨 위를 펜으로 쓸고 지나가면 그 획의 크기와 색이 바뀌어요 (되돌리기 가능)", "Sweep the pen over handwriting to change its size and color (you can undo)")}</div>
     </div>
   );
 }
@@ -236,9 +237,9 @@ function MyBrushes({ active, color, onPick }: { active: string | undefined; colo
     let n = 0;
     try {
       for (const f of Array.from(files)) n += await importBrushFile(f);
-      setMsg(`브러시 ${n}개를 가져왔어요`);
+      setMsg(tr(`브러시 ${n}개를 가져왔어요`, n === 1 ? "Imported 1 brush" : `Imported ${n} brushes`));
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "가져오지 못했어요");
+      setMsg(e instanceof Error ? e.message : tr("가져오지 못했어요", "Couldn't import"));
     } finally {
       setBusy(false);
       if (file.current) file.current.value = "";
@@ -246,13 +247,13 @@ function MyBrushes({ active, color, onPick }: { active: string | undefined; colo
   };
   return (
     <div style={{ display: "grid", gap: 6 }}>
-      <div style={{ fontSize: 12, color: theme.color.asymptote }}>내 브러시</div>
+      <div style={{ fontSize: 12, color: theme.color.asymptote }}>{tr("내 브러시", "My brushes")}</div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
         {brushes.map((b) => (
           <span key={b.id} style={{ position: "relative" }}>
             <button
               type="button"
-              aria-label={`브러시 ${b.name}`}
+              aria-label={tr(`브러시 ${b.name}`, `Brush: ${b.name}`)}
               aria-pressed={active === b.id}
               title={b.name}
               onClick={() => onPick(b.id)}
@@ -263,7 +264,7 @@ function MyBrushes({ active, color, onPick }: { active: string | undefined; colo
             </button>
             <button
               type="button"
-              aria-label={`브러시 ${b.name} 빼기`}
+              aria-label={tr(`브러시 ${b.name} 빼기`, `Remove brush ${b.name}`)}
               onClick={() => removeBrush(b.id)}
               style={{ position: "absolute", top: -6, right: -6, width: 18, height: 18, padding: 0, display: "grid", placeItems: "center", border: "none", borderRadius: "50%", background: theme.color.sub, color: theme.color.ink, cursor: "pointer" }}
             >
@@ -277,11 +278,11 @@ function MyBrushes({ active, color, onPick }: { active: string | undefined; colo
           onClick={() => file.current?.click()}
           style={{ height: 40, padding: "0 12px", borderRadius: 10, border: `1px dashed ${theme.color.accent}`, background: "#fff", color: theme.color.accent, fontSize: 12.5, cursor: "pointer" }}
         >
-          {busy ? "가져오는 중…" : "+ 브러시 가져오기"}
+          {busy ? tr("가져오는 중…", "Importing…") : tr("+ 브러시 가져오기", "+ Import brush")}
         </button>
         <input ref={file} type="file" multiple accept=".png,.jpg,.jpeg,.webp,.brush,.brushset,.zip,image/*" style={{ display: "none" }} onChange={(e) => void take(e.target.files)} />
       </div>
-      <div style={{ fontSize: 11.5, color: theme.color.asymptote, wordBreak: "keep-all" }}>{msg ?? "브러시 모양 그림(PNG)이나 Procreate 브러시(.brush · .brushset)를 넣으면 펜으로 쓸 수 있어요"}</div>
+      <div style={{ fontSize: 11.5, color: theme.color.asymptote, wordBreak: "keep-all" }}>{msg ?? tr("브러시 모양 그림(PNG)이나 Procreate 브러시(.brush · .brushset)를 넣으면 펜으로 쓸 수 있어요", "Add a brush shape image (PNG) or a Procreate brush (.brush · .brushset) to use it as a pen")}</div>
     </div>
   );
 }

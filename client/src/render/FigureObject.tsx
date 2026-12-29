@@ -1,21 +1,27 @@
 import { Pause, Play, StepForward } from "lucide-react";
 import { memo, useEffect, useMemo, useRef, useState, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, type ReactElement, type ReactNode } from "react";
+import { tr } from "../i18n";
 import type { ObjectItem } from "../ink/types";
 import {
   chaosGame,
   figureNote,
   figureTitle,
   gcd,
-  GOSPER,
   genusSdf,
   golden,
   inMandelbrot,
   julia,
   koch,
   kochStats,
-  LIFE_COLS,
-  LIFE_ROWS,
+  LIFE_CELLS_MAX,
+  LIFE_MAX,
+  LIFE_MIN,
+  LIFE_PATTERNS,
+  lifeGrow,
   lifeRandom,
+  lifeResize,
+  lifeSize,
+  lifeStamp,
   lifeStep,
   logistic,
   logisticOrbit,
@@ -47,7 +53,7 @@ import { btn, current, DEG, MONO, num, onBtn, Slider, Stepper, Turn, useCommit, 
  *   로지스틱: 끌어서 r 구간 확대 · 톡/슬라이더로 r 고르기 → 주기·랴푸노프 지수·xₙ 그래프
  *   만델브로: 톡 확대 · 줄리아 모드(톡/끌기로 c 고르기 → 줄리아 집합)
  *   코흐·시에르핀스키·황금 나선: 단계 −/+ 와 수치 · 혼돈 게임 재생
- *   오일러: 점 끌기·θ 슬라이더   라이프 게임: 칸 톡 · 재생 속도 · 무작위 · 글라이더 총
+ *   오일러: 점 끌기·θ 슬라이더   라이프 게임: 칸 칠하기 · 재생 속도 · 무작위 · 무늬 찍기 · 판 넓히기(자동) · 확대·이동 · 개체 수 그래프
  * 바꾼 것은 IR에 저장 (Undo 1단계). 화소 그림은 <svg><image>(data URL)라 내보내기에도 그대로.
  */
 
@@ -86,24 +92,24 @@ function FigureBox({ item, ir, interactive }: { item: ObjectItem; ir: FigIR; int
     case "klein":
     case "trefoil":
       body = <Surface item={item} data={d} interactive={interactive} W={W} />;
-      hint = "드래그해서 돌리기";
-      if (d.name === "mobius") controls = <Stepper label="반 꼬임" value={d.p?.tw ?? 1} min={1} max={5} onChange={(tw) => setP({ tw }, "꼬임 수")} />;
+      hint = tr("드래그해서 돌리기", "Drag to rotate");
+      if (d.name === "mobius") controls = <Stepper label={tr("반 꼬임", "Half-twists")} value={d.p?.tw ?? 1} min={1} max={5} onChange={(tw) => setP({ tw }, tr("꼬임 수", "Twists"))} />;
       if (d.name === "trefoil") {
         const kp = d.p?.p ?? 2;
         const kq = d.p?.q ?? 3;
         controls = (
           <>
-            <Stepper label="둘레 p" value={kp} min={2} max={5} onChange={(p) => setP({ p, q: fixQ(p, kq) }, "매듭 p")} />
-            <Stepper label="구멍 q" value={kq} min={kp + 1} max={9} onChange={(v) => setP({ q: nextQ(kp, kq, Math.sign(v - kq)) }, "매듭 q")} />
+            <Stepper label={tr("둘레 p", "Winds p")} value={kp} min={2} max={5} onChange={(p) => setP({ p, q: fixQ(p, kq) }, tr("매듭 p", "Knot p"))} />
+            <Stepper label={tr("구멍 q", "Loops q")} value={kq} min={kp + 1} max={9} onChange={(v) => setP({ q: nextQ(kp, kq, Math.sign(v - kq)) }, tr("매듭 q", "Knot q"))} />
           </>
         );
-        hint = "드래그해서 돌리기 · p·q는 서로소만";
+        hint = tr("드래그해서 돌리기 · p·q는 서로소만", "Drag to rotate · p and q must be coprime");
       }
       break;
     case "genus":
       body = <Genus item={item} data={d} interactive={interactive} W={W} />;
-      controls = <Stepper label="구멍" value={d.n ?? 2} min={0} max={4} onChange={(n) => commit({ n }, "구멍 수")} />;
-      hint = "드래그해서 돌리기";
+      controls = <Stepper label={tr("구멍", "Holes")} value={d.n ?? 2} min={0} max={4} onChange={(n) => commit({ n }, tr("구멍 수", "Holes"))} />;
+      hint = tr("드래그해서 돌리기", "Drag to rotate");
       break;
     case "lorenz": {
       const L = lorenzParams(d);
@@ -114,61 +120,61 @@ function FigureBox({ item, ir, interactive }: { item: ObjectItem; ir: FigIR; int
       analysis = (
         <>
           <div>{reg.text}</div>
-          {bf && <div style={{ color: "#C8622A" }}>{res.split === null ? "두 길이 갈라지지 않는다 — 혼돈이 아니면 처음 차이가 사라진다" : `처음 차이 0.00001 → t ≈ ${res.split.toFixed(1)} 에 완전히 다른 길`}</div>}
+          {bf && <div style={{ color: "#C8622A" }}>{res.split === null ? tr("두 길이 갈라지지 않는다 — 혼돈이 아니면 처음 차이가 사라진다", "The two paths stay together — without chaos the initial gap dies out") : tr(`처음 차이 0.00001 → t ≈ ${res.split.toFixed(1)} 에 완전히 다른 길`, `Initial gap 0.00001 → completely different paths by t ≈ ${res.split.toFixed(1)}`)}</div>}
         </>
       );
       controls = (
         <>
-          <Slider label="σ" name="σ (시그마)" value={L.s} min={0.5} max={30} step={0.5} show={num(L.s, 1)} onSlide={slideP("s", "σ")} />
-          <Slider label="ρ" name="ρ (로)" value={L.r} min={0.5} max={120} step={0.5} show={num(L.r, 1)} onSlide={slideP("r", "ρ")} />
-          <Slider label="β" name="β (베타)" value={L.b} min={0.2} max={6} step={0.01} show={num(L.b, 2)} onSlide={slideP("b", "β")} />
-          <button type="button" aria-pressed={bf} style={bf ? onBtn : btn} onClick={() => setP({ bf: bf ? 0 : 1 }, "나비 효과")}>
-            나비 효과
+          <Slider label="σ" name={tr("σ (시그마)", "σ (sigma)")} value={L.s} min={0.5} max={30} step={0.5} show={num(L.s, 1)} onSlide={slideP("s", "σ")} />
+          <Slider label="ρ" name={tr("ρ (로)", "ρ (rho)")} value={L.r} min={0.5} max={120} step={0.5} show={num(L.r, 1)} onSlide={slideP("r", "ρ")} />
+          <Slider label="β" name={tr("β (베타)", "β (beta)")} value={L.b} min={0.2} max={6} step={0.01} show={num(L.b, 2)} onSlide={slideP("b", "β")} />
+          <button type="button" aria-pressed={bf} style={bf ? onBtn : btn} onClick={() => setP({ bf: bf ? 0 : 1 }, tr("나비 효과", "Butterfly effect"))}>
+            {tr("나비 효과", "Butterfly effect")}
           </button>
           <button type="button" style={btn} onClick={() => (prog < 1 ? stopPlay() : play(6000))}>
-            {prog < 1 ? <Pause size={14} /> : <Play size={14} />} {prog < 1 ? "멈추기" : "그려지는 모습"}
+            {prog < 1 ? <Pause size={14} /> : <Play size={14} />} {prog < 1 ? tr("멈추기", "Pause") : tr("그려지는 모습", "Animate")}
           </button>
-          <button type="button" style={btn} onClick={() => commit({ p: { ...d.p, s: LORENZ0.s, r: LORENZ0.r, b: LORENZ0.b } }, "처음 값")}>
-            처음 값
+          <button type="button" style={btn} onClick={() => commit({ p: { ...d.p, s: LORENZ0.s, r: LORENZ0.r, b: LORENZ0.b } }, tr("처음 값", "Reset values"))}>
+            {tr("처음 값", "Reset")}
           </button>
         </>
       );
-      hint = "드래그해서 돌리기 · ρ를 1, 24.7 넘게 바꿔 보기";
+      hint = tr("드래그해서 돌리기 · ρ를 1, 24.7 넘게 바꿔 보기", "Drag to rotate · try pushing ρ past 1 and 24.7");
       break;
     }
     case "mandelbrot": {
       const jm = !!d.p?.jm;
       const c = d.p?.jx !== undefined ? { x: d.p.jx, y: d.p.jy ?? 0 } : null;
-      body = <Mandel data={d} interactive={interactive} W={W} julia={jm} c={c} onZoom={(zoom) => commit({ zoom }, "확대")} onPick={(cx, cy, done) => slide((x) => ({ p: { ...x.p, jx: cx, jy: cy } }), done, "줄리아 c")} />;
-      if (c) analysis = <div>{`c = ${num(c.x)} ${c.y < 0 ? "−" : "+"} ${Math.abs(c.y).toFixed(3)}i — ${inMandelbrot(c) ? "c가 집합 안: 줄리아 집합이 한 덩어리" : "c가 집합 밖: 먼지처럼 흩어짐"}`}</div>;
+      body = <Mandel data={d} interactive={interactive} W={W} julia={jm} c={c} onZoom={(zoom) => commit({ zoom }, tr("확대", "Zoom in"))} onPick={(cx, cy, done) => slide((x) => ({ p: { ...x.p, jx: cx, jy: cy } }), done, tr("줄리아 c", "Julia c"))} />;
+      if (c) analysis = <div>{`c = ${num(c.x)} ${c.y < 0 ? "−" : "+"} ${Math.abs(c.y).toFixed(3)}i — ${inMandelbrot(c) ? tr("c가 집합 안: 줄리아 집합이 한 덩어리", "c is inside the set: the Julia set is connected") : tr("c가 집합 밖: 먼지처럼 흩어짐", "c is outside the set: the Julia set breaks into dust")}`}</div>;
       controls = (
         <>
-          <button type="button" aria-pressed={!jm} style={!jm ? onBtn : btn} onClick={() => jm && setP({ jm: 0 }, "톡 = 확대")}>
-            톡 = 확대
+          <button type="button" aria-pressed={!jm} style={!jm ? onBtn : btn} onClick={() => jm && setP({ jm: 0 }, tr("톡 = 확대", "Tap = zoom"))}>
+            {tr("톡 = 확대", "Tap = zoom")}
           </button>
-          <button type="button" aria-pressed={jm} style={jm ? onBtn : btn} onClick={() => !jm && setP({ jm: 1 }, "톡 = 줄리아")}>
-            톡 = 줄리아 c
+          <button type="button" aria-pressed={jm} style={jm ? onBtn : btn} onClick={() => !jm && setP({ jm: 1 }, tr("톡 = 줄리아", "Tap = Julia"))}>
+            {tr("톡 = 줄리아 c", "Tap = Julia c")}
           </button>
-          <button type="button" style={btn} onClick={() => d.zoom && commit({ zoom: { ...d.zoom, s: Math.min(4, d.zoom.s * 2.5) } }, "축소")}>
-            축소
+          <button type="button" style={btn} onClick={() => d.zoom && commit({ zoom: { ...d.zoom, s: Math.min(4, d.zoom.s * 2.5) } }, tr("축소", "Zoom out"))}>
+            {tr("축소", "Zoom out")}
           </button>
-          <button type="button" style={btn} onClick={() => commit({ zoom: { cx: -0.6, cy: 0, s: 3.2 } }, "처음 크기")}>
-            처음으로
+          <button type="button" style={btn} onClick={() => commit({ zoom: { cx: -0.6, cy: 0, s: 3.2 } }, tr("처음 크기", "Reset zoom"))}>
+            {tr("처음으로", "Reset")}
           </button>
           {c && (
             <button
               type="button"
               style={btn}
               onClick={() => {
-                commit({ p: Object.fromEntries(Object.entries(d.p ?? {}).filter(([k]) => k !== "jx" && k !== "jy")) }, "줄리아 끄기");
+                commit({ p: Object.fromEntries(Object.entries(d.p ?? {}).filter(([k]) => k !== "jx" && k !== "jy")) }, tr("줄리아 끄기", "Hide Julia"));
               }}
             >
-              줄리아 끄기
+              {tr("줄리아 끄기", "Hide Julia")}
             </button>
           )}
         </>
       );
-      hint = jm ? "톡하거나 끌어서 c 고르기 → 오른쪽 아래 줄리아 집합" : `톡 하면 그 자리를 2.5배 확대 · 지금 ×${(3.2 / (d.zoom?.s ?? 3.2)).toPrecision(3)}`;
+      hint = jm ? tr("톡하거나 끌어서 c 고르기 → 오른쪽 아래 줄리아 집합", "Tap or drag to pick c → Julia set at bottom right") : tr(`톡 하면 그 자리를 2.5배 확대 · 지금 ×${(3.2 / (d.zoom?.s ?? 3.2)).toPrecision(3)}`, `Tap to zoom 2.5× there · now ×${(3.2 / (d.zoom?.s ?? 3.2)).toPrecision(3)}`);
       break;
     }
     case "logistic": {
@@ -182,8 +188,8 @@ function FigureBox({ item, ir, interactive }: { item: ObjectItem; ir: FigIR; int
         <>
           <div>
             {`r = ${rc.toFixed(4)} · `}
-            {o.period ? `주기 ${o.period}` : o.lyap < 0 ? "주기 판정 어려움 (분기점 근처 — 아주 천천히 모임)" : "혼돈 (주기 없음)"}
-            {` · λ = ${num(o.lyap)} ${o.lyap < 0 ? "(안정)" : "(혼돈: 가까운 두 점이 멀어진다)"}`}
+            {o.period ? tr(`주기 ${o.period}`, `Period ${o.period}`) : o.lyap < 0 ? tr("주기 판정 어려움 (분기점 근처 — 아주 천천히 모임)", "Period unclear (near a bifurcation — converges very slowly)") : tr("혼돈 (주기 없음)", "Chaos (no period)")}
+            {` · λ = ${num(o.lyap)} ${o.lyap < 0 ? tr("(안정)", "(stable)") : tr("(혼돈: 가까운 두 점이 멀어진다)", "(chaotic: nearby points drift apart)")}`}
           </div>
           {uniq.length > 0 && <div>{`x → ${uniq.map((v) => v.toFixed(3)).join(", ")}`}</div>}
           <Series r={rc} W={W} />
@@ -192,22 +198,22 @@ function FigureBox({ item, ir, interactive }: { item: ObjectItem; ir: FigIR; int
       const span = (a: number, b: number, label: string) => commit({ p: { ...d.p, r0: a, r1: b, rc: rc >= a && rc <= b ? rc : (a + b) / 2 } }, label);
       controls = (
         <>
-          <Slider label="r" name="r 고르기" value={rc} min={r0} max={r1} step={(r1 - r0) / 1000} show={rc.toFixed(3)} onSlide={slideP("rc", "r 고르기")} />
-          <button type="button" style={btn} onClick={() => span(2.5, 4, "처음 구간")}>
-            처음으로
+          <Slider label="r" name={tr("r 고르기", "Choose r")} value={rc} min={r0} max={r1} step={(r1 - r0) / 1000} show={rc.toFixed(3)} onSlide={slideP("rc", tr("r 고르기", "Choose r"))} />
+          <button type="button" style={btn} onClick={() => span(2.5, 4, tr("처음 구간", "Reset range"))}>
+            {tr("처음으로", "Reset")}
           </button>
-          <button type="button" style={btn} onClick={() => span(0, 4, "전체 구간")}>
-            전체 0~4
+          <button type="button" style={btn} onClick={() => span(0, 4, tr("전체 구간", "Full range"))}>
+            {tr("전체 0~4", "All 0–4")}
           </button>
-          <button type="button" style={btn} onClick={() => span(2.9, 3.6, "주기 배가")}>
-            주기 2·4·8…
+          <button type="button" style={btn} onClick={() => span(2.9, 3.6, tr("주기 배가", "Period doubling"))}>
+            {tr("주기 2·4·8…", "Period 2·4·8…")}
           </button>
-          <button type="button" style={btn} onClick={() => span(3.82, 3.86, "주기 3 창")}>
-            주기 3 창
+          <button type="button" style={btn} onClick={() => span(3.82, 3.86, tr("주기 3 창", "Period-3 window"))}>
+            {tr("주기 3 창", "Period-3 window")}
           </button>
         </>
       );
-      hint = "옆으로 끌면 그 r 구간 확대 · 톡 하면 그 r 분석";
+      hint = tr("옆으로 끌면 그 r 구간 확대 · 톡 하면 그 r 분석", "Drag sideways to zoom into an r range · tap to analyze that r");
       break;
     }
     case "koch":
@@ -219,18 +225,18 @@ function FigureBox({ item, ir, interactive }: { item: ObjectItem; ir: FigIR; int
       body = <Flat data={d} W={W} chaos={chaos} />;
       if (d.name === "koch") {
         const k = kochStats(n);
-        stats = `둘레 ×${k.perimeter.toFixed(3)} (→ ∞) · 넓이 ×${k.area.toFixed(4)} (→ 8/5 = 1.6)`;
-      } else if (d.name === "sierpinski") stats = chaosOn ? `점 ${chaos ?? 0}개 — 무작위로 찍어도 같은 모양이 나타난다` : `남은 넓이 (3/4)ⁿ = ${sierpinskiArea(n).toFixed(4)} (→ 0)`;
+        stats = tr(`둘레 ×${k.perimeter.toFixed(3)} (→ ∞) · 넓이 ×${k.area.toFixed(4)} (→ 8/5 = 1.6)`, `Perimeter ×${k.perimeter.toFixed(3)} (→ ∞) · area ×${k.area.toFixed(4)} (→ 8/5 = 1.6)`);
+      } else if (d.name === "sierpinski") stats = chaosOn ? tr(`점 ${chaos ?? 0}개 — 무작위로 찍어도 같은 모양이 나타난다`, `${chaos ?? 0} points — random dots still make the same shape`) : tr(`남은 넓이 (3/4)ⁿ = ${sierpinskiArea(n).toFixed(4)} (→ 0)`, `Remaining area (3/4)ⁿ = ${sierpinskiArea(n).toFixed(4)} (→ 0)`);
       else {
         const sq = golden(n).squares;
         const a = sq[sq.length - 1]?.s ?? 1;
         const b = sq[sq.length - 2]?.s ?? 1;
         const phi = (1 + Math.sqrt(5)) / 2;
-        stats = sq.length > 1 ? `${a}/${b} = ${(a / b).toFixed(5)} · φ = ${phi.toFixed(5)} (차이 ${Math.abs(a / b - phi).toExponential(1)})` : "φ = 1.61803…";
+        stats = sq.length > 1 ? `${a}/${b} = ${(a / b).toFixed(5)} · φ = ${phi.toFixed(5)} (${tr("차이", "diff")} ${Math.abs(a / b - phi).toExponential(1)})` : "φ = 1.61803…";
       }
       controls = (
         <>
-          <Stepper label={d.name === "golden" ? "정사각형" : "단계"} value={n} min={d.name === "golden" ? 1 : 0} max={max} onChange={(v) => commit({ n: v }, "단계")} />
+          <Stepper label={d.name === "golden" ? tr("정사각형", "Squares") : tr("단계", "Steps")} value={n} min={d.name === "golden" ? 1 : 0} max={max} onChange={(v) => commit({ n: v }, tr("단계", "Steps"))} />
           {d.name === "sierpinski" && (
             <button
               type="button"
@@ -246,7 +252,7 @@ function FigureBox({ item, ir, interactive }: { item: ObjectItem; ir: FigIR; int
                 }
               }}
             >
-              혼돈 게임
+              {tr("혼돈 게임", "Chaos game")}
             </button>
           )}
         </>
@@ -255,9 +261,9 @@ function FigureBox({ item, ir, interactive }: { item: ObjectItem; ir: FigIR; int
     }
     case "euler": {
       const t = d.t ?? Math.PI / 4;
-      body = <Euler data={d} W={W} interactive={interactive} onDrag={(v, done) => slide(() => ({ t: v }), done, "각 θ")} />;
-      controls = <Slider label="θ" name="각 θ" value={t} min={0} max={2 * Math.PI} step={Math.PI / 180} show={`${Math.round(t / DEG)}°`} onSlide={(v, done) => slide(() => ({ t: v }), done, "각 θ")} />;
-      hint = "점을 끌거나 슬라이더 — 15°마다 살짝 붙는다";
+      body = <Euler data={d} W={W} interactive={interactive} onDrag={(v, done) => slide(() => ({ t: v }), done, tr("각 θ", "Angle θ"))} />;
+      controls = <Slider label="θ" name={tr("각 θ", "Angle θ")} value={t} min={0} max={2 * Math.PI} step={Math.PI / 180} show={`${Math.round(t / DEG)}°`} onSlide={(v, done) => slide(() => ({ t: v }), done, tr("각 θ", "Angle θ"))} />;
+      hint = tr("점을 끌거나 슬라이더 — 15°마다 살짝 붙는다", "Drag the point or use the slider — snaps every 15°");
       break;
     }
     case "life":
@@ -279,8 +285,8 @@ function FigureBox({ item, ir, interactive }: { item: ObjectItem; ir: FigIR; int
       <button
         type="button"
         aria-expanded={!d.hideInfo}
-        aria-label={`${figureTitle(d)} — 설명 ${d.hideInfo ? "펴기" : "접기"}`}
-        onClick={() => commit({ hideInfo: !d.hideInfo }, d.hideInfo ? "설명 펴기" : "설명 접기")}
+        aria-label={`${figureTitle(d)} — ${d.hideInfo ? tr("설명 펴기", "Show description") : tr("설명 접기", "Hide description")}`}
+        onClick={() => commit({ hideInfo: !d.hideInfo }, d.hideInfo ? tr("설명 펴기", "Show description") : tr("설명 접기", "Hide description"))}
         style={{ display: "block", margin: "4px auto 0", padding: "1px 8px", border: "none", borderRadius: 8, background: "transparent", color: theme.color.ink, fontSize: 15, fontWeight: 600, fontFamily: "inherit", cursor: interactive ? "pointer" : "default", pointerEvents: interactive ? "auto" : "none" }}
       >
         {figureTitle(d)}
@@ -463,7 +469,7 @@ function Mandel({
           <rect x={W - JW - 7} y={H - JH - 7} width={JW + 2} height={JH + 2} fill="none" stroke="#fff" strokeWidth={2} rx={4} />
           <image href={jhref} x={W - JW - 6} y={H - JH - 6} width={JW} height={JH} />
           <text x={W - JW - 2} y={H - JH + 6} fontSize={11} fill="#fff" stroke="#141830" strokeWidth={3} paintOrder="stroke" fontFamily={MONO}>
-            줄리아
+            {tr("줄리아", "Julia")}
           </text>
         </g>
       )}
@@ -516,7 +522,7 @@ function Logistic({ data, interactive, W, orbit, slide }: { data: FigData; inter
         if (a === null) return;
         const r = toR(e);
         if (Math.abs(xOf(r) - xOf(a)) < 6) {
-          slide((x) => ({ p: { ...x.p, rc: r } }), true, "r 고르기");
+          slide((x) => ({ p: { ...x.p, rc: r } }), true, tr("r 고르기", "Choose r"));
           return;
         }
         const lo = Math.min(a, r);
@@ -525,7 +531,7 @@ function Logistic({ data, interactive, W, orbit, slide }: { data: FigData; inter
         slide((x) => {
           const old = x.p?.rc ?? 3.5;
           return { p: { ...x.p, r0: lo, r1: hi, rc: old >= lo && old <= hi ? old : (lo + hi) / 2 } };
-        }, true, "구간 확대");
+        }, true, tr("구간 확대", "Zoom range"));
       }}
       onPointerCancel={() => {
         down.current = null;
@@ -734,103 +740,351 @@ function Euler({ data, W, interactive, onDrag }: { data: FigData; W: number; int
 
 // ─────────────────────────────────────────────────────────── 라이프 게임
 
+interface LifeRun {
+  cells: Array<[number, number]>;
+  rows: number;
+  cols: number;
+  gen: number;
+}
+
+/**
+ * 라이프 게임 — 판 크기를 늘이고 줄이며(가로·세로 따로, 재생 중 가장자리에서 자동으로 넓히기),
+ * 상자 안에서 확대·이동(두 손가락·Ctrl+휠·−/+), 유명한 무늬 찍기, 세대·산 칸 수·개체 수 그래프.
+ * 판 크기·옵션은 data.p (rows·cols·auto·wrap)에 — 예전 노트는 p가 없어 26×40 그대로 열린다.
+ */
 function Life({ item, ir, interactive, W }: { item: ObjectItem; ir: FigIR; interactive: boolean; W: number }) {
-  const [live, setLive] = useState<Array<[number, number]> | null>(null);
-  const [gen, setGen] = useState(ir.data.gen ?? 0);
+  const saved = lifeSize(ir.data);
+  const auto = (ir.data.p?.auto ?? 0) > 0;
+  const wrap = (ir.data.p?.wrap ?? 0) > 0;
+  const [run, setRun] = useState<LifeRun | null>(null);
+  const [draft, setDraft] = useState<Array<[number, number]> | null>(null);
+  const playing = run !== null;
+  const cells = run?.cells ?? draft ?? ir.data.cells ?? [];
+  const rows = run?.rows ?? saved.rows;
+  const cols = run?.cols ?? saved.cols;
+  const gen = run?.gen ?? ir.data.gen ?? 0;
   const [speed, setSpeed] = useState(130);
   const speedRef = useRef(speed);
   speedRef.current = speed;
-  const playing = live !== null;
-  const cells = live ?? ir.data.cells ?? [];
-  const cell = W / LIFE_COLS;
-  const H = cell * LIFE_ROWS;
+  const [hist, setHist] = useState<number[]>([]);
+  const [brush, setBrush] = useState<string | null>(null);
+  const [mode, setMode] = useState<"draw" | "pan">("draw");
+  const [view, setView] = useState({ z: 1, cx: 0, cy: 0 });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const loop = useRef<{ cur: Array<[number, number]>; g: number } | null>(null);
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
-  }, []);
-  const save = (next: Array<[number, number]>, g: number, label: string) => {
+  const loop = useRef<LifeRun | null>(null);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  // 보이는 창: 판 비율을 따르되 너무 납작하거나 길지 않게
+  const Hv = Math.round(W * Math.min(0.8, Math.max(0.45, rows / cols)));
+  const fit = Math.min(W / cols, Hv / rows);
+  const cs = fit * view.z;
+  // 확대 1배면 늘 가운데, 아니면 보는 곳(cx, cy) 중심
+  const cx = view.z <= 1.001 ? cols / 2 : view.cx;
+  const cy = view.z <= 1.001 ? rows / 2 : view.cy;
+  const SX = (c: number) => W / 2 + (c - cx) * cs;
+  const SY = (r: number) => Hv / 2 + (r - cy) * cs;
+
+  const save = (next: Array<[number, number]>, g: number, label: string, size?: { rows: number; cols: number }) => {
     const now = current(item);
-    if (now) sessionStore.getState().commitObjectIR(item.id, now, { ...now, data: { ...now.data, cells: next, gen: g } }, label);
+    if (!now) return;
+    const p = { ...now.data.p, rows: size?.rows ?? saved.rows, cols: size?.cols ?? saved.cols };
+    sessionStore.getState().commitObjectIR(item.id, now, { ...now, data: { ...now.data, cells: next.slice(0, LIFE_CELLS_MAX), gen: g, p } }, label);
   };
+  const setOpt = (k: "auto" | "wrap", v: boolean, label: string) => {
+    const now = current(item);
+    if (now) sessionStore.getState().commitObjectIR(item.id, now, { ...now, data: { ...now.data, p: { ...now.data.p, rows: saved.rows, cols: saved.cols, [k]: v ? 1 : 0 } } }, label);
+  };
+
   const play = () => {
     if (timer.current) {
       clearTimeout(timer.current);
       timer.current = null;
-      if (loop.current) save(loop.current.cur, loop.current.g, "라이프 게임");
+      const L = loop.current;
+      if (L) save(L.cells, L.gen, tr("라이프 게임", "Game of Life"), { rows: L.rows, cols: L.cols });
       loop.current = null;
-      setLive(null);
+      setRun(null);
       return;
     }
-    loop.current = { cur: ir.data.cells ?? [], g: ir.data.gen ?? 0 };
-    setLive(loop.current.cur);
+    setBrush(null);
+    loop.current = { cells: ir.data.cells ?? [], rows: saved.rows, cols: saved.cols, gen: ir.data.gen ?? 0 };
+    setRun({ ...loop.current });
+    setHist([loop.current.cells.length]);
     const tick = () => {
       const L = loop.current;
       if (!L) return;
-      L.cur = lifeStep(L.cur);
-      L.g += 1;
-      setLive(L.cur);
-      setGen(L.g);
+      L.cells = lifeStep(L.cells, L.rows, L.cols, wrap);
+      if (auto && !wrap) {
+        const g = lifeGrow(L.cells, L.rows, L.cols);
+        if (g) {
+          // 위·왼쪽으로 넓혔으면 보던 자리도 같이 민다
+          if (g.dr || g.dc) setView((v) => ({ ...v, cx: v.cx + g.dc, cy: v.cy + g.dr }));
+          L.cells = g.cells;
+          L.rows = g.rows;
+          L.cols = g.cols;
+        }
+      }
+      if (L.cells.length > LIFE_CELLS_MAX) L.cells = L.cells.slice(0, LIFE_CELLS_MAX);
+      L.gen += 1;
+      setRun({ ...L });
+      setHist((h) => [...h.slice(-239), L.cells.length]);
       timer.current = setTimeout(tick, speedRef.current);
     };
     timer.current = setTimeout(tick, speedRef.current);
   };
-  const toggle = (r: number, c: number) => {
-    if (playing) return;
-    const has = cells.some(([a, b]) => a === r && b === c);
-    save(has ? cells.filter(([a, b]) => !(a === r && b === c)) : [...cells, [r, c]], ir.data.gen ?? 0, "칸 바꾸기");
+
+  // ── 판 좌표 ↔ 화면
+  const cellAt = (clientX: number, clientY: number, el: Element): [number, number] => {
+    const b = el.getBoundingClientRect();
+    const sx = ((clientX - b.left) / b.width) * W;
+    const sy = ((clientY - b.top) / b.height) * Hv;
+    return [Math.floor(cy + (sy - Hv / 2) / cs), Math.floor(cx + (sx - W / 2) / cs)];
   };
-  const alive = new Set(cells.map(([r, c]) => r * LIFE_COLS + c));
+  const inBoard = ([r, c]: [number, number]) => r >= 0 && c >= 0 && r < rows && c < cols;
+  const zoomTo = (z: number, ax?: number, ay?: number) => {
+    const nz = Math.max(1, Math.min(24, z));
+    // 화면 점 (ax, ay) 아래의 칸이 그대로 있게
+    const px = ax ?? W / 2;
+    const py = ay ?? Hv / 2;
+    const c = cx + (px - W / 2) / cs;
+    const r = cy + (py - Hv / 2) / cs;
+    const ncs = fit * nz;
+    setView({ z: nz, cx: Math.max(0, Math.min(cols, c - (px - W / 2) / ncs)), cy: Math.max(0, Math.min(rows, r - (py - Hv / 2) / ncs)) });
+  };
+
+  const ptrs = useRef(new Map<number, { x: number; y: number }>());
+  const gesture = useRef<{ kind: "paint"; value: boolean; last: string } | { kind: "pan"; x: number; y: number } | { kind: "pinch"; d: number; z: number } | null>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const onDown = (e: RPointerEvent<SVGSVGElement>) => {
+    if (!interactive) return;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* 무시 */
+    }
+    ptrs.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ptrs.current.size === 2) {
+      const [a, b] = [...ptrs.current.values()];
+      if (a && b) gesture.current = { kind: "pinch", d: Math.hypot(a.x - b.x, a.y - b.y), z: view.z };
+      setDraft(null);
+      return;
+    }
+    const at = cellAt(e.clientX, e.clientY, e.currentTarget);
+    if (mode === "pan" || playing) {
+      gesture.current = { kind: "pan", x: e.clientX, y: e.clientY };
+      return;
+    }
+    if (!inBoard(at)) return;
+    if (brush) {
+      const shape = LIFE_PATTERNS.find((p) => p.key === brush);
+      if (shape) save(lifeStamp(cells, shape.cells, at[0], at[1], rows, cols), gen, tr(`${shape.ko} 놓기`, `Place ${shape.en}`));
+      return;
+    }
+    const has = cells.some(([a, b]) => a === at[0] && b === at[1]);
+    const value = !has;
+    gesture.current = { kind: "paint", value, last: `${at[0]},${at[1]}` };
+    setDraft(value ? [...cells, at] : cells.filter(([a, b]) => !(a === at[0] && b === at[1])));
+  };
+  const onMove = (e: RPointerEvent<SVGSVGElement>) => {
+    const p = ptrs.current.get(e.pointerId);
+    if (!p) return;
+    ptrs.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const g = gesture.current;
+    if (!g) return;
+    if (g.kind === "pinch") {
+      const [a, b] = [...ptrs.current.values()];
+      if (a && b) {
+        const rect = e.currentTarget.getBoundingClientRect();
+        zoomTo((g.z * Math.hypot(a.x - b.x, a.y - b.y)) / Math.max(10, g.d), ((a.x + b.x) / 2 - rect.left) * (W / rect.width), ((a.y + b.y) / 2 - rect.top) * (Hv / rect.height));
+      }
+      return;
+    }
+    if (g.kind === "pan") {
+      if (view.z <= 1.001) return;
+      const dx = e.clientX - g.x;
+      const dy = e.clientY - g.y;
+      g.x = e.clientX;
+      g.y = e.clientY;
+      setView((v) => ({ ...v, cx: Math.max(0, Math.min(cols, v.cx - dx / cs)), cy: Math.max(0, Math.min(rows, v.cy - dy / cs)) }));
+      return;
+    }
+    const at = cellAt(e.clientX, e.clientY, e.currentTarget);
+    const key = `${at[0]},${at[1]}`;
+    if (key === g.last || !inBoard(at)) return;
+    g.last = key;
+    setDraft((d) => {
+      const base = d ?? cells;
+      const has = base.some(([a, b]) => a === at[0] && b === at[1]);
+      if (g.value && !has) return [...base, at];
+      if (!g.value && has) return base.filter(([a, b]) => !(a === at[0] && b === at[1]));
+      return base;
+    });
+  };
+  const onUp = (e: RPointerEvent<SVGSVGElement>) => {
+    ptrs.current.delete(e.pointerId);
+    const g = gesture.current;
+    if (ptrs.current.size > 0) return;
+    gesture.current = null;
+    if (g?.kind === "paint" && draft) {
+      save(draft, gen, tr("칸 칠하기", "Paint cells"));
+      setDraft(null);
+    }
+  };
+  // Ctrl/⌘ + 휠 = 확대 (그냥 휠은 노트 스크롤)
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!el || !interactive) return;
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      const b = el.getBoundingClientRect();
+      zoomTo(view.z * Math.exp(-e.deltaY * 0.0025), ((e.clientX - b.left) / b.width) * W, ((e.clientY - b.top) / b.height) * Hv);
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  });
+
+  // ── 그리기: 보이는 칸만, 한 경로로
+  const r0 = Math.max(0, Math.floor(cy - Hv / 2 / cs) - 1);
+  const r1 = Math.min(rows, Math.ceil(cy + Hv / 2 / cs) + 1);
+  const c0 = Math.max(0, Math.floor(cx - W / 2 / cs) - 1);
+  const c1 = Math.min(cols, Math.ceil(cx + W / 2 / cs) + 1);
+  const gap = cs > 7 ? Math.min(1, cs * 0.08) : 0;
+  const side = Math.max(1, cs - 2 * gap);
+  let live = "";
+  for (const [r, c] of cells) if (r >= r0 && r < r1 && c >= c0 && c < c1) live += `M${(SX(c) + gap).toFixed(1)},${(SY(r) + gap).toFixed(1)}h${side.toFixed(1)}v${side.toFixed(1)}h${(-side).toFixed(1)}z`;
+  let gridPath = "";
+  if (cs >= 5) {
+    for (let c = c0; c <= c1; c++) gridPath += `M${SX(c).toFixed(1)},${SY(r0).toFixed(1)}V${SY(r1).toFixed(1)}`;
+    for (let r = r0; r <= r1; r++) gridPath += `M${SX(c0).toFixed(1)},${SY(r).toFixed(1)}H${SX(c1).toFixed(1)}`;
+  }
+  const pop = cells.length;
+  const hmax = Math.max(1, ...hist);
+  const spark = hist.length > 1 ? hist.map((v, i) => `${i ? "L" : "M"}${((i / (hist.length - 1)) * 120).toFixed(1)},${(26 - (v / hmax) * 22).toFixed(1)}`).join("") : "";
+  const resize = (dr: number, dc: number) => {
+    const nr = Math.max(LIFE_MIN, Math.min(LIFE_MAX, rows + dr));
+    const nc = Math.max(LIFE_MIN, Math.min(LIFE_MAX, cols + dc));
+    if (nr === rows && nc === cols) return;
+    save(lifeResize(cells, nr, nc), gen, dr + dc > 0 ? tr("판 넓히기", "Grow board") : tr("판 줄이기", "Shrink board"), { rows: nr, cols: nc });
+  };
+  const brushInfo = LIFE_PATTERNS.find((p) => p.key === brush);
+  const small = { ...btn, padding: 0, minWidth: 26, minHeight: 26 } as const;
+  const dis = (d: boolean) => ({ opacity: d ? 0.4 : 1 });
+
   return (
     <>
       <svg
+        ref={svgRef}
         width={W}
-        height={H}
-        style={{ display: "block", pointerEvents: interactive ? "auto" : "none", cursor: interactive && !playing ? "pointer" : undefined, background: "#F7F8FA", borderRadius: 6 }}
-        onClick={(e) => {
-          const r = e.currentTarget.getBoundingClientRect();
-          toggle(Math.floor(((e.clientY - r.top) / r.height) * LIFE_ROWS), Math.floor(((e.clientX - r.left) / r.width) * LIFE_COLS));
-        }}
+        height={Hv}
+        role="img"
+        aria-label={tr(`라이프 게임 판 ${cols}×${rows}`, `Game of Life board ${cols}×${rows}`)}
+        style={{ display: "block", pointerEvents: interactive ? "auto" : "none", touchAction: "none", cursor: interactive ? (mode === "pan" || playing ? "grab" : brush ? "copy" : "crosshair") : undefined, background: "#fff", borderRadius: 6, overflow: "hidden" }}
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
       >
-        <path
-          d={[...Array(LIFE_COLS + 1).keys()].map((i) => `M${i * cell},0V${H}`).join("") + [...Array(LIFE_ROWS + 1).keys()].map((i) => `M0,${i * cell}H${W}`).join("")}
-          stroke="#E3E6EB"
-          strokeWidth={0.6}
-        />
-        {cells.map(([r, c]) => (
-          <rect key={`${r},${c}`} x={c * cell + 0.5} y={r * cell + 0.5} width={cell - 1} height={cell - 1} rx={1.5} fill="#2F6DB5" />
-        ))}
+        <rect x={SX(0)} y={SY(0)} width={cols * cs} height={rows * cs} fill="#F7F8FA" stroke={theme.color.sub} strokeWidth={1} />
+        {gridPath && <path d={gridPath} stroke="#E3E6EB" strokeWidth={0.6} />}
+        <path d={live} fill="#2F6DB5" />
+        {view.z > 1.001 && (
+          <text x={W - 8} y={16} textAnchor="end" fontSize={11.5} fill={theme.color.asymptote}>
+            ×{view.z.toFixed(1)}
+          </text>
+        )}
       </svg>
       {interactive && (
-        <div data-export-skip style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 6, marginTop: 6 }}>
-          <button type="button" aria-label={playing ? "멈추기" : "재생"} onClick={play} style={onBtn}>
-            {playing ? <Pause size={14} /> : <Play size={14} />} {playing ? "멈추기" : "재생"}
-          </button>
-          <button
-            type="button"
-            disabled={playing}
-            onClick={() => {
-              const next = lifeStep(cells);
-              setGen((g) => g + 1);
-              save(next, (ir.data.gen ?? 0) + 1, "한 세대");
-            }}
-            style={{ ...btn, opacity: playing ? 0.4 : 1 }}
-          >
-            <StepForward size={14} /> 한 세대
-          </button>
-          <button type="button" disabled={playing} onClick={() => save([], 0, "모두 지우기")} style={{ ...btn, opacity: playing ? 0.4 : 1 }}>
-            지우기
-          </button>
-          <button type="button" disabled={playing} onClick={() => save(lifeRandom(0.3, Date.now() % 1e9), 0, "무작위 채우기")} style={{ ...btn, opacity: playing ? 0.4 : 1 }}>
-            무작위
-          </button>
-          <button type="button" disabled={playing} onClick={() => save(GOSPER, 0, "글라이더 총")} style={{ ...btn, opacity: playing ? 0.4 : 1 }}>
-            글라이더 총
-          </button>
-          <span style={{ fontSize: 12, color: theme.color.asymptote }}>
-            {playing ? gen : (ir.data.gen ?? 0)}세대 · 산 칸 {alive.size}
-          </span>
-          <Slider label="⏱" name="재생 속도" value={440 - speed} min={40} max={400} step={10} show={`${Math.round(1000 / speed)}/초`} onSlide={(v) => setSpeed(440 - v)} />
+        <div data-export-skip style={{ display: "grid", gap: 6, marginTop: 6 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 6 }}>
+            <button type="button" aria-label={playing ? tr("멈추기", "Pause") : tr("재생", "Play")} onClick={play} style={onBtn}>
+              {playing ? <Pause size={14} /> : <Play size={14} />} {playing ? tr("멈추기", "Pause") : tr("재생", "Play")}
+            </button>
+            <button type="button" disabled={playing} onClick={() => save(lifeStep(cells, rows, cols, wrap), gen + 1, tr("한 세대", "One generation"))} style={{ ...btn, ...dis(playing) }}>
+              <StepForward size={14} /> {tr("한 세대", "Step")}
+            </button>
+            <button type="button" disabled={playing} onClick={() => save([], 0, tr("모두 지우기", "Clear all"))} style={{ ...btn, ...dis(playing) }}>
+              {tr("지우기", "Clear")}
+            </button>
+            <button type="button" disabled={playing} onClick={() => save(lifeRandom(0.3, Date.now() % 1e9, rows, cols), 0, tr("무작위 채우기", "Random fill"))} style={{ ...btn, ...dis(playing) }}>
+              {tr("무작위", "Random")}
+            </button>
+            <span style={{ width: 200 }}>
+              <Slider label="⏱" name={tr("재생 속도", "Speed")} value={440 - speed} min={40} max={430} step={10} show={tr(`${Math.round(1000 / speed)}/초`, `${Math.round(1000 / speed)}/s`)} onSlide={(v) => setSpeed(440 - v)} />
+            </span>
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 10, fontSize: 12.5, color: theme.color.asymptote }}>
+            <span>
+              {tr("세대", "Gen")} <b style={{ color: theme.color.ink, fontFamily: MONO }}>{gen}</b>
+            </span>
+            <span>
+              {tr("산 칸", "Alive")} <b style={{ color: theme.color.ink, fontFamily: MONO }}>{pop}</b>
+            </span>
+            {spark && (
+              <svg width={120} height={28} aria-label={tr("산 칸 수 그래프", "Population graph")}>
+                <path d={spark} fill="none" stroke={theme.color.accent} strokeWidth={1.4} />
+              </svg>
+            )}
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 4 }}>
+            <span style={{ fontSize: 12, color: theme.color.asymptote, marginRight: 2 }}>{tr("무늬 찍기", "Stamp")}</span>
+            {LIFE_PATTERNS.map((p) => (
+              <button key={p.key} type="button" disabled={playing} aria-pressed={brush === p.key} onClick={() => setBrush(brush === p.key ? null : p.key)} style={{ ...(brush === p.key ? onBtn : btn), ...dis(playing) }}>
+                {tr(p.ko, p.en)}
+              </button>
+            ))}
+          </div>
+          {brushInfo && <div style={{ textAlign: "center", fontSize: 12, color: theme.color.accent }}>{tr(`판을 톡 하면 그 자리에 ${brushInfo.ko}를 놓아요 (다시 누르면 그만)`, `Tap the board to place a ${brushInfo.en} there (tap the button again to stop)`)}</div>}
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 6, fontSize: 12.5, color: theme.color.ink }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+              {tr("가로", "Cols")}
+              <button type="button" style={{ ...small, ...dis(playing || cols <= LIFE_MIN) }} disabled={playing || cols <= LIFE_MIN} onClick={() => resize(0, -10)} aria-label={tr("가로 줄이기", "Fewer columns")}>
+                −
+              </button>
+              <b style={{ fontFamily: MONO, minWidth: 26, textAlign: "center" }}>{cols}</b>
+              <button type="button" style={{ ...small, ...dis(playing || cols >= LIFE_MAX) }} disabled={playing || cols >= LIFE_MAX} onClick={() => resize(0, 10)} aria-label={tr("가로 늘리기", "More columns")}>
+                +
+              </button>
+            </span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+              {tr("세로", "Rows")}
+              <button type="button" style={{ ...small, ...dis(playing || rows <= LIFE_MIN) }} disabled={playing || rows <= LIFE_MIN} onClick={() => resize(-10, 0)} aria-label={tr("세로 줄이기", "Fewer rows")}>
+                −
+              </button>
+              <b style={{ fontFamily: MONO, minWidth: 26, textAlign: "center" }}>{rows}</b>
+              <button type="button" style={{ ...small, ...dis(playing || rows >= LIFE_MAX) }} disabled={playing || rows >= LIFE_MAX} onClick={() => resize(10, 0)} aria-label={tr("세로 늘리기", "More rows")}>
+                +
+              </button>
+            </span>
+            <button type="button" aria-pressed={auto} disabled={playing || wrap} onClick={() => setOpt("auto", !auto, tr("가장자리에서 넓히기", "Auto-grow at edges"))} style={{ ...(auto ? onBtn : btn), ...dis(playing || wrap) }}>
+              {tr("가장자리에서 넓히기", "Auto-grow")}
+            </button>
+            <button type="button" aria-pressed={wrap} disabled={playing} onClick={() => setOpt("wrap", !wrap, tr("가장자리 잇기", "Wrap edges"))} style={{ ...(wrap ? onBtn : btn), ...dis(playing) }}>
+              {tr("가장자리 잇기 (도넛)", "Wrap (torus)")}
+            </button>
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 6 }}>
+            <button type="button" aria-pressed={mode === "draw"} onClick={() => setMode("draw")} style={mode === "draw" ? onBtn : btn}>
+              {tr("칠하기", "Draw")}
+            </button>
+            <button type="button" aria-pressed={mode === "pan"} onClick={() => setMode("pan")} style={mode === "pan" ? onBtn : btn}>
+              {tr("옮겨 보기", "Pan")}
+            </button>
+            <button type="button" style={small} onClick={() => zoomTo(view.z / 1.4)} aria-label={tr("작게 보기", "Zoom out")} disabled={view.z <= 1.001}>
+              −
+            </button>
+            <button type="button" style={small} onClick={() => zoomTo(view.z * 1.4)} aria-label={tr("크게 보기", "Zoom in")}>
+              +
+            </button>
+            <button type="button" style={btn} onClick={() => setView({ z: 1, cx: 0, cy: 0 })} disabled={view.z <= 1.001}>
+              {tr("전체 보기", "Fit")}
+            </button>
+          </div>
+          <div style={{ textAlign: "center", fontSize: 11.5, color: theme.color.asymptote, wordBreak: "keep-all" }}>{tr("끌어서 칸 칠하기 · 두 손가락이나 Ctrl+휠로 확대 · 확대하면 '옮겨 보기'로 이동", "Drag to paint · pinch or Ctrl+wheel to zoom · use Pan to move when zoomed")}</div>
         </div>
       )}
     </>

@@ -1,4 +1,5 @@
 import { add, div, eq, frac, fromNumber, isZero, mul, neg, ONE, sub, texFrac, textFrac, toNumber, ZERO, type Frac } from "./fraction";
+import { tr } from "../i18n";
 
 /**
  * 선형대수 (연립일차방정식·행렬) — 정확한 분수로 가우스-조르단 소거.
@@ -54,7 +55,7 @@ export function solve(A: Matrix, b: Frac[]): Solution {
 
 export function det(M: Matrix): Frac {
   const n = M.length;
-  if (n === 0 || M.some((r) => r.length !== n)) throw new Error("정사각행렬이 아니에요");
+  if (n === 0 || M.some((r) => r.length !== n)) throw new Error(tr("정사각행렬이 아니에요", "Not a square matrix"));
   const A = M.map((r) => [...r]);
   let d = ONE;
   for (let c = 0; c < n; c++) {
@@ -78,7 +79,7 @@ export function det(M: Matrix): Frac {
 
 export function inverse(M: Matrix): Matrix | null {
   const n = M.length;
-  if (M.some((r) => r.length !== n)) throw new Error("정사각행렬이 아니에요");
+  if (M.some((r) => r.length !== n)) throw new Error(tr("정사각행렬이 아니에요", "Not a square matrix"));
   const aug = M.map((row, i) => [...row, ...Array.from({ length: n }, (_, j) => (i === j ? ONE : ZERO))]);
   const { R, pivots } = rref(aug);
   if (pivots.length < n || pivots.slice(0, n).some((p, i) => p !== i)) return null;
@@ -90,7 +91,7 @@ export const transpose = (M: Matrix): Matrix => (M[0] ?? []).map((_, j) => M.map
 
 export function multiply(A: Matrix, B: Matrix): Matrix {
   const n = A[0]?.length ?? 0;
-  if (n !== B.length) throw new Error(`곱할 수 없어요: ${A.length}×${n} · ${B.length}×${B[0]?.length ?? 0}`);
+  if (n !== B.length) throw new Error(tr(`곱할 수 없어요: ${A.length}×${n} · ${B.length}×${B[0]?.length ?? 0}`, `Can't multiply: ${A.length}×${n} · ${B.length}×${B[0]?.length ?? 0}`));
   return A.map((row) => (B[0] ?? []).map((_, j) => row.reduce((s, a, k) => add(s, mul(a, (B[k] as Frac[])[j] as Frac)), ZERO)));
 }
 
@@ -125,7 +126,7 @@ export function texLinear(coefs: Frac[], vars: readonly string[], constant: Frac
 
 /** 해를 LaTeX로 */
 export function texSolution(sol: Solution, vars: readonly string[]): string {
-  if (sol.kind === "none") return "\\text{해가 없어요 (모순)}";
+  if (sol.kind === "none") return tr("\\text{해가 없어요 (모순)}", "\\text{No solution (inconsistent)}");
   if (sol.kind === "unique") return sol.values.map((v, i) => `${vars[i]} = ${texFrac(v)}`).join(",\\; ");
   // 자유변수를 매개변수 t, s, … 로
   const names = ["t", "s", "u", "v"];
@@ -137,7 +138,7 @@ export function texSolution(sol: Solution, vars: readonly string[]): string {
     const coefs = sol.free.map((f) => neg(row[f] as Frac));
     return `${v} = ${texLinear(coefs, sol.free.map((f) => param.get(f) as string), row[n] as Frac)}`;
   });
-  return `${parts.join(",\\; ")}\\quad(${[...param.values()].join(", ")}\\text{는 아무 수})`;
+  return tr(`${parts.join(",\\; ")}\\quad(${[...param.values()].join(", ")}\\text{는 아무 수})`, `${parts.join(",\\; ")}\\quad(${[...param.values()].join(", ")}\\text{ any number})`);
 }
 
 export function textPoint(values: Frac[]): string {

@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import type { ReactElement } from "react";
 import { theme } from "../render/theme";
 import { penStore, usePen } from "../store/pen";
@@ -7,18 +8,18 @@ import { penStore, usePen } from "../store/pen";
  *   고정형:  두른 고리 안의 것 (끝을 시작점으로 곧게 이어 닫는다)
  *   자유형:  그은 선이 닿은 것 + 감싼 것 (끝을 잇지 않는다, 자유롭게 긋기)
  */
-const STYLES = [
+const styles = () => [
   {
     key: "apple",
-    label: "고정형",
-    note: "빙 둘러 감싼 것만 (끝을 시작점으로 이어요)",
+    label: tr("고정형", "Enclose"),
+    note: tr("빙 둘러 감싼 것만 (끝을 시작점으로 이어요)", "Only what you circle (the end joins the start)"),
     preview: "M10,30 C10,10 50,6 62,18 C74,30 60,46 36,46 C20,46 12,40 10,30 Z",
     closed: true,
   },
   {
     key: "samsung",
-    label: "자유형",
-    note: "그은 선이 닿은 것 모두 (자유롭게 그어요)",
+    label: tr("자유형", "Freeform"),
+    note: tr("그은 선이 닿은 것 모두 (자유롭게 그어요)", "Everything the line touches (draw freely)"),
     preview: "M8,40 C18,10 30,44 40,18 C48,2 60,40 70,14",
     closed: false,
   },
@@ -28,9 +29,9 @@ export function LassoOptions(): ReactElement {
   const style = usePen((s) => s.lassoStyle);
   return (
     <div style={{ display: "grid", gap: theme.space[3] }}>
-      <strong style={{ fontSize: 14 }}>올가미</strong>
+      <strong style={{ fontSize: 14 }}>{tr("올가미", "Lasso")}</strong>
       <div style={{ display: "grid", gap: 6 }}>
-        {STYLES.map((s) => {
+        {styles().map((s) => {
           const on = style === s.key;
           return (
             <button
@@ -69,7 +70,7 @@ export function LassoOptions(): ReactElement {
           );
         })}
       </div>
-      <span style={{ fontSize: 12, color: theme.color.asymptote }}>고른 것은 끌어서 옮기고, 모서리로 크기·돌리기</span>
+      <span style={{ fontSize: 12, color: theme.color.asymptote }}>{tr("고른 것은 끌어서 옮기고, 모서리로 크기·돌리기", "Drag a selection to move it; use the corners to resize or rotate")}</span>
     </div>
   );
 }

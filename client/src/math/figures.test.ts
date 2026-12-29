@@ -1,7 +1,7 @@
 import { SceneIRSchema } from "@sketchlab/shared";
 import { describe, expect, it } from "vitest";
 import { buildFromInput } from "./build";
-import { chaosGame, figureNote, figureTitle, GOSPER, genusSdf, golden, inMandelbrot, julia, koch, kochStats, knotInfo, lifeRandom, lifeStep, logistic, logisticOrbit, lorenz, LORENZ0, lorenzRegime, mandelbrot, paintMesh, parseFigure, sierpinski, sierpinskiArea, surfaceMesh } from "./figures";
+import { chaosGame, figureNote, figureTitle, GOSPER, genusSdf, golden, inMandelbrot, julia, koch, kochStats, knotInfo, LIFE_PATTERNS, lifeGrow, lifeRandom, lifeResize, lifeSize, lifeStamp, lifeStep, logistic, logisticOrbit, lorenz, LORENZ0, lorenzRegime, mandelbrot, paintMesh, parseFigure, sierpinski, sierpinskiArea, surfaceMesh } from "./figures";
 
 describe("유명한 그림", () => {
   it("이름으로 고르기 (한글·영어)", () => {
@@ -149,4 +149,53 @@ describe("유명한 그림", () => {
     for (let i = 0; i < 60; i++) g = lifeStep(g);
     expect(g.length).toBeGreaterThan(GOSPER.length);
   });
+
+  it("라이프 게임 판 넓히기: 예전 노트는 26×40, 가장자리의 글라이더를 따라 판이 자란다", () => {
+    expect(lifeSize({})).toEqual({ rows: 26, cols: 40 });
+    expect(lifeSize({ p: { rows: 120, cols: 9999 } })).toEqual({ rows: 120, cols: 300 });
+    const glider = LIFE_PATTERNS.find((p) => p.key === "glider")!.cells;
+    // 10×10 판 오른쪽 아래로 가는 글라이더 — 넓히지 않으면 구석에서 굳어 버린다
+    let cells = glider.map(([r, c]) => [r + 5, c + 5] as [number, number]);
+    let rows = 10;
+    let cols = 10;
+    for (let i = 0; i < 80; i++) {
+      cells = lifeStep(cells, rows, cols);
+      const g = lifeGrow(cells, rows, cols);
+      if (g) ({ cells, rows, cols } = g);
+    }
+    expect(cells.length).toBe(5); // 글라이더 그대로
+    expect(rows).toBeGreaterThan(20);
+    expect(cols).toBeGreaterThan(20);
+    // 위·왼쪽으로 넓히면 좌표를 민다
+    const up = lifeGrow([[0, 5]], 10, 10, 8)!;
+    expect(up.cells).toEqual([[8, 5]]);
+    expect(up.rows).toBe(18);
+    expect(up.dr).toBe(8);
+  });
+
+  it("라이프 게임: 도넛 판에서는 글라이더가 한 바퀴 돌아 제자리로 (4세대마다 한 칸, 10×10이면 40세대)", () => {
+    const glider = LIFE_PATTERNS.find((p) => p.key === "glider")!.cells;
+    let cells = glider.map(([r, c]) => [r, c] as [number, number]);
+    for (let i = 0; i < 40; i++) cells = lifeStep(cells, 10, 10, true);
+    expect(cells).toEqual([...glider].sort((a, b) => a[0] - b[0] || a[1] - b[1]));
+  });
+
+  it("라이프 게임 무늬: 펄서는 주기 3, 경량 우주선은 4세대에 2칸, 판 줄이면 밖 칸은 사라진다", () => {
+    const pulsar = LIFE_PATTERNS.find((p) => p.key === "pulsar")!.cells;
+    const P = lifeStamp([], pulsar, 15, 15, 30, 30);
+    expect(P.length).toBe(48);
+    let g = P;
+    for (let i = 0; i < 3; i++) g = lifeStep(g, 30, 30);
+    expect(g).toEqual([...P].sort((a, b) => a[0] - b[0] || a[1] - b[1]));
+    const lwss = LIFE_PATTERNS.find((p) => p.key === "lwss")!.cells;
+    let s = lifeStamp([], lwss, 10, 10, 20, 40);
+    const minC = (x: Array<[number, number]>) => Math.min(...x.map(([, c]) => c));
+    const c0 = minC(s);
+    for (let i = 0; i < 4; i++) s = lifeStep(s, 20, 40);
+    expect(s.length).toBe(9);
+    expect(Math.abs(minC(s) - c0)).toBe(2);
+    expect(lifeResize([[1, 1], [5, 30]], 10, 10)).toEqual([[1, 1]]);
+    expect(lifeRandom(0.5, 3, 200, 200).length).toBeLessThanOrEqual(20000);
+  });
 });
+

@@ -10,6 +10,7 @@ import { isFresh } from "./Shape2DView";
 import { line } from "./SolidObject";
 import { plot, solid, theme } from "./theme";
 import { useTurntable } from "./useTurntable";
+import { tr } from "../i18n";
 
 /**
  * 공간좌표 객체 — 좌표공간의 점과 수선 (마스터스펙 v4 §12.5). 돌려 볼 수 있다 (useTurntable).
@@ -118,7 +119,7 @@ function SpaceBox({ item, ir, interactive }: { item: ObjectItem; ir: SpaceIR; in
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
-      sessionStore.getState().commitObjectIR(item.id, start, at(ev), "3D 옮기기");
+      sessionStore.getState().commitObjectIR(item.id, start, at(ev), tr("3D 옮기기", "Move in 3D"));
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
@@ -132,7 +133,7 @@ function SpaceBox({ item, ir, interactive }: { item: ObjectItem; ir: SpaceIR; in
     sliderStart.current ??= now;
     const next: SpaceIR = { ...now, data: { ...now.data, params: (now.data.params ?? []).map((p) => (p.name === name ? { ...p, value } : p)) } };
     if (commit) {
-      sessionStore.getState().commitObjectIR(item.id, sliderStart.current, next, "계수 변경");
+      sessionStore.getState().commitObjectIR(item.id, sliderStart.current, next, tr("계수 변경", "Change parameter"));
       sliderStart.current = null;
     } else sessionStore.getState().previewObjectIR(item.id, next);
   };
@@ -250,7 +251,7 @@ function SpaceBox({ item, ir, interactive }: { item: ObjectItem; ir: SpaceIR; in
               <i style={{ fontFamily: varFont }}>{p.name} =</i>
               <input
                 type="range"
-                aria-label={`계수 ${p.name}`}
+                aria-label={tr(`계수 ${p.name}`, `Parameter ${p.name}`)}
                 min={p.min}
                 max={p.max}
                 step={p.step}
@@ -270,7 +271,9 @@ function SpaceBox({ item, ir, interactive }: { item: ObjectItem; ir: SpaceIR; in
       )}
       {interactive && (
         <div data-export-skip style={{ textAlign: "center", fontSize: 12, color: theme.color.asymptote }}>
-          드래그해서 돌리기 · {handles.length ? "동그라미를 끌어 옮기기 · " : ""}두 번 탭하면 처음 각도
+          {tr("드래그해서 돌리기 · ", "Drag to rotate · ")}
+          {handles.length ? tr("동그라미를 끌어 옮기기 · ", "drag the dots to move · ") : ""}
+          {tr("두 번 탭하면 처음 각도", "double-tap to reset")}
         </div>
       )}
     </div>
