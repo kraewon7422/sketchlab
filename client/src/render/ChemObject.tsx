@@ -521,13 +521,23 @@ function Wedges({ d, bond }: { d: ChemDrawing; bond: number }) {
 
 const fmt = (n: number, d = 1) => (Math.round(n * 10 ** d) / 10 ** d).toLocaleString("ko-KR");
 
+/** 작용기·상태 이름 (props.ts는 한국어 키로 돌려준다) → 영어 화면용 */
+const EN_TERMS: Record<string, string> = {
+  카복실산: "carboxylic acid", 에스터: "ester", "산 무수물": "acid anhydride", 아마이드: "amide", "산 할로젠화물": "acyl halide",
+  알데하이드: "aldehyde", 케톤: "ketone", 페놀: "phenol", 알코올: "alcohol", 에터: "ether", 나이트로: "nitro", 나이트릴: "nitrile",
+  아민: "amine", "아닐린형 아민": "aryl amine", "방향족 질소 고리": "aromatic N-heterocycle", 싸이올: "thiol", 설폰산: "sulfonic acid",
+  인산기: "phosphate", 할로젠: "halide", "알카인 (삼중 결합)": "alkyne (triple bond)", "알켄 (이중 결합)": "alkene (double bond)",
+  "방향족 고리": "aromatic ring", 고체: "solid", 액체: "liquid", 기체: "gas",
+};
+const term = (ko: string): string => tr(ko, EN_TERMS[ko] ?? ko);
+
 /** 물성 카드 — 계산한 값과 PubChem 값(출처 표시) */
 function PropsCard({ p, width, iupac }: { p: MolProps; width: number; iupac?: string | undefined }) {
   const rows: Array<[string, string]> = [[tr("분자식", "Formula"), p.formula], [tr("분자량", "Molar mass"), `${fmt(p.mw, 2)} g/mol`]];
-  if (p.state) rows.push([tr("25 °C 상태", "State at 25 °C"), p.state]);
+  if (p.state) rows.push([tr("25 °C 상태", "State at 25 °C"), term(p.state)]);
   if (p.mp != null) rows.push([tr("녹는점", "Melting point"), `${p.mp} °C`]);
   if (p.bp != null) rows.push([tr("끓는점", "Boiling point"), `${p.bp} °C`]);
-  if (p.groups.length) rows.push([tr("작용기", "Functional groups"), p.groups.join(" · ")]);
+  if (p.groups.length) rows.push([tr("작용기", "Functional groups"), p.groups.map(term).join(" · ")]);
   if (p.rings) rows.push([tr("고리", "Rings"), p.aromaticRings ? tr(`${p.rings}개 (방향족 ${p.aromaticRings})`, `${p.rings} (${p.aromaticRings} aromatic)`) : tr(`${p.rings}개`, String(p.rings))]);
   if (p.stereoCenters) rows.push([tr("입체 중심", "Stereocenters"), tr(`${p.stereoCenters}개 (키랄)`, `${p.stereoCenters} (chiral)`)]);
   rows.push([tr("수소 결합", "H-bonds"), tr(`주개 ${p.hbd} · 받개 ${p.hba}`, `${p.hbd} donors · ${p.hba} acceptors`)]);

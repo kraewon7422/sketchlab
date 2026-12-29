@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import { toSmiles } from "./iupac";
 import { parseName } from "./iupacParse";
 import { CATEGORIES, MOLECULES } from "./catalog";
@@ -64,7 +65,7 @@ export function chemFromInput(input: string): { smiles: string; name?: string; g
     const smiles = toSmiles(p.mol);
     if (p.exact || !p.naming) return { smiles };
     // 규칙에 어긋난 이름: 구조는 그리고, 캡션에 바로잡은 이름
-    return { smiles, name: `“${t}” → 올바른 이름: ${p.naming.ko} (${p.naming.en})` };
+    return { smiles, name: tr(`“${t}” → 올바른 이름: ${p.naming.ko} (${p.naming.en})`, `“${t}” → correct name: ${p.naming.en}`) };
   }
   const prefixed = /^smiles\s*:\s*(\S+)$/i.exec(t);
   if (prefixed) return { smiles: prefixed[1] as string };
