@@ -1,4 +1,4 @@
-/** ƒ 수식·그래프 시트의 예시 단추 */
+/** ƒ 수식·그래프 시트의 예시 단추 — 분야 탭 → 작은 묶음 → 단추 */
 import { tr } from "../i18n";
 
 export type Example = [label: string, input: string];
@@ -6,24 +6,37 @@ export type Example = [label: string, input: string];
 /** 예시 하나: [이름, 입력] (두 언어 이름이 같을 때) · [한국어 이름, English label, 입력] */
 type RawExample = readonly [label: string, input: string] | readonly [ko: string, en: string, input: string];
 
+export type FieldKey = "graph" | "algebra" | "geometry" | "physics" | "chem" | "computer" | "proofs";
+
 interface RawGroup {
+  field: FieldKey;
   title: readonly [ko: string, en: string];
   examples: RawExample[];
   solids?: true;
   chem?: true;
-  open?: true;
 }
 
+/** 분야 탭 (시트 맨 위 한 줄) */
+const RAW_FIELDS: Array<{ key: FieldKey; ko: string; en: string }> = [
+  { key: "graph", ko: "함수·그래프", en: "Graphs" },
+  { key: "algebra", ko: "대수·확률", en: "Algebra" },
+  { key: "geometry", ko: "기하·공간", en: "Geometry" },
+  { key: "physics", ko: "물리", en: "Physics" },
+  { key: "chem", ko: "화학", en: "Chemistry" },
+  { key: "computer", ko: "컴퓨터", en: "Computing" },
+  { key: "proofs", ko: "새 증명", en: "New proofs" },
+];
+
 /**
- * 예시 단추 — 분류별로 접었다 펴기 (처음엔 그래프·방정식만 펼쳐 둔다).
- * 차례: 학교 수학(그래프 → 삼각함수 → 방정식 → 수식 → 확률 → 집합 → 공간) → 컴퓨터·인공지능 → 위상·프랙탈 → 과학·혼돈 → 화학.
- * 같은 예시는 한 묶음에만 (formulaGroups.test.ts가 지킨다).
+ * 예시 단추 — 분야마다 작은 묶음 몇 개.
+ * 같은 예시는 한 곳에만 (formulaExamples.test.ts가 지킨다).
  * 입력(마지막 칸)은 파서가 읽는 글자라 번역하지 않는다 — 이름만 두 언어.
  */
 const RAW: RawGroup[] = [
+  // ── 함수·그래프
   {
+    field: "graph",
     title: ["그래프", "Graphs"],
-    open: true,
     examples: [
       ["포물선", "Parabola", "y=x^2-3"],
       ["y=1/x (유리함수)", "y=1/x (rational)", "y=\\frac{1}{x}"],
@@ -35,13 +48,13 @@ const RAW: RawGroup[] = [
       ["정적분", "Definite integral", "\\int_0^2 x^2\\,dx"],
       ["부등식 영역", "Inequality region", "1<x+y<3"],
       ["원 안쪽", "Inside a circle", "x^2+y^2\\le 4"],
-      ["피타고라스 (유클리드 증명)", "Pythagoras (Euclid's proof)", "피타고라스 유클리드 증명"],
       ["가우스 기호 [x]", "Floor [x]", "y=[x]"],
       ["소수 부분 x−[x]", "Fractional part x−[x]", "y=x-[x]"],
       ["투퍼 공식", "Tupper's formula", "투퍼 공식"],
     ],
   },
   {
+    field: "graph",
     title: ["삼각함수·역삼각·쌍곡선", "Trig, inverse trig & hyperbolic"],
     examples: [
       ["sin", "y=\\sin x"],
@@ -59,8 +72,22 @@ const RAW: RawGroup[] = [
     ],
   },
   {
+    field: "graph",
+    title: ["특수 함수·급수", "Special functions & series"],
+    examples: [
+      ["감마 함수", "Gamma function", "y=gamma(x)"],
+      ["리만 제타", "Riemann zeta", "y=zeta(x)"],
+      ["제타 임계선 영점", "Zeta zeros on the critical line", "리만 제타 임계선"],
+      ["푸리에 급수", "Fourier series", "푸리에 급수"],
+      ["테일러 급수", "Taylor series", "테일러 sin"],
+      ["계단 함수", "Step function", "y=step(x)"],
+    ],
+  },
+
+  // ── 대수·확률
+  {
+    field: "algebra",
     title: ["방정식·행렬", "Equations & matrices"],
-    open: true,
     examples: [
       ["연립방정식", "System of equations", "2x+3y=7, x-y=1"],
       ["3원 연립", "Three unknowns", "x+y+z=6, 2x-y+z=3, x+2y-z=2"],
@@ -70,14 +97,17 @@ const RAW: RawGroup[] = [
     ],
   },
   {
+    field: "algebra",
     title: ["수식", "Formulas"],
     examples: [
       ["시그마", "Sigma (sum)", "\\sum_{k=1}^{n} k=\\frac{n(n+1)}{2}"],
       ["극한", "Limit", "\\lim_{x\\to 0}\\frac{\\sin x}{x}=1"],
       ["근의 공식", "Quadratic formula", "x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}"],
+      ["오일러 공식", "Euler's formula", "오일러 공식"],
     ],
   },
   {
+    field: "algebra",
     title: ["확률·통계", "Probability & statistics"],
     examples: [
       ["정규분포 확률", "Normal probability", "N(170,6^2), P(164<X<182)"],
@@ -88,6 +118,7 @@ const RAW: RawGroup[] = [
     ],
   },
   {
+    field: "algebra",
     title: ["집합 (벤 다이어그램)", "Sets (Venn diagrams)"],
     examples: [
       ["세 집합 직접 칠하기", "Shade three sets yourself", "벤 3"],
@@ -97,8 +128,16 @@ const RAW: RawGroup[] = [
       ["세 집합", "Three sets", "(A\\cup B)\\cap C"],
     ],
   },
-  { title: ["공간좌표·입체도형", "3D coordinates & solids"], examples: [["공간좌표", "Point in space", "A(2,3,4)"]], solids: true },
+
+  // ── 기하·공간
   {
+    field: "geometry",
+    title: ["평면 도형", "Plane geometry"],
+    examples: [["피타고라스 (유클리드 증명)", "Pythagoras (Euclid's proof)", "피타고라스 유클리드 증명"]],
+  },
+  { field: "geometry", title: ["공간좌표·입체도형", "3D coordinates & solids"], examples: [["공간좌표", "Point in space", "A(2,3,4)"]], solids: true },
+  {
+    field: "geometry",
     title: ["공간 곡면·벡터", "Surfaces & vectors"],
     examples: [
       ["포물면", "Paraboloid", "z=x^2+y^2"],
@@ -112,33 +151,7 @@ const RAW: RawGroup[] = [
     ],
   },
   {
-    title: ["컴퓨터·해석 함수", "Computing & special functions"],
-    examples: [
-      ["시그모이드", "Sigmoid", "y=sigmoid(x)"],
-      ["ReLU", "y=relu(x)"],
-      ["Leaky ReLU", "y=leakyrelu(x)"],
-      ["softplus", "y=softplus(x)"],
-      ["GELU", "y=gelu(x)"],
-      ["계단 함수", "Step function", "y=step(x)"],
-      ["감마 함수", "Gamma function", "y=gamma(x)"],
-      ["리만 제타", "Riemann zeta", "y=zeta(x)"],
-      ["제타 임계선 영점", "Zeta zeros on the critical line", "리만 제타 임계선"],
-      ["푸리에 급수", "Fourier series", "푸리에 급수"],
-      ["테일러 급수", "Taylor series", "테일러 sin"],
-    ],
-  },
-  {
-    title: ["인공지능·텐서", "AI & tensors"],
-    examples: [
-      ["경사하강법", "Gradient descent", "경사하강법"],
-      ["신경망", "Neural network", "신경망 3-4-4-2"],
-      ["큰 신경망", "Large neural network", "신경망 10-16-16-3"],
-      ["역전파 (신경망 학습)", "Backpropagation (training)", "역전파"],
-      ["텐서 2×3×4", "Tensor 2×3×4", "텐서 2x3x4"],
-      ["값 있는 텐서", "Tensor with values", "[[[1,2],[3,4]],[[5,6],[7,8]]]"],
-    ],
-  },
-  {
+    field: "geometry",
     title: ["위상수학·프랙탈", "Topology & fractals"],
     examples: [
       ["도넛 ↔ 컵", "Donut ↔ mug", "도넛 컵"],
@@ -153,77 +166,67 @@ const RAW: RawGroup[] = [
     ],
   },
   {
-    title: ["과학·혼돈", "Science & chaos"],
-    examples: [
-      ["오일러 공식", "Euler's formula", "오일러 공식"],
-      ["로렌츠 끌개 (나비 효과)", "Lorenz attractor (butterfly effect)", "로렌츠 끌개"],
-      ["로지스틱 사상 (혼돈)", "Logistic map (chaos)", "로지스틱 사상"],
-      ["라이프 게임", "Game of Life", "라이프 게임"],
-      ["원자 오비탈 s·p·d·f", "Atomic orbitals s·p·d·f", "원자 오비탈"],
-      ["전자기파 진행", "Electromagnetic wave", "전자기파"],
-    ],
-  },
-  {
-    title: ["물리 샌드박스", "Physics sandbox"],
-    examples: [
-      ["역학 (공·깃털·상자, 되감기)", "Mechanics (ball, feather, box, rewind)", "물리 샌드박스"],
-      ["유체 (물·연기, 나비에–스토크스)", "Fluids (water & smoke, Navier–Stokes)", "유체"],
-      ["열역학 (카르노·스털링 열기관)", "Thermodynamics (Carnot & Stirling engines)", "열역학"],
-      ["전자기 (전기장·자기장)", "Electromagnetism (E & B fields)", "전자기"],
-      ["광학 (프리즘·렌즈)", "Optics (prisms & lenses)", "광학"],
-      ["양자 (광전 효과·이중 슬릿·터널링)", "Quantum (photoelectric, double slit, tunneling)", "양자"],
-      ["고체 물리 (결정·띠 구조)", "Solid-state (crystals & band structure)", "고체 물리"],
-    ],
-  },
-  {
+    field: "geometry",
     title: ["4차원 도형", "4D shapes"],
     examples: [
       ["테서랙트", "Tesseract", "테서랙트"],
+      ["16포체", "16-cell", "16포체"],
+      ["24포체", "24-cell", "24포체"],
       ["600포체", "600-cell", "600포체"],
-      ["사원수 줄리아 집합", "Quaternion Julia set", "줄리아 집합"],
+      ["초구", "Glome", "초구"],
+      ["쌍원기둥", "Duocylinder", "쌍원기둥"],
+      ["구기둥", "Spherinder", "구기둥"],
+      ["큐빈더", "Cubinder", "큐빈더"],
+      ["타이거", "Tiger", "타이거"],
+      ["사원수 줄리아", "Quaternion Julia", "줄리아 집합"],
+      ["줄리아 z³+c", "Julia z³+c", "줄리아 z3"],
+      ["폴드박스", "Foldbox", "폴드박스"],
     ],
   },
+
+  // ── 물리
   {
-    title: ["컴퓨터 과학", "Computer science"],
+    field: "physics",
+    title: ["물리 샌드박스", "Physics sandbox"],
     examples: [
-      ["튜링 기계", "Turing machine", "튜링 기계"],
-      ["바쁜 비버 BB(5)", "Busy Beaver BB(5)", "바쁜 비버"],
-      ["라이프 게임 (칸 늘리기)", "Game of Life (resizable grid)", "game of life"],
+      ["역학", "Mechanics", "물리 샌드박스"],
+      ["유체", "Fluids", "유체"],
+      ["열역학", "Thermodynamics", "열역학"],
+      ["전자기", "Electromagnetism", "전자기"],
+      ["광학", "Optics", "광학"],
+      ["양자", "Quantum", "양자"],
+      ["고체 물리", "Solid state", "고체 물리"],
     ],
   },
   {
-    title: ["새로 증명된 정리", "Newly proved theorems"],
+    field: "physics",
+    title: ["혼돈·파동·원자", "Chaos, waves & atoms"],
     examples: [
-      ["카케야 추측 (3차원, 2025)", "Kakeya conjecture (3D, 2025)", "카케야"],
-      ["소파 옮기기 문제 (2024)", "Moving sofa problem (2024)", "소파 문제"],
-      ["아인슈타인 타일 (2023)", "Einstein tile (2023)", "아인슈타인 타일"],
-      ["리만 가설 (아직 미해결)", "Riemann hypothesis (still open)", "리만 가설"],
+      ["로렌츠 끌개", "Lorenz attractor", "로렌츠 끌개"],
+      ["로지스틱 사상", "Logistic map", "로지스틱 사상"],
+      ["전자기파", "Electromagnetic wave", "전자기파"],
+      ["원자 오비탈", "Atomic orbitals", "원자 오비탈"],
     ],
   },
   {
-    title: ["전기 회로·논리 회로", "Circuits & logic gates"],
+    field: "physics",
+    title: ["전기 회로", "Electric circuits"],
     examples: [
       ["직렬 회로", "Series circuit", "직렬 회로"],
-      ["병렬 회로 (전구)", "Parallel circuit (bulbs)", "병렬 회로"],
-      ["RC 회로 (축전기 충전)", "RC circuit (charging a capacitor)", "RC 회로"],
+      ["병렬 회로", "Parallel circuit", "병렬 회로"],
+      ["RC 회로", "RC circuit", "RC 회로"],
       ["교류 회로", "AC circuit", "교류 회로"],
-      ["가변저항 회로", "Variable resistor circuit", "가변저항 회로"],
-      ["AND 게이트", "AND gate", "AND"],
-      ["OR 게이트", "OR gate", "OR"],
-      ["NOT 게이트", "NOT gate", "NOT"],
-      ["NAND 게이트", "NAND gate", "NAND"],
-      ["NOR 게이트", "NOR gate", "NOR"],
-      ["XOR 게이트", "XOR gate", "XOR"],
-      ["반가산기", "Half adder", "반가산기"],
-      ["전가산기", "Full adder", "전가산기"],
-      ["기억 소자 (SR 래치)", "Memory cell (SR latch)", "SR 래치"],
-      ["D 플립플롭", "D flip-flop", "D 플립플롭"],
+      ["가변저항 회로", "Variable resistor", "가변저항 회로"],
     ],
   },
+
+  // ── 화학
+  { field: "chem", title: ["화학 구조식", "Chemical structures"], examples: [], chem: true },
   {
-    title: ["유기 화합물 이름 (IUPAC)", "Organic compound names (IUPAC)"],
+    field: "chem",
+    title: ["유기 화합물 이름 (IUPAC)", "Organic names (IUPAC)"],
     examples: [
-      ["이름 퍼즐 (오늘의 문제)", "Naming puzzle (daily)", "이름 퍼즐"],
+      ["이름 퍼즐", "Naming puzzle", "이름 퍼즐"],
       ["이름 퍼즐 (중급)", "Naming puzzle (intermediate)", "이름 퍼즐 중급"],
       ["3-methylbutan-1-ol", "3-methylbutan-1-ol"],
       ["4-에틸-2-메틸헥세인", "4-ethyl-2-methylhexane", "4-에틸-2-메틸헥세인"],
@@ -234,42 +237,101 @@ const RAW: RawGroup[] = [
     ],
   },
   {
+    field: "chem",
     title: ["재료·결정", "Materials & crystals"],
     examples: [
-      ["NaCl 결정 (단위 세포·밀러 면)", "NaCl crystal (unit cell, Miller planes)", "NaCl"],
-      ["다이아몬드 구조", "Diamond structure", "다이아몬드"],
-      ["흑연 · 그래핀", "Graphite · graphene", "흑연"],
-      ["fcc · bcc · hcp", "fcc · bcc · hcp", "면심 입방"],
-      ["페로브스카이트 CaTiO₃", "Perovskite CaTiO₃", "페로브스카이트"],
-      ["석영 (압전, 나선 사면체)", "Quartz (piezoelectric, helical tetrahedra)", "석영"],
-      ["PZT (압전 세라믹)", "PZT (piezo ceramic)", "PZT"],
-      ["BaTiO₃ (강유전체)", "BaTiO₃ (ferroelectric)", "BaTiO3"],
-      ["PVDF (압전 고분자 α·β)", "PVDF (piezo polymer α, β)", "PVDF"],
+      ["NaCl", "NaCl"],
+      ["다이아몬드", "Diamond", "다이아몬드"],
+      ["흑연·그래핀", "Graphite · graphene", "흑연"],
+      ["fcc·bcc·hcp", "fcc · bcc · hcp", "면심 입방"],
+      ["페로브스카이트", "Perovskite", "페로브스카이트"],
+      ["석영", "Quartz", "석영"],
+      ["PZT", "PZT"],
+      ["BaTiO₃", "BaTiO3"],
+      ["PVDF", "PVDF"],
       ["MOF-5", "MOF-5"],
       ["ZIF-8", "ZIF-8"],
-      ["COF-5 (2D 층)", "COF-5 (2D sheets)", "COF-5"],
-      ["고분자 (PE·PTFE·나일론·PET)", "Polymers (PE, PTFE, nylon, PET)", "폴리에틸렌"],
-      ["펜로즈 타일링 (준결정)", "Penrose tiling (quasicrystal)", "펜로즈 타일링"],
+      ["COF-5", "COF-5"],
+      ["고분자", "Polymers", "폴리에틸렌"],
+      ["펜로즈 타일링", "Penrose tiling", "펜로즈 타일링"],
       ["정이십면체 준결정", "Icosahedral quasicrystal", "정이십면체 준결정"],
     ],
   },
-  { title: ["화학 구조식", "Chemical structures"], examples: [], chem: true },
+
+  // ── 컴퓨터
+  {
+    field: "computer",
+    title: ["계산 이론", "Theory of computation"],
+    examples: [
+      ["튜링 기계", "Turing machine", "튜링 기계"],
+      ["바쁜 비버", "Busy Beaver", "바쁜 비버"],
+      ["라이프 게임", "Game of Life", "라이프 게임"],
+    ],
+  },
+  {
+    field: "computer",
+    title: ["논리 회로", "Logic gates"],
+    examples: [
+      ["AND", "AND"],
+      ["OR", "OR"],
+      ["NOT", "NOT"],
+      ["NAND", "NAND"],
+      ["NOR", "NOR"],
+      ["XOR", "XOR"],
+      ["반가산기", "Half adder", "반가산기"],
+      ["전가산기", "Full adder", "전가산기"],
+      ["SR 래치", "SR latch", "SR 래치"],
+      ["D 플립플롭", "D flip-flop", "D 플립플롭"],
+    ],
+  },
+  {
+    field: "computer",
+    title: ["인공지능", "AI"],
+    examples: [
+      ["신경망", "Neural network", "신경망 3-4-4-2"],
+      ["큰 신경망", "Large neural network", "신경망 10-16-16-3"],
+      ["역전파", "Backpropagation", "역전파"],
+      ["경사하강법", "Gradient descent", "경사하강법"],
+      ["텐서 2×3×4", "Tensor 2×3×4", "텐서 2x3x4"],
+      ["값 있는 텐서", "Tensor with values", "[[[1,2],[3,4]],[[5,6],[7,8]]]"],
+      ["시그모이드", "Sigmoid", "y=sigmoid(x)"],
+      ["ReLU", "y=relu(x)"],
+      ["Leaky ReLU", "y=leakyrelu(x)"],
+      ["softplus", "y=softplus(x)"],
+      ["GELU", "y=gelu(x)"],
+    ],
+  },
+
+  // ── 새 증명 (최근 증명·해결된 문제)
+  {
+    field: "proofs",
+    title: ["최근 증명된 정리", "Recently proved"],
+    examples: [
+      ["리만 가설 (2026, Claude)", "Riemann hypothesis (2026, Claude)", "리만 가설"],
+      ["카케야 추측 4차원 (2026)", "Kakeya conjecture, 4D (2026)", "카케야 4차원"],
+      ["카케야 추측 3차원 (2025)", "Kakeya conjecture, 3D (2025)", "카케야"],
+      ["소파 옮기기 문제 (2024)", "Moving sofa problem (2024)", "소파 문제"],
+      ["BB(5) (2024)", "BB(5) (2024)", "bb5"],
+      ["아인슈타인 타일 (2023)", "Einstein tile (2023)", "아인슈타인 타일"],
+    ],
+  },
 ];
 
 export interface ExampleGroup {
+  readonly field: FieldKey;
   /** 지금 언어의 묶음 이름 */
   readonly title: string;
   /** [지금 언어의 이름, 입력] */
   readonly examples: Example[];
   readonly solids?: true;
   readonly chem?: true;
-  readonly open?: true;
 }
 
 const pick = (e: RawExample): Example => (e.length === 3 ? [tr(e[0], e[1]), e[2]] : [e[0], e[1]]);
 
 /** 이름은 읽을 때마다 지금 언어로 (모듈을 읽을 때 한 번만 정해지지 않게) */
 export const GROUPS: ExampleGroup[] = RAW.map((g) => ({
+  field: g.field,
   get title() {
     return tr(g.title[0], g.title[1]);
   },
@@ -278,5 +340,11 @@ export const GROUPS: ExampleGroup[] = RAW.map((g) => ({
   },
   ...(g.solids ? { solids: true as const } : {}),
   ...(g.chem ? { chem: true as const } : {}),
-  ...(g.open ? { open: true as const } : {}),
+}));
+
+export const FIELDS: ReadonlyArray<{ readonly key: FieldKey; readonly label: string }> = RAW_FIELDS.map((f) => ({
+  key: f.key,
+  get label() {
+    return tr(f.ko, f.en);
+  },
 }));

@@ -1,6 +1,6 @@
 import katex from "katex";
 import "katex/dist/katex.min.css";
-import { ChevronRight, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import type { BBox } from "../ink/types";
 import { IR_VERSION, SOLID_KINDS, type SceneIR, type SolidKind } from "@sketchlab/shared";
@@ -20,7 +20,7 @@ import { tr } from "../i18n";
 import { parseSpecial, SPECIAL_LATEX } from "../math/special";
 import { measureKatex } from "../math/measure";
 import { SOLID_NAMES } from "../solid/mesh";
-import { CATEGORIES, chemFromInput, MOLECULES } from "../chem/names";
+import { CATEGORIES, chemFromInput } from "../chem/names";
 import { analyze, normalizeInput } from "../math/latex";
 import { markFresh } from "../render/Shape2DView";
 import { chem, plot, solid, theme } from "../render/theme";
@@ -30,13 +30,15 @@ import { AiCreatePanel } from "./AiCreatePanel";
 import { LatexGuide } from "./LatexGuide";
 import { DataPanel } from "./DataPanel";
 import { CodePanel } from "./CodePanel";
-import { GROUPS } from "./formulaExamples";
+import { FIELDS, GROUPS, type FieldKey } from "./formulaExamples";
 
 /**
  * 수식·그래프 직접 입력 (마스터스펙 v4 §9.3 — API 키 없이 동작하는 1급 경로).
  * 바텀시트: 입력창 + 실시간 KaTeX 미리보기 + 예시 칩 + 추가.
  * 평문(sin(x), sqrt(x), pi)도 받는다 — normalizeInput이 LaTeX로 고쳐 준다.
  */
+
+const FIELD_KEY = "sketchlab.formulaField";
 
 const chipStyle = {
   minHeight: 36,
@@ -62,7 +64,24 @@ export default function FormulaSheet({ onClose, area, onOpenAiSettings }: Formul
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [openGroups, setOpenGroups] = useState(() => new Set(GROUPS.filter((g) => g.open).map((g) => g.title)));
+  /** 고른 분야 탭 (다음에 열 때도 그대로) */
+  const [field, setFieldState] = useState<FieldKey>(() => {
+    try {
+      const v = localStorage.getItem(FIELD_KEY);
+      if (v && FIELDS.some((f) => f.key === v)) return v as FieldKey;
+    } catch {
+      /* 저장소를 못 쓰면 처음 탭 */
+    }
+    return "graph";
+  });
+  const setField = (k: FieldKey) => {
+    setFieldState(k);
+    try {
+      localStorage.setItem(FIELD_KEY, k);
+    } catch {
+      /* 무시 */
+    }
+  };
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => inputRef.current?.focus(), []);
@@ -71,7 +90,7 @@ export default function FormulaSheet({ onClose, area, onOpenAiSettings }: Formul
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   /** 화학 칸에서 고른 분류 (분자가 300개 넘어 분류별로 보인다) */
   const [chemCat, setChemCat] = useState(0);
-  const chemOpen = GROUPS.some((g) => g.chem && openGroups.has(g.title));
+  const chemOpen = field === "chem";
   const catNames = useMemo(() => {
     const c = CATEGORIES[chemCat] ?? CATEGORIES[0];
     return c ? c.items.map((e) => e[1]) : [];
@@ -433,30 +452,19 @@ export default function FormulaSheet({ onClose, area, onOpenAiSettings }: Formul
       </p>
 
       <div style={{ display: "grid", gap: theme.space[2], marginTop: theme.space[3] }}>
-        {GROUPS.map((g) => {
-          const open = openGroups.has(g.title);
-          const count = g.examples.length + (g.solids ? SOLID_KINDS.length : 0) + (g.chem ? MOLECULES.length : 0);
+        {/* 분야 탭 */}
+        <div role="tablist" aria-label={tr("분야", "Field")} style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+          {FIELDS.map((f) => (
+            <button key={f.key} type="button" role="tab" aria-selected={f.key === field} onClick={() => setField(f.key)} style={f.key === field ? { ...chipStyle, background: theme.color.accent, color: "#fff", borderColor: theme.color.accent } : chipStyle}>
+              {f.label}
+            </button>
+          ))}
+        </div>
+        {GROUPS.filter((g) => g.field === field).map((g) => {
           return (
             <section key={g.title}>
-              <button
-                type="button"
-                aria-expanded={open}
-                onClick={() =>
-                  setOpenGroups((prev) => {
-                    const next = new Set(prev);
-                    if (next.has(g.title)) next.delete(g.title);
-                    else next.add(g.title);
-                    return next;
-                  })
-                }
-                style={{ width: "100%", minHeight: 36, display: "flex", alignItems: "center", gap: theme.space[2], padding: 0, border: "none", background: "transparent", color: theme.color.ink, fontSize: 13, fontWeight: 600, cursor: "pointer", textAlign: "left" }}
-              >
-                <ChevronRight size={16} strokeWidth={1.8} style={{ transform: open ? "rotate(90deg)" : undefined, transition: `transform ${theme.motion.fast}ms` }} />
-                {g.title}
-                <span style={{ fontWeight: 400, color: theme.color.asymptote }}>{count}</span>
-              </button>
-              {open && (
-                <>
+              <h3 style={{ margin: `${theme.space[1]}px 0 ${theme.space[2]}px`, fontSize: 12.5, fontWeight: 600, color: theme.color.asymptote }}>{g.title}</h3>
+              <>
                   {g.chem && (
                     <p style={{ margin: `0 0 ${theme.space[2]}px`, fontSize: 12, color: theme.color.asymptote }}>
                       {tr("이름(벤젠, ethanol)이나 SMILES(c1ccccc1)를 입력해도 돼요", "You can also type a name (benzene, ethanol) or SMILES (c1ccccc1)")}
@@ -502,7 +510,6 @@ export default function FormulaSheet({ onClose, area, onOpenAiSettings }: Formul
                       ))}
                   </div>
                 </>
-              )}
             </section>
           );
         })}

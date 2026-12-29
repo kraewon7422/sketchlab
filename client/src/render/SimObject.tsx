@@ -2,6 +2,7 @@ import { lazy, memo, Suspense, useLayoutEffect, useRef, type ComponentType, type
 import { tr } from "../i18n";
 import type { ObjectItem } from "../ink/types";
 import { SIM_PRESETS } from "../sim/apps";
+import { NotesContext } from "../sim/notes";
 import type { SimAppProps, SimData, SimIR } from "../sim/types";
 import { sessionStore } from "../store/session";
 import { isFresh } from "./Shape2DView";
@@ -78,11 +79,36 @@ function SimBox({ item, ir, interactive }: { item: ObjectItem; ir: SimIR; intera
       className={fresh ? "sl-fade-in" : undefined}
       style={{ position: "absolute", left: item.transform.x, top: item.transform.y, width: W, pointerEvents: "none", color: theme.color.ink }}
     >
-      <Suspense fallback={<div style={{ height: ir.data.h ?? 320, display: "grid", placeItems: "center", fontSize: 13, color: theme.color.asymptote }}>{tr("불러오는 중…", "Loading…")}</div>}>
-        <App {...props} />
-      </Suspense>
+      <NotesContext.Provider value={!!ir.data.notes}>
+        <Suspense fallback={<div style={{ height: ir.data.h ?? 320, display: "grid", placeItems: "center", fontSize: 13, color: theme.color.asymptote }}>{tr("불러오는 중…", "Loading…")}</div>}>
+          <App {...props} />
+        </Suspense>
+      </NotesContext.Provider>
+      {/* 기존 그림(로렌츠 끌개 등)과 같은 아래 가운데 제목 — ▸/▾로 설명 켜고 끄기 */}
+      <button
+        type="button"
+        aria-expanded={!!ir.data.notes}
+        aria-label={`${simTitle(ir.data)} — ${ir.data.notes ? tr("설명 접기", "Hide notes") : tr("설명 펴기", "Show notes")}`}
+        onClick={() => props.commit({ notes: !ir.data.notes }, ir.data.notes ? tr("설명 접기", "Hide notes") : tr("설명 펴기", "Show notes"))}
+        style={{ display: "block", margin: "4px auto 0", padding: "1px 8px", border: "none", borderRadius: 8, background: "transparent", color: theme.color.ink, fontSize: 15, fontWeight: 600, fontFamily: "inherit", cursor: interactive ? "pointer" : "default", pointerEvents: interactive ? "auto" : "none" }}
+      >
+        {simTitle(ir.data)}
+        {interactive && (
+          <span data-export-skip style={{ marginLeft: 5, fontSize: 11, color: theme.color.asymptote }}>
+            {ir.data.notes ? "▾" : "▸"}
+          </span>
+        )}
+      </button>
     </div>
   );
+}
+
+/** 상자 아래 제목 — 물리·재료는 앱 이름 (안에서 탭을 바꾸므로), 나머지는 고른 예시 이름 */
+export function simTitle(data: SimData): string {
+  if (data.app === "physics") return tr("물리 샌드박스", "Physics sandbox");
+  if (data.app === "material") return tr("재료·결정", "Materials & crystals");
+  const p = SIM_PRESETS.find((s) => s.app === data.app && s.preset === data.preset) ?? SIM_PRESETS.find((s) => s.app === data.app);
+  return p ? tr(p.ko, p.en) : "";
 }
 
 /** 수식 시트·입력에서 처음 놓을 크기 */

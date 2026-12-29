@@ -495,6 +495,8 @@ const Sim = z.object({
   preset: z.string().max(40).optional(),
   h: z.number().positive().max(4000).optional(),
   state: z.string().max(400_000).optional(),
+  /** 설명 글 보이기 (기본 꺼짐 — 선택 막대 [설명] 또는 제목 ▸로 켠다) */
+  notes: z.boolean().optional(),
 });
 
 // ─────────────────────────────────────────────────────────── 조립

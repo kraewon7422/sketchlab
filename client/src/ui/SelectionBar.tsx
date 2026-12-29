@@ -1,5 +1,5 @@
 import { tr } from "../i18n";
-import { Atom, Box, BringToFront, ChartSpline, Circle, ClipboardPaste, Copy, CopyPlus, Dices, Download, EllipsisVertical, FlaskConical, ListChecks, Lock, LockOpen, Orbit, Palette, Pencil, PencilLine, Scissors, SendToBack, Share2, Sigma, Trash2 } from "lucide-react";
+import { Atom, Box, BringToFront, ChartSpline, Circle, ClipboardPaste, Copy, CopyPlus, Dices, Download, EllipsisVertical, FlaskConical, Info, ListChecks, Lock, LockOpen, Orbit, Palette, Pencil, PencilLine, Scissors, SendToBack, Share2, Sigma, Trash2 } from "lucide-react";
 import { useStore } from "zustand";
 import { aiConfigured } from "../ai/settings";
 import { canRecolor, canTransformFreely, rotOf, scaleAbout, selectionBox, type Affine } from "../ink/editing";
@@ -384,6 +384,14 @@ export function SelectionBar({ onMessage, onEditText }: { onMessage: (message: s
   };
   const plotData = item?.kind === "object" && item.ir.kind === "plot2d" ? item.ir.data : null;
   const chemData = item?.kind === "object" && item.ir.kind === "chem" ? item.ir.data : null;
+  const simData = item?.kind === "object" && item.ir.kind === "sim" ? item.ir.data : null;
+  /** 시뮬 상자 설명 글 켜기·끄기 (기본 꺼짐, Undo 1단위) */
+  const simNotes = () => {
+    if (!item || item.kind !== "object" || item.ir.kind !== "sim") return;
+    const before = item.ir;
+    const on = !before.data.notes;
+    sessionStore.getState().commitObjectIR(item.id, before, { ...before, data: { ...before.data, notes: on } }, on ? tr("설명 펴기", "Show notes") : tr("설명 접기", "Hide notes"));
+  };
   /** 화학 구조식 표시 설정 (Undo 1단위) */
   const chemToggle = (patch: "circle" | "full" | "props" | "stereo" | "3d") => {
     if (!item || item.kind !== "object" || item.ir.kind !== "chem") return;
@@ -535,6 +543,7 @@ export function SelectionBar({ onMessage, onEditText }: { onMessage: (message: s
           {chemData && button(tr("물성", "Properties"), FlaskConical, () => chemToggle("props"), false, !!chemData.showProps)}
           {chemData && button("R/S", Orbit, () => chemToggle("stereo"), false, !!chemData.showStereo)}
           {chemData && button("3D", Box, () => chemToggle("3d"), false, !!chemData.show3d)}
+          {simData && button(tr("설명", "Notes"), Info, simNotes, false, !!simData.notes)}
           {!locked && item?.kind === "object" && item.ir.kind === "text" && onEditText && button(tr("편집", "Edit"), Pencil, () => onEditText(item.id))}
           {!locked && button(tr("잘라내기", "Cut"), Scissors, () => { const n = cutItems(ids); onMessage(tr(`${n}개 잘라냈어요 · 빈 곳을 길게 눌러 붙여넣기`, `Cut ${n} · Long-press an empty spot to paste`)); })}
           {button(tr("복사", "Copy"), Copy, copy)}

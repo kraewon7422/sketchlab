@@ -1,7 +1,7 @@
 import { SceneIRSchema } from "@sketchlab/shared";
 import { describe, expect, it } from "vitest";
 import { buildFromInput } from "../math/build";
-import { GROUPS } from "./formulaExamples";
+import { FIELDS, GROUPS } from "./formulaExamples";
 import { chemFromInput } from "../chem/names";
 
 describe("ƒ 예시 단추", () => {
@@ -11,6 +11,11 @@ describe("ƒ 예시 단추", () => {
     expect(new Set(inputs).size).toBe(inputs.length);
     expect(new Set(labels).size).toBe(labels.length);
     expect(new Set(GROUPS.map((g) => g.title)).size).toBe(GROUPS.length);
+  });
+
+  it("분야 탭마다 묶음이 있고, 모든 묶음은 있는 분야에 속한다", () => {
+    for (const f of FIELDS) expect(GROUPS.some((g) => g.field === f.key)).toBe(true);
+    for (const g of GROUPS) expect(FIELDS.some((f) => f.key === g.field)).toBe(true);
   });
 
   it("삼각·역삼각·쌍곡선 함수가 모두 있다", () => {
