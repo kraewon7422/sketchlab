@@ -75,3 +75,34 @@ it("B2 별칭이 다른 앱 이름을 가로채지 않는다", () => {
     if (preset) expect(p?.preset, t).toBe(preset);
   }
 });
+
+it("생명과학 B2 — 사람들이 칠 만한 말도 그 주제 상자를 연다 (줄기만 맞는 말 포함)", () => {
+  const cases: Array<[string, string]> = [
+    ["캘빈 회로", "photosynthesis"], ["Calvin cycle", "photosynthesis"], ["명반응", "photosynthesis"],
+    ["TCA 회로", "respiration"], ["Krebs cycle", "respiration"], ["해당 과정", "respiration"],
+    ["화학 삼투", "atpsynthase"], ["ATP 합성효소", "atpsynthase"],
+    ["효소", "enzyme"], ["미카엘리스-멘텐", "enzyme"], ["Michaelis–Menten", "enzyme"],
+    ["심전도", "heart"], ["ECG", "heart"], ["헤모글로빈", "hemoglobin"], ["보어 효과", "hemoglobin"],
+    ["인슐린", "glucose"], ["백신", "immune"], ["vaccine", "immune"], ["antibody", "immune"], ["항체", "immune"],
+    ["SIR", "sir"], ["herd immunity", "sir"], ["epidemic", "sir"],
+    ["로트카-볼테라", "predator"], ["Lotka–Volterra", "predator"],
+    ["logistic growth", "growth"], ["환경 수용력", "growth"], ["carrying capacity", "growth"],
+    ["먹이 그물", "foodweb"], ["food web", "foodweb"], ["질소 고정", "nitrogen"], ["천이", "succession"],
+    ["공업 암화", "moth"], ["natural selection", "moth"], ["UPGMA", "phylo"],
+    ["레니아", "lenia"], ["Lenia", "lenia"], ["점균류", "slime"], ["Physarum", "slime"], ["slime mould", "slime"],
+    ["반응 확산", "turingpattern"], ["Gray–Scott", "turingpattern"],
+    ["코로나바이러스", "virus"], ["박테리오파지", "virus"], ["bacteriophage", "virus"],
+    ["항생제 내성", "agar"], ["antibiotic resistance", "agar"], ["agar plate", "agar"],
+  ];
+  for (const [t, key] of cases) {
+    const p = parseSim(t);
+    expect(p?.app, t).toBe("bio");
+    expect(p?.preset, t).toBe(key);
+  }
+});
+
+it("생명과학 B2가 그림 이름·수식을 가로채지 않는다", () => {
+  for (const t of ["로지스틱", "logistic", "로지스틱 사상", "logistic map", "분기 도표", "라이프 게임", "생명 게임", "나비 효과", "오비탈", "y=x^2-3", "y=\\log_2 x", "x^2+y^2=4", "\\int_0^2 x^2\\,dx"]) {
+    expect(parseSim(t)?.app ?? "", t).not.toBe("bio");
+  }
+});

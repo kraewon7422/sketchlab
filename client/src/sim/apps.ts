@@ -161,10 +161,15 @@ export const SIM_PRESETS: SimPreset[] = [
   ...B2_SUBJECTS.map((b): SimPreset => ({ app: "bio", preset: b.key, ko: b.ko, en: b.en, w: 640, h: 720, alias: wholeAlias(b) })),
 ];
 
-/** B2 별칭(글 속 어디든)을 "글 전체가 그 낱말"로 바꾸고, 제목 두 가지도 받는다 */
+/**
+ * B2 별칭은 글 속 어디든 맞는 줄기(예: "vaccin", "점균")로 적혀 있다. 그대로 쓰면 수식·다른 그림 이름을 가로채므로
+ * "앞뒤로 글자 몇 개까지만 붙은 짧은 말"로 좁힌다 — = ^ \\ 같은 수식 글자가 들어가면 맞지 않는다.
+ * 로지스틱(사상)·logistic (map)은 분기 도표 그림(math/figures.ts)이 먼저 쓰던 말이라 비켜 준다.
+ */
 function wholeAlias(b: { ko: string; en: string; alias: RegExp }): RegExp {
   const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`^(?:${b.alias.source}|${esc(b.ko)}|${esc(b.en)})$`, "i");
+  const word = String.raw`[\p{L}\p{N}\s·'’\-–]`;
+  return new RegExp(String.raw`^(?!(?:로지스틱|logistic)(?:\s*(?:사상|맵|map))?$)(?:${word}{0,8}?(?:${b.alias.source})${word}{0,16}|${esc(b.ko)}|${esc(b.en)})$`, "iu");
 }
 
 export function parseSim(input: string): SimPreset | null {
