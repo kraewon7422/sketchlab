@@ -2,6 +2,7 @@ import type { SceneIR } from "@sketchlab/shared";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { addAcross, addAtom, addGroup, addRing, cycleWedge, flipEZ, fromMolblock, GROUPS, REAGENTS, removeAtom, setElement, setOrder, shiftCharge, toMolblock, type EMol, type Group, type Reagent } from "../chem/editor";
 import { nameMolecule, parseSmiles } from "../chem/iupac";
+import { nameRing } from "../chem/ringName";
 import { layoutMolecule, type AtomLabel, type ChemDrawing } from "../chem/layout";
 import { depict, loadRDKit, smilesFromMolblock } from "../chem/rdkit";
 import { nameByStructure } from "../chem/names";
@@ -176,6 +177,8 @@ function ChemBox({ item, ir, interactive }: { item: ObjectItem; ir: ChemIR; inte
 
   /** 고칠 그래프 (그림과 원자 번호가 같다) */
   const emol = useMemo<EMol | null>(() => (d?.molblock ? fromMolblock(d.molblock) : null), [d]);
+  // 사슬 이름이 없으면 고리 이름 (사이클로헥산올, 4-나이트로페놀 …)
+  const ringName = useMemo(() => (!naming && emol ? nameRing(emol) : null), [naming, emol]);
 
   /** 고친 분자를 RDKit으로 다시 읽어 기록 (Undo 1단계). 원자가가 맞지 않으면 알려 주고 그대로 둔다 */
   const commitMol = (next: EMol | null, label: string, note?: string) => {
@@ -321,6 +324,11 @@ function ChemBox({ item, ir, interactive }: { item: ObjectItem; ir: ChemIR; inte
       {d && showName && naming && (
         <div style={{ textAlign: "center", marginTop: 2, fontSize: caption ? 13 : 15, color: caption ? theme.color.asymptote : theme.color.ink, whiteSpace: "nowrap" }}>
           {naming.ko} <span style={{ color: theme.color.asymptote }}>({naming.en})</span>
+        </div>
+      )}
+      {d && !naming && ringName && !(caption ?? "").toLowerCase().includes(ringName.en) && !(caption ?? "").includes(ringName.ko) && (
+        <div style={{ textAlign: "center", marginTop: 2, fontSize: caption ? 13 : 15, color: caption ? theme.color.asymptote : theme.color.ink, whiteSpace: "nowrap" }}>
+          {ringName.ko} <span style={{ color: theme.color.asymptote }}>({ringName.en})</span>
         </div>
       )}
       {d && ir.data.showProps && props && <PropsCard p={props} width={d.width} iupac={naming?.en} />}
