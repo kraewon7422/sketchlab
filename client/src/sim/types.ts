@@ -22,8 +22,6 @@ export interface SimAppProps {
   preview: (patch: Partial<SimData>) => void;
   /** 상자 높이 맞추기 (px) */
   setHeight: (h: number) => void;
-  /** 상자 폭(과 높이 data.h)을 함께 바꿔 기록 (Undo 1단계) — 옆 손잡이로 넓힐 때. h가 null이면 높이는 그대로 */
-  resize?: (w: number, h: number | null, label: string) => void;
 }
 
 /** state JSON 읽기 — 깨졌으면 기본값 */
