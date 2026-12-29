@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FlipFluid } from "./fluid";
+import { FlipFluid, type Obstacle } from "./fluid";
 import { SmokeFluid } from "./smoke";
 
 describe("FLIP 물", () => {
@@ -134,5 +134,126 @@ describe("연기 (안정 유체)", () => {
     }
     expect(finite).toBe(true);
     expect(maxW).toBeGreaterThan(1);
+  });
+
+  it("상자 장애물: 칸이 고체가 되고, 흐름이 둘레로 돌아간다 (안은 장애물 속도, 투영 뒤 발산 작음)", () => {
+    const s = new SmokeFluid(2, 1, 40);
+    s.inflow = 1;
+    s.obstacles.push({ kind: "box", x: 0.6, y: 0.5, w: 0.06, hh: 0.12, r: Math.hypot(0.06, 0.12), vx: 0, vy: 0 });
+    for (let i = 0; i < 90; i++) s.step(1 / 60);
+    const cell = (x: number, y: number) => Math.floor(x / s.h) * s.ny + Math.floor(y / s.h);
+    const mid = cell(0.6, 0.5);
+    expect(s.s[mid]).toBe(0);
+    expect(s.s[cell(0.6, 0.5 + 0.1)]).toBe(0);
+    expect(s.s[cell(0.6, 0.5 + 0.18)]).toBe(1);
+    expect(s.s[cell(0.6 + 0.1, 0.5)]).toBe(1);
+    // 장애물 안 속도 = 장애물 속도 (0)
+    expect(Math.abs(s.u[mid]!)).toBeLessThan(1e-6);
+    expect(Math.abs(s.v[mid]!)).toBeLessThan(1e-6);
+    // 바로 앞은 느려지고, 위아래로 비켜 가는 흐름은 빨라진다
+    const front = s.sample(0.6 - 0.09, 0.5, 0);
+    const side = s.sample(0.6, 0.5 + 0.17, 0);
+    expect(front).toBeLessThan(0.5);
+    expect(side).toBeGreaterThan(1);
+    s.setSolids();
+    s.iters = 300;
+    s.project(1 / 60);
+    // 칸 하나의 순 유량 (m/s 단위) — 들어오는 속도 1 m/s에 비해 아주 작다
+    expect(s.maxDivergence()).toBeLessThan(5e-3);
+  });
+
+  it("움직이는 상자는 안쪽 면 속도를 자기 속도로 맞춘다", () => {
+    const s = new SmokeFluid(2, 1, 40);
+    s.obstacles.push({ kind: "box", x: 1, y: 0.5, w: 0.1, hh: 0.1, r: 0.15, vx: 0.4, vy: -0.2 });
+    s.setSolids();
+    const c = Math.floor(1 / s.h) * s.ny + Math.floor(0.5 / s.h);
+    expect(s.u[c]).toBeCloseTo(0.4, 6);
+    expect(s.v[c]).toBeCloseTo(-0.2, 6);
+  });
+
+  it("레일리-테일러: 무거운 염료가 위에 있으면 무게중심이 내려간다", { timeout: 30000 }, () => {
+    const s = new SmokeFluid(2, 1, 40);
+    s.gravity = 4;
+    s.rayleighTaylor([0.8, 0.42, 0.06]);
+    const y0 = s.dyeCenterY();
+    expect(y0).toBeGreaterThan(0.6);
+    for (let i = 0; i < 180; i++) s.step(1 / 60);
+    const y1 = s.dyeCenterY();
+    expect(y1).toBeLessThan(y0 - 0.04);
+    // 중력이 없으면 (거의) 그대로
+    const q = new SmokeFluid(2, 1, 40);
+    q.rayleighTaylor([0.8, 0.42, 0.06]);
+    for (let i = 0; i < 180; i++) q.step(1 / 60);
+    expect(Math.abs(q.dyeCenterY() - y0)).toBeLessThan(0.01);
+  });
+});
+
+describe("뜨고 가라앉는 공 (2D FLIP, 양방향 결합)", () => {
+  /** 0.6 × 0.4 m 수조, 물 깊이 0.2 m — 공을 0.3 m 높이에서 떨어뜨리고 t 초 */
+  const drop = (rho: number, t: number, watch?: (o: Obstacle, f: FlipFluid, s: number) => void) => {
+    const f = new FlipFluid(0.6, 0.4, 60, 12000);
+    f.fillRect(f.h, f.h, 0.6 - f.h, 0.2);
+    for (let i = 0; i < 30; i++) f.step(1 / 60);
+    const o: Obstacle = { x: 0.3, y: 0.3, r: 0.03, vx: 0, vy: 0, rho };
+    f.obstacles.push(o);
+    for (let s = 0; s < t * 60; s++) {
+      const n = Math.min(4, Math.max(1, Math.ceil(f.stats().maxSpeed / 60 / (0.9 * f.h))));
+      for (let k = 0; k < n; k++) f.step(1 / 60 / n);
+      watch?.(o, f, s);
+    }
+    return { f, o };
+  };
+  /** 공에서 먼 곳의 수면 */
+  const level = (f: FlipFluid, x: number) => {
+    const ys: number[] = [];
+    for (let k = 0; k < f.count; k++) if (Math.abs(f.pos[2 * k]! - x) > 0.1) ys.push(f.pos[2 * k + 1]!);
+    ys.sort((a, b) => a - b);
+    return ys[Math.floor(ys.length * 0.97)]! + f.r;
+  };
+  /** 원이 깊이 c 만큼 잠긴 넓이 비율 (활꼴 넓이) */
+  const segFrac = (r: number, c0: number) => {
+    const c = Math.max(0, Math.min(2 * r, c0));
+    const d = r - c;
+    return (r * r * Math.acos(d / r) - d * Math.sqrt(Math.max(0, r * r - d * d))) / (Math.PI * r * r);
+  };
+
+  it("가벼운 공(ρ=600, 920)은 ρ_공/ρ_물 만큼 잠겨 뜨고, 위아래로 계속 흔들리지 않는다", { timeout: 60000 }, () => {
+    for (const rho of [600, 920]) {
+      const ys: number[] = [];
+      const { f, o } = drop(rho, 5, (b, _f, s) => s >= 240 && ys.push(b.y));
+      const frac = segFrac(o.r, level(f, o.x) - (o.y - o.r));
+      expect(Math.abs(frac - rho / f.rho)).toBeLessThan(0.12);
+      expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(0.012);
+    }
+  });
+
+  it("무거운 공(ρ=2500)은 바닥까지 가라앉고, 지나간 자리는 물이 다시 채운다 (빈 구멍 없음)", { timeout: 60000 }, () => {
+    const { f, o } = drop(2500, 2);
+    expect(o.y).toBeLessThan(o.r + f.h * 1.5);
+    // 공 위 (공 꼭대기 ~ 2r 위) 띠의 입자 밀도가 먼 곳과 비슷하다
+    const band = (x0: number, x1: number, y0: number, y1: number) => {
+      let c = 0;
+      for (let k = 0; k < f.count; k++) {
+        const x = f.pos[2 * k]!;
+        const y = f.pos[2 * k + 1]!;
+        if (x > x0 && x < x1 && y > y0 && y < y1) c++;
+      }
+      return c / ((x1 - x0) * (y1 - y0));
+    };
+    const above = band(o.x - o.r, o.x + o.r, o.y + o.r + f.h, o.y + 3 * o.r);
+    const far = band(0.05, 0.15, o.y + o.r + f.h, o.y + 3 * o.r);
+    expect(above).toBeGreaterThan(0.6 * far);
+  });
+
+  it("가만둔 물이 저절로 튀지 않는다 (밀도 보정이 속도에 쌓이지 않음)", { timeout: 60000 }, () => {
+    const f = new FlipFluid(0.6, 0.4, 60, 12000);
+    f.fillRect(f.h, f.h, 0.6 - f.h, 0.2);
+    let worst = 0;
+    for (let s = 0; s < 360; s++) {
+      const n = Math.min(4, Math.max(1, Math.ceil(f.stats().maxSpeed / 60 / (0.9 * f.h))));
+      for (let k = 0; k < n; k++) f.step(1 / 60 / n);
+      if (s > 60) worst = Math.max(worst, Math.sqrt((2 * f.stats().ke) / f.count));
+    }
+    expect(worst).toBeLessThan(0.2);
   });
 });

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { theme } from "../../../render/theme";
 
 /**
@@ -115,20 +115,11 @@ export function fitCanvas(c: HTMLCanvasElement | null, w: number, h: number): Ca
 }
 
 /** 재생 중일 때만 도는 requestAnimationFrame 고리 — dt(초, 최대 1/20)로 step을 부른다. 언마운트하면 멈춘다 */
-/**
- * 상자가 화면에 보이는가 — PhysicsApp이 IntersectionObserver로 재서 내려 준다 (기본 true).
- * useLoop(여기·ui.tsx)이 읽어 화면 밖 상자의 애니메이션을 멈춘다.
- */
-export const SimVisible = createContext(true);
-
 export function useLoop(playing: boolean, step: (dt: number) => void): void {
   const ref = useRef(step);
   ref.current = step;
-  // 상자가 화면 밖이면 쉰다 (PhysicsApp이 IntersectionObserver로 알려 준다)
-  const visible = useContext(SimVisible);
-  const on = playing && visible;
   useEffect(() => {
-    if (!on) return;
+    if (!playing) return;
     let raf = 0;
     let last = performance.now();
     const tick = (now: number) => {
@@ -139,7 +130,7 @@ export function useLoop(playing: boolean, step: (dt: number) => void): void {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [on]);
+  }, [playing]);
 }
 
 /** 포인터 → 요소 안 CSS 좌표 */

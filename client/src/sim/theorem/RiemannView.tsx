@@ -23,7 +23,7 @@ function hsl(h: number, s: number, l: number): [number, number, number] {
   return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
 }
 
-/** ζ 색 지도: 가로 σ ∈ [−1, 2], 세로 t ∈ [0, T] (위가 T) — 임계선 σ = ½ 이 세로줄 */
+/** ζ 색 지도: 가로 t ∈ [0, T], 세로 σ ∈ [−1, 2] (위가 2) */
 function useDomainImage(w: number, h: number, T: number, on: boolean): string | null {
   const [href, setHref] = useState<string | null>(null);
   useEffect(() => {
@@ -39,9 +39,9 @@ function useDomainImage(w: number, h: number, T: number, on: boolean): string | 
       if (!ctx) return;
       const img = ctx.createImageData(IW, IH);
       for (let j = 0; j < IH; j++) {
-        const t = (1 - (j + 0.5) / IH) * T;
+        const sigma = 2 - ((j + 0.5) / IH) * 3;
         for (let i = 0; i < IW; i++) {
-          const sigma = -1 + ((i + 0.5) / IW) * 3;
+          const t = ((i + 0.5) / IW) * T;
           const z = zeta([sigma, t]);
           const mag = Math.hypot(z[0], z[1]);
           const arg = Math.atan2(z[1], z[0]);
@@ -71,7 +71,6 @@ function useDomainImage(w: number, h: number, T: number, on: boolean): string | 
 }
 
 export function RiemannView({ W, interactive, st, set, tabs }: ViewProps<RiemannState>): ReactElement {
-  const view = st.view === "line" ? "plane" : st.view;
   const T = Math.max(20, Math.min(100, st.T));
   const zeros = useMemo(() => criticalZeros(T), [T]);
   const H = Math.round(Math.min(W * 0.55, 340));
@@ -81,26 +80,26 @@ export function RiemannView({ W, interactive, st, set, tabs }: ViewProps<Riemann
 
   // ── 임계선 그래프
   const Zs = useMemo(() => {
-    if (view !== "zt") return [];
+    if (st.view !== "line") return [];
     const n = 700;
     return Array.from({ length: n + 1 }, (_, i) => {
       const t = (i / n) * T;
       return { t, z: hardyZ(t) };
     });
-  }, [T, view]);
+  }, [T, st.view]);
   const zmax = Math.max(2, ...Zs.map((p) => Math.abs(p.z)));
   const ZX = (t: number) => pad.l + (t / T) * pw;
   const ZY = (z: number) => pad.t + ph / 2 - (z / zmax) * (ph / 2);
 
   // ── 색 지도
   const colorT = Math.min(T, 60);
-  const img = useDomainImage(pw, ph, colorT, view === "color");
+  const img = useDomainImage(pw, ph, colorT, st.view === "color");
 
   // ── 소수
   const X = 10 ** Math.max(2, Math.min(5, st.logX));
   const pi = useMemo(() => primePi(100000), []);
   const primesPlot = useMemo(() => {
-    if (view !== "primes") return null;
+    if (st.view !== "primes") return null;
     const n = 400;
     const xs = Array.from({ length: n + 1 }, (_, i) => 2 + (i / n) * (X - 2));
     const piPts = xs.map((x) => pi[Math.floor(x)] ?? 0);
@@ -109,82 +108,13 @@ export function RiemannView({ W, interactive, st, set, tabs }: ViewProps<Riemann
     const band = xs.map((x) => (Math.sqrt(x) * Math.log(x)) / (8 * Math.PI));
     const ymax = Math.max(...liPts, ...piPts) * 1.05;
     return { xs, piPts, liPts, xl, band, ymax };
-  }, [X, view, pi]);
+  }, [X, st.view, pi]);
 
   const tickT = T <= 30 ? 5 : T <= 60 ? 10 : 20;
 
   return (
     <div>
-      {view === "plane" && (() => {
-        // 복소평면: 가로 Re s, 세로 Im s — 자명하지 않은 영점이 모두 세로 점선 Re s = ½ 위에 쌓인다
-        const PH = Math.round(Math.min(W * 0.95, 460));
-        const q = { l: 14, r: 14, t: 12, b: 24 };
-        const qw = W - q.l - q.r;
-        const qh = PH - q.t - q.b;
-        const s0 = -4.5;
-        const s1 = 2.5;
-        const PX = (sg: number) => q.l + ((sg - s0) / (s1 - s0)) * qw;
-        const PY = (t: number) => q.t + qh / 2 - (t / T) * (qh / 2);
-        // 이름표는 겹치지 않을 때만 (화면에서 앞 이름표와 13px 이상 떨어질 때)
-        const labelled = new Set<number>();
-        let lastY = Infinity;
-        zeros.forEach((z, k) => {
-          const y = PY(z);
-          if (lastY - y >= 13 && y > q.t + 6) {
-            labelled.add(k);
-            lastY = y;
-          }
-        });
-        return (
-          <svg width={W} height={PH} role="img" aria-label={tr("복소평면 위 ζ의 영점", "Zeros of ζ in the complex plane")} style={{ display: "block" }}>
-            <rect x={PX(0)} y={q.t} width={PX(1) - PX(0)} height={qh} fill="rgba(37,99,235,0.07)" />
-            <line x1={q.l} x2={W - q.r} y1={PY(0)} y2={PY(0)} stroke={theme.color.sub} />
-            <line x1={PX(0)} x2={PX(0)} y1={q.t} y2={q.t + qh} stroke={theme.color.sub} />
-            <line x1={PX(1)} x2={PX(1)} y1={q.t} y2={q.t + qh} stroke="#D5DAE1" />
-            <line x1={PX(0.5)} x2={PX(0.5)} y1={q.t} y2={q.t + qh} stroke={theme.color.accent} strokeWidth={1.3} strokeDasharray="5 4" />
-            {[-4, -2].map((sg) => (
-              <circle key={sg} cx={PX(sg)} cy={PY(0)} r={3.6} fill="#fff" stroke={theme.color.asymptote} strokeWidth={1.4} />
-            ))}
-            <path d={`M${PX(1) - 4},${PY(0) - 4}l8,8m0,-8l-8,8`} stroke={theme.color.ink} strokeWidth={1.4} />
-            {zeros.flatMap((z, k) => [
-              <circle key={`p${k}`} cx={PX(0.5)} cy={PY(z)} r={3.4} fill={ORANGE} stroke="#fff" strokeWidth={1} />,
-              <circle key={`n${k}`} cx={PX(0.5)} cy={PY(-z)} r={3.4} fill={ORANGE} stroke="#fff" strokeWidth={1} />,
-            ])}
-            {zeros.map((z, k) =>
-              labelled.has(k) ? (
-                <text key={`l${k}`} x={PX(0.5) + 8} y={PY(z) + 3.5} fontSize={10} fill={ORANGE} fontFamily={MONO}>
-                  {`½ + ${z.toFixed(2)}i`}
-                </text>
-              ) : null,
-            )}
-            {[-4, -2, 0, 1].map((sg) => (
-              <text key={sg} x={PX(sg)} y={PY(0) + 15} fontSize={10.5} textAnchor="middle" fill={theme.color.asymptote} fontFamily={MONO}>
-                {String(sg).replace("-", "−")}
-              </text>
-            ))}
-            <text x={PX(0.5)} y={PH - 6} fontSize={11} textAnchor="middle" fill={theme.color.accent} fontFamily={MONO}>
-              Re s = ½
-            </text>
-            <text x={W - q.r} y={PY(0) - 6} fontSize={11} textAnchor="end" fill={theme.color.asymptote} fontFamily={MONO}>
-              Re s
-            </text>
-            <text x={PX(0) - 5} y={q.t + 10} fontSize={11} textAnchor="end" fill={theme.color.asymptote} fontFamily={MONO}>
-              Im s
-            </text>
-            <text x={PX(0) - 5} y={q.t + 24} fontSize={10} textAnchor="end" fill={theme.color.asymptote} fontFamily={MONO}>
-              {`+${T}`}
-            </text>
-            <text x={PX(0) - 5} y={q.t + qh - 4} fontSize={10} textAnchor="end" fill={theme.color.asymptote} fontFamily={MONO}>
-              {`−${T}`}
-            </text>
-            <text x={PX(-3)} y={PY(0) - 8} fontSize={10} textAnchor="middle" fill={theme.color.asymptote}>
-              {tr("자명한 영점", "trivial zeros")}
-            </text>
-          </svg>
-        );
-      })()}
-
-      {view === "zt" && (
+      {st.view === "line" && (
         <svg width={W} height={H} role="img" aria-label={tr("임계선 위의 Z(t)", "Z(t) on the critical line")} style={{ display: "block" }}>
           <line x1={pad.l} x2={W - pad.r} y1={ZY(0)} y2={ZY(0)} stroke={theme.color.sub} />
           {Array.from({ length: Math.floor(T / tickT) + 1 }, (_, k) => k * tickT).map((t) => (
@@ -215,33 +145,36 @@ export function RiemannView({ W, interactive, st, set, tabs }: ViewProps<Riemann
         </svg>
       )}
 
-      {view === "color" && (
+      {st.view === "color" && (
         <svg width={W} height={H} role="img" aria-label={tr("ζ(s)의 색 지도", "Domain colouring of ζ(s)")} style={{ display: "block" }}>
           {img && <image href={img} x={pad.l} y={pad.t} width={pw} height={ph} preserveAspectRatio="none" style={{ imageRendering: "auto" }} />}
-          {/* 임계띠 0 < σ < 1 (실선), 임계선 σ = 1/2 (점선) — 세로줄 */}
-          {[0, 1].map((sg) => (
-            <line key={sg} x1={pad.l + ((sg + 1) / 3) * pw} x2={pad.l + ((sg + 1) / 3) * pw} y1={pad.t} y2={pad.t + ph} stroke="#fff" strokeOpacity={0.75} strokeWidth={1} />
+          {/* 임계띠 0 < σ < 1, 임계선 σ = 1/2 */}
+          {[0, 1].map((s) => (
+            <line key={s} x1={pad.l} x2={pad.l + pw} y1={pad.t + ((2 - s) / 3) * ph} y2={pad.t + ((2 - s) / 3) * ph} stroke="#fff" strokeOpacity={0.75} strokeWidth={1} />
           ))}
-          <line x1={pad.l + (1.5 / 3) * pw} x2={pad.l + (1.5 / 3) * pw} y1={pad.t} y2={pad.t + ph} stroke="#fff" strokeWidth={1.6} strokeDasharray="6 4" />
+          <line x1={pad.l} x2={pad.l + pw} y1={pad.t + (1.5 / 3) * ph} y2={pad.t + (1.5 / 3) * ph} stroke="#fff" strokeWidth={1.6} strokeDasharray="6 4" />
           {zeros
             .filter((z) => z <= colorT)
             .map((z, k) => (
-              <circle key={k} cx={pad.l + (1.5 / 3) * pw} cy={pad.t + (1 - z / colorT) * ph} r={4.5} fill="none" stroke="#fff" strokeWidth={1.8} />
+              <circle key={k} cx={pad.l + (z / colorT) * pw} cy={pad.t + (1.5 / 3) * ph} r={4.5} fill="none" stroke="#fff" strokeWidth={1.8} />
             ))}
-          {[-1, 0, 0.5, 1, 2].map((sg) => (
-            <text key={sg} x={pad.l + ((sg + 1) / 3) * pw} y={H - 8} fontSize={10.5} textAnchor="middle" fill={theme.color.ink} fontFamily={MONO}>
-              {sg === 0.5 ? "½" : String(sg).replace("-", "−")}
+          {[2, 1, 0.5, 0, -1].map((s) => (
+            <text key={s} x={pad.l - 6} y={pad.t + ((2 - s) / 3) * ph + 4} fontSize={10.5} textAnchor="end" fill={theme.color.ink} fontFamily={MONO}>
+              {s === 0.5 ? "½" : String(s).replace("-", "−")}
             </text>
           ))}
+          <text x={pad.l - 6} y={H - 8} fontSize={10.5} textAnchor="end" fill={theme.color.asymptote} fontFamily={MONO}>
+            {"σ ↕ t ↔"}
+          </text>
           {Array.from({ length: Math.floor(colorT / 10) + 1 }, (_, k) => k * 10).map((t) => (
-            <text key={t} x={pad.l - 6} y={pad.t + (1 - t / colorT) * ph + 4} fontSize={10.5} textAnchor="end" fill={theme.color.asymptote} fontFamily={MONO}>
+            <text key={t} x={pad.l + (t / colorT) * pw} y={H - 8} fontSize={10.5} textAnchor="middle" fill={theme.color.asymptote} fontFamily={MONO}>
               {t}
             </text>
           ))}
         </svg>
       )}
 
-      {view === "primes" && primesPlot && (
+      {st.view === "primes" && primesPlot && (
         <svg width={W} height={H} role="img" aria-label={tr("π(x)와 Li(x)", "π(x) and Li(x)")} style={{ display: "block" }}>
           {(() => {
             const { xs, piPts, liPts, xl, band, ymax } = primesPlot;
@@ -286,7 +219,7 @@ export function RiemannView({ W, interactive, st, set, tabs }: ViewProps<Riemann
         <span style={{ fontWeight: 600, display: "inline-block" }}>{tr("2026 증명 발표 (Claude)", "Proof announced 2026 (Claude)")}</span>{" "}
         <span style={{ color: theme.color.asymptote, display: "inline-block" }}>{tr("· Lean 형식 검증 통과 · 수학자 검토 중", "· Lean-verified · peer review ongoing")}</span>
       </Readout>
-      {(view === "zt" || view === "plane") && (
+      {st.view === "line" && (
         <Readout>
           {tr("영점 ", "Zeros ")}
           <span style={{ fontFamily: MONO, color: ORANGE }}>{zeros.length}</span>
@@ -294,18 +227,17 @@ export function RiemannView({ W, interactive, st, set, tabs }: ViewProps<Riemann
         </Readout>
       )}
       <Pills
-        value={view}
+        value={st.view}
         label={tr("보기", "View")}
         options={[
-          { v: "plane", label: tr("영점 지도", "Zeros") },
-          { v: "zt", label: tr("Z(t) 그래프", "Z(t) graph") },
+          { v: "line", label: tr("임계선 영점", "Zeros") },
           { v: "color", label: tr("ζ 색 지도", "ζ colour map") },
           { v: "primes", label: tr("소수 세기", "Primes") },
         ]}
         onChange={(v) => set({ view: v }, true, tr("리만 보기", "Riemann view"))}
       />
       <SliderBox interactive={interactive} width={W}>
-        {view !== "primes" ? (
+        {st.view !== "primes" ? (
           <Slider label="T" name={tr("t 범위", "t range")} value={T} min={20} max={100} step={1} show={`${T}`} onSlide={(v, done) => set({ T: v }, done, tr("t 범위", "t range"))} />
         ) : (
           <Slider label="x" name={tr("x 범위 (10의 거듭제곱)", "x range (power of 10)")} value={st.logX} min={2} max={5} step={0.05} show={`10^${st.logX.toFixed(1)}`} onSlide={(v, done) => set({ logX: v }, done, tr("x 범위", "x range"))} />
@@ -320,10 +252,9 @@ export function RiemannView({ W, interactive, st, set, tabs }: ViewProps<Riemann
           "On 20 Nov 2026 Levent Alpöge (Anthropic) released a Claude-made proof as Lean code; the next day Lean FRO and Mathlib confirmed it compiles and states RH.",
         )}
       </Note>
-      {view === "plane" && <Note>{tr("주황 점 = 자명하지 않은 영점 ζ(½ + it) = 0. 모두 점선 Re s = ½ 위, 위아래 대칭. 속 빈 점 = 자명한 영점 −2, −4, …, × = 극 s = 1.", "Orange dots = non-trivial zeros ζ(½ + it) = 0, all on the dashed line Re s = ½, mirrored above and below. Hollow dots = trivial zeros −2, −4, …; × = pole at s = 1.")}</Note>}
-      {view === "zt" && <Note>{tr("Z(t)가 0을 지나는 곳(주황) = 임계선 Re s = ½ 위의 영점.", "Where Z(t) crosses 0 (orange) = a zero on the critical line Re s = ½.")}</Note>}
-      {view === "color" && <Note>{tr("가로 σ, 세로 t. 색 = ζ의 방향, 줄무늬 = 크기. 모든 색이 모이는 점이 영점 — 모두 세로 점선 σ = ½ 위에 있다.", "σ across, t up. Colour = direction of ζ, stripes = size. Zeros are where all colours meet — all on the dashed vertical line σ = ½.")}</Note>}
-      {view === "primes" && (
+      {st.view === "line" && <Note>{tr("Z(t)가 0을 지나는 곳(주황) = 임계선 Re s = ½ 위의 영점.", "Where Z(t) crosses 0 (orange) = a zero on the critical line Re s = ½.")}</Note>}
+      {st.view === "color" && <Note>{tr("색 = ζ의 방향, 줄무늬 = 크기. 모든 색이 모이는 점이 영점 — 모두 점선 σ = ½ 위에 있다.", "Colour = direction of ζ, stripes = size. Zeros are where all colours meet — all on the dashed line σ = ½.")}</Note>}
+      {st.view === "primes" && (
         <Note>
           {tr("리만 가설 ⇔ π(x)와 Li(x)의 차이가 √x·ln x 정도 (파란 띠, Schoenfeld 1976).", "RH ⇔ π(x) differs from Li(x) by about √x·ln x (blue band, Schoenfeld 1976).")}
           <div style={{ fontFamily: MONO, fontSize: 12, marginTop: 4, display: "grid", gridTemplateColumns: "repeat(4, auto)", gap: "2px 14px", justifyContent: "center", color: theme.color.ink }}>

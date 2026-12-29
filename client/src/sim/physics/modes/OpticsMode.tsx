@@ -6,8 +6,6 @@ import { buildScene, cauchy, criticalAngle, GLASS, GLASSES, imageOf, inPoly, mak
 import type { ModeProps } from "../modeTypes";
 import { selectPill } from "../ui";
 import { Note } from "../../notes";
-import { FILM0, Polarizers, POL0, ThinFilm, type FilmP, type PolP } from "./b-optics-wave";
-import { subTab, tabRow } from "../engines/b-kit";
 
 /**
  * 광학 샌드박스 — 광원·렌즈·거울·유리·프리즘·광섬유를 끌어 놓고 광선이 어떻게 꺾이는지 본다.
@@ -477,7 +475,7 @@ function drawSnell(ctx: CanvasRenderingContext2D, tracer: Tracer) {
 
 const selectStyle: CSSProperties = selectPill;
 
-function RayOptics({ width, height, interactive, saved, save }: Pick<ModeProps, "width" | "height" | "interactive" | "saved" | "save">): ReactElement {
+export default function OpticsMode({ width, height, interactive, saved, save }: ModeProps): ReactElement {
   const [st, setSt] = useState<St>(() => {
     const s = readSaved<St>(saved, { els: [], preset: "prism", partial: true });
     if (!Array.isArray(s.els) || s.els.length === 0) s.els = presetEls(s.preset, width - 2, Math.max(160, height - 150));
@@ -827,73 +825,5 @@ function Panel({ e, edit, remove, interactive }: { e: El; edit: (p: Partial<El>,
       </div>
       <div style={{ ...sliders(2), pointerEvents: interactive ? "auto" : "none" }}>{rows}</div>
     </>
-  );
-}
-
-// ───────────────────────────────────────── 보기 고르기: 광선 · 얇은 막 · 편광
-
-type View = "rays" | "film" | "pol";
-const VIEWS: readonly View[] = ["rays", "film", "pol"];
-/** 저장 꼴: 광선 상태(St) 그대로 + 덧붙인 칸 (옛 노트는 view가 없어 광선으로 열린다) */
-interface Extra {
-  view?: View;
-  film?: FilmP;
-  pol?: PolP;
-}
-
-export default function OpticsMode({ width, height, interactive, saved, save }: ModeProps): ReactElement {
-  const [ex, setEx] = useState<Required<Extra>>(() => {
-    const s = readSaved<Extra>(saved, {});
-    return { view: s.view && VIEWS.includes(s.view) ? s.view : "rays", film: readSaved(s.film, FILM0), pol: readSaved(s.pol, POL0) };
-  });
-  const exRef = useRef(ex);
-  exRef.current = ex;
-  // 광선 쪽이 마지막으로 남긴 상태 (다른 보기에서 저장할 때 함께 넣는다)
-  const rays = useRef<unknown>(saved);
-  const write = (next: Required<Extra>, label: string) => {
-    const base = rays.current && typeof rays.current === "object" ? (rays.current as object) : {};
-    save({ ...base, ...next }, label);
-  };
-  const go = (view: View) => {
-    if (view === exRef.current.view) return;
-    const n = { ...exRef.current, view };
-    exRef.current = n;
-    setEx(n);
-    write(n, tr("광학 보기 바꾸기", "Switch optics view"));
-  };
-  const update =
-    <K extends "film" | "pol">(key: K) =>
-    (patch: Partial<Required<Extra>[K]>, done: boolean, label: string) => {
-      const n = { ...exRef.current, [key]: { ...exRef.current[key], ...patch } };
-      exRef.current = n;
-      setEx(n);
-      if (done) write(n, label);
-    };
-  const names: Record<View, string> = { rays: tr("광선", "Rays"), film: tr("얇은 막 간섭", "Thin-film colours"), pol: tr("편광", "Polarization") };
-  const TAB_H = 34;
-  return (
-    <div style={shell(width, height)}>
-      <div role="tablist" style={tabRow}>
-        {VIEWS.map((v) => (
-          <button key={v} type="button" role="tab" aria-selected={ex.view === v} disabled={!interactive && ex.view !== v} style={subTab(ex.view === v)} onClick={() => go(v)}>
-            {names[v]}
-          </button>
-        ))}
-      </div>
-      {ex.view === "rays" && (
-        <RayOptics
-          width={width}
-          height={Math.max(160, height - TAB_H)}
-          interactive={interactive}
-          saved={rays.current}
-          save={(st, label) => {
-            rays.current = st;
-            save({ ...(st as object), ...exRef.current }, label);
-          }}
-        />
-      )}
-      {ex.view === "film" && <ThinFilm p={ex.film} set={update("film")} interactive={interactive} />}
-      {ex.view === "pol" && <Polarizers p={ex.pol} set={update("pol")} interactive={interactive} />}
-    </div>
   );
 }
