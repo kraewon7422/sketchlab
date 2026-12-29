@@ -844,7 +844,7 @@ function Fluid2D({ width, height, interactive, saved, save }: ModeProps): ReactE
           }}
           onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} style={{ width: cw, height: ch, display: "block", touchAction: "none", outline: "none", cursor: interactive ? "crosshair" : undefined }}
         />
-        <Panel style={{ right: 30, top: 8, whiteSpace: "nowrap" }}>
+        <Panel style={{ right: 8, top: 8 }}>
           {o.sub === "water" && f ? (
             <>
               <div>

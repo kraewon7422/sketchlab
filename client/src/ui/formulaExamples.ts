@@ -6,7 +6,9 @@ export type Example = [label: string, input: string];
 /** 예시 하나: [이름, 입력] (두 언어 이름이 같을 때) · [한국어 이름, English label, 입력] */
 type RawExample = readonly [label: string, input: string] | readonly [ko: string, en: string, input: string];
 
-export type FieldKey = "graph" | "algebra" | "geometry" | "physics" | "chem" | "computer" | "proofs";
+export type FieldKey = "graph" | "algebra" | "geometry" | "physics" | "chem" | "computer" | "proofs"
+  // 생명과학
+  | "bio";
 
 interface RawGroup {
   field: FieldKey;
@@ -25,6 +27,7 @@ const RAW_FIELDS: Array<{ key: FieldKey; ko: string; en: string }> = [
   { key: "chem", ko: "화학", en: "Chemistry" },
   { key: "computer", ko: "컴퓨터", en: "Computing" },
   { key: "proofs", ko: "수학 정리", en: "Theorems" },
+  { key: "bio", ko: "생명과학", en: "Life science" },
 ];
 
 /**
@@ -201,18 +204,6 @@ const RAW: RawGroup[] = [
   },
   {
     field: "physics",
-    title: ["핵·천체", "Nuclear & astro"],
-    examples: [
-      ["핵분열", "Nuclear fission", "핵분열"],
-      ["핵융합", "Nuclear fusion", "핵융합"],
-      ["pp 연쇄 (태양)", "pp chain (Sun)", "양성자-양성자 연쇄"],
-      ["핵전지", "Nuclear battery", "핵전지"],
-      ["초신성", "Supernova", "초신성"],
-      ["태양 전지", "Solar cell", "태양 전지"],
-    ],
-  },
-  {
-    field: "physics",
     title: ["혼돈·파동·원자", "Chaos, waves & atoms"],
     examples: [
       ["로렌츠 끌개", "Lorenz attractor", "로렌츠 끌개"],
@@ -338,6 +329,47 @@ const RAW: RawGroup[] = [
       ["대수학의 기본 정리", "Fundamental theorem of algebra", "대수학의 기본 정리"],
       ["나폴레옹 정리", "Napoleon's theorem", "나폴레옹 정리"],
       ["픽의 정리", "Pick's theorem", "픽의 정리"],
+    ],
+  },
+
+  // ── 생명과학 (세포 · 분자·유전 · 유전학·진화 · 사람 몸 — 대사·생태·인공 생명은 따로)
+  {
+    field: "bio",
+    title: ["세포", "Cells"],
+    examples: [
+      ["3D 동물 세포", "3D animal cell", "동물 세포"],
+      ["3D 식물 세포", "3D plant cell", "식물 세포"],
+      ["세균", "Bacterium", "세균"],
+    ],
+  },
+  {
+    field: "bio",
+    title: ["분자·유전", "Molecular genetics"],
+    examples: [
+      ["DNA 이중 나선", "DNA double helix", "DNA 이중 나선"],
+      ["DNA 복제", "DNA replication", "DNA 복제"],
+      ["전사", "Transcription", "전사"],
+      ["번역", "Translation", "번역"],
+      ["코돈 번역기", "Codon translator", "코돈 번역기"],
+      ["PCR", "PCR", "PCR"],
+      ["전기 영동·DNA 지문", "Gel electrophoresis", "전기 영동"],
+    ],
+  },
+  {
+    field: "bio",
+    title: ["유전학·진화", "Genetics & evolution"],
+    examples: [
+      ["멘델 교배기", "Mendel's crosses", "멘델 교배기"],
+      ["하디–바인베르크·부동", "Hardy–Weinberg & drift", "하디-바인베르크"],
+    ],
+  },
+  {
+    field: "bio",
+    title: ["사람 몸", "Human body"],
+    examples: [
+      ["활동 전위", "Action potential", "활동 전위"],
+      ["도약 전도", "Saltatory conduction", "도약 전도"],
+      ["시냅스", "Synapse", "시냅스"],
     ],
   },
 ];
