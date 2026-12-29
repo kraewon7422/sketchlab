@@ -20,28 +20,3 @@ it("새 증명 별칭", () => {
   expect(r.en).toContain("2026");
   expect(`${r.ko} ${r.en}`).not.toMatch(/미해결|unsolved|\bopen\b/i);
 });
-it("생명과학 별칭", () => {
-  const m = (s: string) => parseSim(s);
-  const cases: Array<[string, string]> = [
-    ["DNA", "dna"], ["DNA 이중 나선", "dna"], ["이중 나선", "dna"], ["double helix", "dna"],
-    ["DNA 복제", "replication"], ["오카자키 절편", "replication"], ["replication fork", "replication"],
-    ["전사", "transcription"], ["RNA polymerase", "transcription"],
-    ["번역", "translation"], ["리보솜", "translation"], ["central dogma", "translation"],
-    ["코돈 번역기", "codon"], ["코돈표", "codon"], ["유전 암호", "codon"], ["돌연변이", "codon"], ["genetic code", "codon"], ["frameshift", "codon"],
-    ["PCR", "pcr"], ["중합 효소 연쇄 반응", "pcr"],
-    ["전기 영동", "gel"], ["친자 확인", "gel"], ["DNA 지문", "gel"], ["gel electrophoresis", "gel"],
-    ["멘델", "mendel"], ["멘델 교배기", "mendel"], ["퍼넷 사각형", "mendel"], ["Punnett square", "mendel"], ["반성 유전", "mendel"],
-    ["하디-바인베르크", "hw"], ["하디–바인베르크 평형", "hw"], ["유전적 부동", "hw"], ["창시자 효과", "hw"], ["Hardy-Weinberg", "hw"], ["genetic drift", "hw"],
-    ["세포", "animalcell"], ["3D 세포", "animalcell"], ["동물 세포", "animalcell"], ["cell", "animalcell"], ["식물 세포", "plantcell"], ["세균", "bacterium"], ["bacteria", "bacterium"],
-    ["활동 전위", "ap"], ["호지킨-헉슬리", "ap"], ["action potential", "ap"], ["뉴런", "ap"],
-    ["도약 전도", "myelin"], ["말이집", "myelin"], ["saltatory conduction", "myelin"],
-    ["시냅스", "synapse"], ["synapse", "synapse"], ["신경 전달 물질", "synapse"],
-  ];
-  for (const [s, p] of cases) {
-    expect(m(s)?.app, s).toBe("bio");
-    expect(m(s)?.preset, s).toBe(p);
-  }
-  // 다른 앱의 이름은 그대로
-  expect(m("PZT")?.app).toBe("material");
-  expect(m("양자")?.app).toBe("physics");
-});

@@ -116,8 +116,8 @@ export default function Fusion({ p, set, interactive }: SubProps<FusionP>): Reac
       drawNucleus(ctx, 2, 2, xHe, cy, B, a);
       drawNucleus(ctx, 0, 1, Math.min(aw - 8, xN), cy, B, a);
       ctx.globalAlpha = a;
-      mathText(ctx, "⁴He", xHe, cy - nucleusR(4, B) - 12, 13, INK, "center", false);
-      mathText(ctx, "n", Math.min(aw - 8, xN), cy - nucleusR(1, B) - 12, 13, INK, "center");
+      mathText(ctx, "⁴He", xHe, cy - 24, 13, INK, "center", false);
+      mathText(ctx, "n", Math.min(aw - 8, xN), cy - 18, 13, INK, "center");
       if (f > 0.2) {
         uiText(ctx, `${fix(DT_SPLIT[0], 1)} MeV`, xHe, cy + 24, 11, MUTED, "center");
         uiText(ctx, `${fix(DT_SPLIT[1], 1)} MeV`, Math.min(aw - 30, xN), cy + 20, 11, ORANGE, "center");
@@ -228,8 +228,6 @@ export default function Fusion({ p, set, interactive }: SubProps<FusionP>): Reac
     glow(ctx, cx, cy, Math.min(w, h) * 0.48, "255,190,80", 0.16);
     const lbl = (s2: string, x: number, y: number, col: string = INK) => mathText(ctx, s2, x, y - 6, 14, col, "center", false);
     const B = Math.max(B_PP, Math.min(10, w / 80));
-    // 이름표는 핵 덩어리 꼭대기보다 조금 위 (핵자 수 A에 따라 덩어리가 커진다)
-    const above = (A: number) => nucleusR(A, B) + 9;
     if (cur === 0) {
       // p + p → d + e⁺ + ν
       if (tt < 0.5) {
@@ -237,14 +235,14 @@ export default function Fusion({ p, set, interactive }: SubProps<FusionP>): Reac
         drawNucleus(ctx, 1, 0, cx - d, cy, B);
         drawNucleus(ctx, 1, 0, cx + d, cy, B);
         if (approach < 0.8) {
-          lbl("p", cx - d, cy - above(1));
-          lbl("p", cx + d, cy - above(1));
+          lbl("p", cx - d, cy - B * 2.6);
+          lbl("p", cx + d, cy - B * 2.6);
         }
         if (approach > 0.8) uiText(ctx, tr("약한 상호작용: p → n", "weak force: p → n"), cx, cy + 30, 11, ACCENT, "center");
       } else {
         glow(ctx, cx, cy, 40 * (1 - after) + 10, "255,190,80", 0.6 * (1 - after));
         drawNucleus(ctx, 1, 1, cx - 18 * after, cy, B);
-        lbl("d", cx - 18 * after, cy - above(2));
+        lbl("d", cx - 18 * after, cy - B * 3);
         // 양전자 → 전자와 만나 감마 2개
         const ex = cx + 20 + 90 * after;
         const ey = cy - 50 * after;
@@ -278,13 +276,13 @@ export default function Fusion({ p, set, interactive }: SubProps<FusionP>): Reac
         drawNucleus(ctx, 1, 1, cx - d, cy, B);
         drawNucleus(ctx, 1, 0, cx + d, cy, B);
         if (approach < 0.8) {
-          lbl("d", cx - d, cy - above(2));
-          lbl("p", cx + d, cy - above(1));
+          lbl("d", cx - d, cy - B * 3);
+          lbl("p", cx + d, cy - B * 2.6);
         }
       } else {
         glow(ctx, cx, cy, 40 * (1 - after) + 10, "255,190,80", 0.6 * (1 - after));
         drawNucleus(ctx, 2, 1, cx, cy, B);
-        lbl("³He", cx, cy - above(3));
+        lbl("³He", cx, cy - B * 3.4);
         wavy(ctx, cx + 10, cy - 6, cx + 30 + 110 * after, cy - 10 - 50 * after, GAMMA, 7, 2.4, t.current * 30, 1.5);
         lbl("γ", cx + 40 + 110 * after, cy - 18 - 50 * after, GAMMA);
       }
@@ -295,18 +293,18 @@ export default function Fusion({ p, set, interactive }: SubProps<FusionP>): Reac
         drawNucleus(ctx, 2, 1, cx - d, cy, B);
         drawNucleus(ctx, 2, 1, cx + d, cy, B);
         if (approach < 0.8) {
-          lbl("³He", cx - d, cy - above(3));
-          lbl("³He", cx + d, cy - above(3));
+          lbl("³He", cx - d, cy - B * 3.4);
+          lbl("³He", cx + d, cy - B * 3.4);
         }
       } else {
         glow(ctx, cx, cy, 44 * (1 - after) + 10, "255,190,80", 0.6 * (1 - after));
         drawNucleus(ctx, 2, 2, cx, cy + 4 * after, B);
-        lbl("⁴He", cx, cy + 4 * after - above(4));
+        lbl("⁴He", cx, cy - 22);
         const r = 30 + 120 * after;
         drawNucleus(ctx, 1, 0, cx - r * 0.8, cy + r * 0.45, B);
         drawNucleus(ctx, 1, 0, cx + r * 0.8, cy + r * 0.45, B);
-        lbl("p", cx - r * 0.8, cy + r * 0.45 - above(1));
-        lbl("p", cx + r * 0.8, cy + r * 0.45 - above(1));
+        lbl("p", cx - r * 0.8, cy + r * 0.45 - 14);
+        lbl("p", cx + r * 0.8, cy + r * 0.45 - 14);
       }
     }
     // 아래: 단계 에너지 쌓기 막대 (MeV)

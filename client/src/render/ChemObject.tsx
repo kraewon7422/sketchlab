@@ -83,7 +83,7 @@ function Label({ l, size }: { l: AtomLabel; size: number }) {
     <g>
       <text x={l.at[0]} y={l.at[1] + size * 0.36} textAnchor="middle">
         {l.symbol}
-        {(!h || l.hLeft) && charge}
+        {!h && charge}
       </text>
       {h && !l.hLeft && (
         <text x={l.at[0] + symW / 2} y={l.at[1] + size * 0.36} textAnchor="start">

@@ -8,8 +8,7 @@ import Fusion, { FUSION0, type FusionP } from "./b-nuc-fusion";
 import Supernova, { SN0, type SnP } from "./b-nuc-supernova";
 
 /**
- * 원자핵 모드 — 하위 탭 셋: 핵분열(연쇄 반응) · 핵융합(D–T · pp 연쇄 · 로슨 조건) · 핵전지(RTG · 베타볼타).
- * 초신성은 천문학 상자로 옮겼다 (astro/SupernovaBox). 예전에 초신성 탭으로 저장한 상자는 그 탭을 그대로 보여 준다.
+ * 핵·천체 모드 — 하위 탭 넷: 핵분열(연쇄 반응) · 핵융합(D–T · pp 연쇄 · 로슨 조건) · 핵전지(RTG · 베타볼타) · 초신성.
  * 상태 = 지금 탭 + 탭마다의 값. 슬라이더를 놓을 때·단추를 누를 때만 save (Undo 1단계).
  */
 
@@ -55,7 +54,7 @@ export default function NuclearMode({ width, height, interactive, saved, save }:
     const n = { ...ref.current, tab };
     ref.current = n;
     setSt(n);
-    save(n, tr("원자핵 탭 바꾸기", "Switch nuclear tab"));
+    save(n, tr("핵·천체 탭 바꾸기", "Switch nuclear tab"));
   };
 
   const names: Record<Tab, string> = {
@@ -68,7 +67,7 @@ export default function NuclearMode({ width, height, interactive, saved, save }:
   return (
     <div style={shell(width, height)}>
       <div role="tablist" style={tabRow}>
-        {TABS.filter((t) => t !== "supernova" || st.tab === "supernova").map((t) => (
+        {TABS.map((t) => (
           <button key={t} type="button" role="tab" aria-selected={st.tab === t} disabled={!interactive && st.tab !== t} style={subTab(st.tab === t)} onClick={() => go(t)}>
             {names[t]}
           </button>

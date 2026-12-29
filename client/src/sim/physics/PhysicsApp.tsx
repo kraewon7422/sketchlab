@@ -22,7 +22,7 @@ const MODES: Array<{ key: ModeKey; ko: string; en: string }> = [
   { key: "waves", ko: "파동", en: "Waves" },
   { key: "quantum", ko: "양자", en: "Quantum" },
   { key: "solid", ko: "고체", en: "Solid state" },
-  { key: "nuclear", ko: "원자핵", en: "Nuclear" },
+  { key: "nuclear", ko: "핵·천체", en: "Nuclear & astro" },
 ];
 
 const VIEWS: Record<ModeKey, ComponentType<ModeProps>> = {
