@@ -1,8 +1,8 @@
 import { Pause, Play, RotateCcw } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type ReactElement, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type ReactElement, type ReactNode } from "react";
 import { tr } from "../../../i18n";
 import { GasBox, kTm, mb2d } from "../engines/gas";
-import { cycle, exchange, lnOmega, rng, shareTable, steamDome, type Cycle, type EngineKey, type Step, type TState } from "../engines/thermo";
+import { cycle, exchange, HeatRod, lnOmega, ROD_MATS, rng, shareTable, steamDome, type Cycle, type EngineKey, type RodMat, type Step, type TState } from "../engines/thermo";
 import type { ModeProps } from "../modeTypes";
 import { Note, useNotes } from "../../notes";
 import { C, fitCanvas, fmt, localPoint, Pick, Pill, Range, Row, Seg, SERIF, Tex, Toggle, useElementSize, useLoop } from "../ui";
@@ -12,9 +12,10 @@ import { C, fitCanvas, fmt, localPoint, Pick, Pill, Range, Row, Seg, SERIF, Tex,
  *   열기관: 카르노·스털링·오토·디젤·브레이턴·랭킨. P–V(알짜 일 칠하기)·T–S 그림, 움직이는 상태 점, 피스톤 그림, 과정 표(Q·W·ΔU·ΔS), 효율 vs 카르노 한계
  *   기체 상자: 단단한 원판 수백 개 + 피스톤(끌기) + 열욕. 맥스웰-볼츠만 분포, 잰 압력 vs PA = NkT, U·H·S
  *   통계역학: 아인슈타인 고체 둘 — 무작위로 에너지를 주고받으면 Ω_AΩ_B가 가장 큰 쪽(엔트로피 최대)으로, 볼츠만 분포
+ *   열전도: 옆면을 막은 막대 (구리·알루미늄·스테인리스·유리·나무) — 한쪽 끝을 데우면 T(x)가 직선(정상 상태)으로, 열 흐름 kAΔT/L
  */
 
-type Sub = "engine" | "gas" | "stat";
+type Sub = "engine" | "gas" | "stat" | "heat";
 
 interface Opts {
   sub: Sub;
@@ -31,9 +32,15 @@ interface Opts {
   NA: number;
   NB: number;
   q: number;
+  /** 열전도 막대: 재료 · 길이 (m) · 뜨거운 끝 · 차가운 끝 (°C) · 오른쪽 끝 */
+  rodMat: RodMat;
+  rodL: number;
+  rodTh: number;
+  rodTc: number;
+  rodEnd: "cold" | "ins";
 }
 
-const DEF: Opts = { sub: "engine", engine: "carnot", Th: 800, Tc: 300, r: 3, gamma: 1.4, n: 1, regen: true, gasN: 300, Tbath: 300, bathOn: true, NA: 100, NB: 200, q: 300 };
+const DEF: Opts = { sub: "engine", engine: "carnot", Th: 800, Tc: 300, r: 3, gamma: 1.4, n: 1, regen: true, gasN: 300, Tbath: 300, bathOn: true, NA: 100, NB: 200, q: 300, rodMat: "copper", rodL: 0.3, rodTh: 100, rodTc: 20, rodEnd: "cold" };
 
 /** 기관마다 알맞은 처음 값 */
 const ENGINE_DEF: Record<EngineKey, Partial<Opts>> = {
@@ -74,15 +81,18 @@ export default function ThermoMode(props: ModeProps): ReactElement {
             { key: "engine", label: tr("열기관", "Heat engines") },
             { key: "gas", label: tr("기체 상자", "Gas in a box") },
             { key: "stat", label: tr("통계역학", "Statistical mechanics") },
+            { key: "heat", label: tr("열전도", "Heat conduction") },
           ]}
           onChange={(k) => set({ sub: k }, true, tr("열역학 보기", "Thermo view"))}
         />
         {o.sub === "engine" && <Pick name={tr("기관", "Engine")} value={o.engine} options={ENGINES.map((e) => ({ key: e.key, label: tr(e.ko, e.en) }))} onChange={(k) => set({ engine: k, ...ENGINE_DEF[k] }, true, tr("기관 바꾸기", "Switch engine"))} />}
+        {o.sub === "heat" && <Pick<RodMat> name={tr("재료", "Material")} value={o.rodMat} options={(Object.keys(ROD_MATS) as RodMat[]).map((k) => ({ key: k, label: tr(ROD_MATS[k].ko, ROD_MATS[k].en) }))} onChange={(k) => set({ rodMat: k }, true, tr("재료 바꾸기", "Change material"))} />}
       </Row>
       <div style={{ flex: 1, minHeight: 0, position: "relative" }}>
         {o.sub === "engine" && <Engines o={o} set={set} width={width} />}
         {o.sub === "gas" && <GasView o={o} set={set} width={width} interactive={props.interactive} />}
         {o.sub === "stat" && <StatView o={o} set={set} width={width} height={height - 90} />}
+        {o.sub === "heat" && <HeatView o={o} set={set} width={width} />}
       </div>
     </div>
   );
@@ -801,6 +811,196 @@ function StatView({ o, set, width, height }: { o: Opts; set: SetFn; width: numbe
         <Range label={<>N<sub>A</sub></>} name={tr("A의 진동자 수", "Oscillators in A")} value={o.NA} min={10} max={400} step={10} show={`${o.NA}`} width={150} onChange={(v, d) => set({ NA: v }, d, tr("A 크기", "Size of A"))} />
         <Range label={<>N<sub>B</sub></>} name={tr("B의 진동자 수", "Oscillators in B")} value={o.NB} min={10} max={400} step={10} show={`${o.NB}`} width={150} onChange={(v, d) => set({ NB: v }, d, tr("B 크기", "Size of B"))} />
         <Range label="q" name={tr("전체 에너지 양자 수", "Total energy quanta")} value={o.q} min={10} max={800} step={10} show={`${o.q}`} width={150} onChange={(v, d) => set({ q: v }, d, tr("에너지", "Energy"))} />
+      </Row>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────── 열전도 막대 (푸리에 법칙)
+
+const ROD_N = 61;
+/** 막대 단면적 — 지름 약 1.1 cm (1 cm²) */
+const ROD_A = 1e-4;
+type RodSpeed = "0.5" | "1" | "4";
+
+/** 차가움(파랑) → 빨강 → 뜨거움(노랑) */
+function heatColor(t: number): string {
+  const k = Math.max(0, Math.min(1, t));
+  const a = k < 0.55 ? [59, 130, 246] : [220, 38, 38];
+  const b = k < 0.55 ? [220, 38, 38] : [250, 204, 21];
+  const u = k < 0.55 ? k / 0.55 : (k - 0.55) / 0.45;
+  return `rgb(${a.map((v, i) => Math.round(v + (b[i]! - v) * u)).join(",")})`;
+}
+
+/** 시간 읽기 좋게 */
+function timeText(t: number): string {
+  if (t < 120) return `${fmt(t, t < 10 ? 1 : 0)} s`;
+  if (t < 7200) return `${fmt(t / 60, t < 600 ? 1 : 0)} min`;
+  return `${fmt(t / 3600, 1)} h`;
+}
+
+function HeatView({ o, set, width }: { o: Opts; set: SetFn; width: number }) {
+  // 그림 자리만 재서 그 안에 막대 + 그래프를 맞춘다 (읽기 줄·설명은 아래에 제 높이대로)
+  const plotRef = useRef<HTMLDivElement>(null);
+  const size = useElementSize(plotRef);
+  const w = Math.max(200, size.w || width - 16);
+  const hAll = Math.max(150, size.h || 260);
+  const [playing, setPlaying] = useState(true);
+  const [speed, setSpeed] = useState<RodSpeed>("1");
+  const [gen, setGen] = useState(0);
+  const [, bump] = useState(0);
+  const rodRef = useRef<HeatRod | null>(null);
+  const keyRef = useRef("");
+  const key = `${o.rodMat}|${o.rodL}|${gen}`;
+  if (!rodRef.current || keyRef.current !== key) {
+    rodRef.current = new HeatRod(o.rodMat, o.rodL, ROD_N, o.rodTh, o.rodTc);
+    keyRef.current = key;
+  }
+  const rod = rodRef.current;
+  rod.Th = o.rodTh;
+  rod.Tc = o.rodTc;
+  rod.insulated = o.rodEnd === "ins";
+  // 화면 1초 = 확산 시간 τ의 1/40 — 가장 느린 모드가 화면에서 약 4초에 e배로 준다 (재료마다 실제 시간 배율이 달라 설명에 보여 준다)
+  const rate = (rod.tau / 40) * Number(speed);
+  useLoop(playing, (dt) => {
+    rod.advance(dt * rate);
+    bump((x) => (x + 1) % 1e6);
+  });
+
+  const m = ROD_MATS[o.rodMat];
+  const lo = Math.min(o.rodTh, o.rodTc);
+  const hi = Math.max(o.rodTh, o.rodTc);
+  const span = Math.max(1, hi - lo);
+  const tn = (T: number) => (T - lo) / span;
+  // 막대 그림
+  const capW = 34;
+  const rodX0 = capW + 4;
+  const rodX1 = w - capW - 4;
+  const rodH = 26;
+  const segW = (rodX1 - rodX0) / ROD_N;
+  // T(x) 그래프
+  const gTop = rodH + 30;
+  const gh = Math.max(70, hAll - gTop - 2);
+  const px = (i: number) => rodX0 + (i / (ROD_N - 1)) * (rodX1 - rodX0);
+  const py = (T: number) => gTop + 8 + (1 - tn(T)) * (gh - 26);
+  const curve = Array.from(rod.T, (T, i) => `${i ? "L" : "M"}${px(i).toFixed(1)},${py(T).toFixed(1)}`).join("");
+  const steadyEnd = rod.insulated ? o.rodTh : o.rodTc;
+  const qIn = rod.fluxIn();
+  const qOut = rod.insulated ? 0 : rod.fluxOut();
+  const Pss = rod.insulated ? 0 : (m.k * ROD_A * (o.rodTh - o.rodTc)) / o.rodL;
+  const W = (q: number) => fmt(q * ROD_A, Math.abs(q * ROD_A) < 10 ? 2 : 1);
+  const tick = (T: number) => `${fmt(T, 0)}°C`;
+
+  return (
+    <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column" }}>
+      <div style={{ flex: 1, minHeight: 0, padding: "6px 8px 0", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+        <div ref={plotRef} style={{ flex: 1, minHeight: 0 }}>
+        <svg width={w} height={gTop + gh} style={{ display: "block" }}>
+          {/* 뜨거운 쪽 (열원) */}
+          <rect x={0} y={4} width={capW} height={rodH + 8} rx={4} fill={heatColor(tn(o.rodTh))} stroke={C.ink} />
+          <text x={capW / 2} y={4 + (rodH + 8) / 2 + 4} fontSize={11} textAnchor="middle" fill="#fff" fontFamily={SERIF}>
+            {fmt(o.rodTh, 0)}°
+          </text>
+          {/* 막대 — 마디마다 색 */}
+          {Array.from(rod.T, (T, i) => (
+            <rect key={i} x={rodX0 + i * segW} y={8} width={segW + 0.6} height={rodH} fill={heatColor(tn(T))} />
+          ))}
+          <rect x={rodX0} y={8} width={rodX1 - rodX0} height={rodH} fill="none" stroke={C.ink} />
+          {/* 차가운 쪽 · 막은 끝 */}
+          {rod.insulated ? (
+            <rect x={rodX1 + 4} y={4} width={capW} height={rodH + 8} rx={4} fill="#F3F4F6" stroke={C.ink} strokeDasharray="3 2" />
+          ) : (
+            <rect x={rodX1 + 4} y={4} width={capW} height={rodH + 8} rx={4} fill={heatColor(tn(o.rodTc))} stroke={C.ink} />
+          )}
+          <text x={rodX1 + 4 + capW / 2} y={4 + (rodH + 8) / 2 + 4} fontSize={11} textAnchor="middle" fill={rod.insulated ? C.muted : "#fff"} fontFamily={SERIF}>
+            {rod.insulated ? "" : `${fmt(o.rodTc, 0)}°`}
+          </text>
+          {/* 그래프 */}
+          <text x={rodX0} y={gTop + 2} fontSize={11.5} fontWeight={600} fill={C.ink}>
+            {tr("온도 T(x)", "Temperature T(x)")}
+          </text>
+          <line x1={rodX0} x2={rodX1} y1={gTop + gh - 18} y2={gTop + gh - 18} stroke={C.ink} />
+          <line x1={rodX0} x2={rodX0} y1={gTop + 6} y2={gTop + gh - 18} stroke={C.ink} />
+          <line x1={px(0)} x2={px(ROD_N - 1)} y1={py(o.rodTh)} y2={py(steadyEnd)} stroke={C.muted} strokeDasharray="4 3" strokeWidth={1.3} />
+          <path d={curve} fill="none" stroke={C.orange} strokeWidth={2} />
+          <text x={rodX0 - 3} y={py(hi) + 4} fontSize={10} textAnchor="end" fill={C.muted} fontFamily={SERIF}>
+            {fmt(hi, 0)}
+          </text>
+          <text x={rodX0 - 3} y={py(lo) + 4} fontSize={10} textAnchor="end" fill={C.muted} fontFamily={SERIF}>
+            {fmt(lo, 0)}
+          </text>
+          <text x={rodX0} y={gTop + gh - 4} fontSize={10} fill={C.muted} fontFamily={SERIF}>
+            0
+          </text>
+          <text x={rodX1} y={gTop + gh - 4} fontSize={10} textAnchor="end" fill={C.muted} fontFamily={SERIF}>
+            {fmt(o.rodL * 100, 0)} cm
+          </text>
+          <g fontSize={10.5} fill={C.muted}>
+            <line x1={rodX1 - 118} x2={rodX1 - 104} y1={gTop - 2} y2={gTop - 2} stroke={C.orange} strokeWidth={2} />
+            <text x={rodX1 - 100} y={gTop + 2}>
+              {tr("지금", "Now")}
+            </text>
+            <line x1={rodX1 - 60} x2={rodX1 - 46} y1={gTop - 2} y2={gTop - 2} stroke={C.muted} strokeDasharray="4 3" />
+            <text x={rodX1 - 42} y={gTop + 2}>
+              {tr("정상 상태", "Steady")}
+            </text>
+          </g>
+        </svg>
+        </div>
+        <div style={{ flex: "none", fontFamily: SERIF, fontSize: 12, lineHeight: 1.5, display: "flex", flexWrap: "wrap", columnGap: 14, justifyContent: "center", fontVariantNumeric: "tabular-nums" }}>
+          <span>
+            <i>t</i> = {timeText(rod.t)} <span style={{ color: C.muted }}>(τ = {timeText(rod.tau)})</span>
+          </span>
+          <span>
+            {tr("들어오는 열", "Heat in")} {W(qIn)} W · {tr("나가는 열", "out")} {W(qOut)} W
+          </span>
+          {!rod.insulated && (
+            <span>
+              <i>kA</i>Δ<i>T</i>/<i>L</i> = {fmt(Pss, Math.abs(Pss) < 10 ? 2 : 1)} W
+            </span>
+          )}
+        </div>
+        <Note style={{ flex: "none", margin: "2px 0 0", fontSize: 11.5 }}>
+          <Tex tex={"\\frac{\\partial T}{\\partial t}=\\alpha\\frac{\\partial^2 T}{\\partial x^2},\\ \\alpha=\\frac{k}{\\rho c},\\quad P=kA\\frac{\\Delta T}{L}"} size={11.5} />{" "}
+          <span style={{ color: C.muted }}>
+            {[`${tr(m.ko, m.en)}: k = ${m.k} W/(m·K)`, tr("단면 1 cm²", "1 cm² cross-section"), tr(`화면 1초 = 실제 ${timeText(rate)}`, `1 s on screen = ${timeText(rate)}`)].map((t, i) => (
+              <Fragment key={i}>
+                {i ? " · " : ""}
+                <span style={{ whiteSpace: "nowrap" }}>{t}</span>
+              </Fragment>
+            ))}
+          </span>
+        </Note>
+      </div>
+      <Row style={{ padding: "4px 8px 6px" }}>
+        <Pill title={playing ? tr("멈춤", "Pause") : tr("재생", "Play")} on={playing} onClick={() => setPlaying(!playing)} style={{ minWidth: 36 }}>
+          {playing ? <Pause size={14} /> : <Play size={14} />}
+        </Pill>
+        <Pill title={tr("처음부터 (막대 전체를 차갑게)", "Restart (whole rod cold)")} onClick={() => setGen((g) => g + 1)}>
+          <RotateCcw size={13} />
+        </Pill>
+        <Seg
+          size="s"
+          value={o.rodEnd}
+          options={[
+            { key: "cold", label: tr("끝을 차갑게", "Cold end") },
+            { key: "ins", label: tr("끝을 막기", "Insulated end") },
+          ]}
+          onChange={(k) => set({ rodEnd: k }, true, tr("막대 끝", "Rod end"))}
+        />
+        <Pick<RodSpeed>
+          name={tr("빠르기", "Speed")}
+          value={speed}
+          options={[
+            { key: "0.5", label: "½×" },
+            { key: "1", label: "1×" },
+            { key: "4", label: "4×" },
+          ]}
+          onChange={setSpeed}
+        />
+        <Range label={<>T<sub>H</sub></>} name={tr("뜨거운 끝 온도 (°C)", "Hot end temperature (°C)")} value={o.rodTh} min={-20} max={300} step={5} show={tick(o.rodTh)} width={170} onChange={(v, d) => set({ rodTh: v }, d, tr("뜨거운 끝 온도", "Hot end temperature"))} />
+        {!rod.insulated && <Range label={<>T<sub>C</sub></>} name={tr("차가운 끝 온도 (°C)", "Cold end temperature (°C)")} value={o.rodTc} min={-20} max={100} step={5} show={tick(o.rodTc)} width={170} onChange={(v, d) => set({ rodTc: v }, d, tr("차가운 끝 온도", "Cold end temperature"))} />}
+        <Range label="L" name={tr("막대 길이", "Rod length")} value={o.rodL * 100} min={5} max={100} step={5} show={`${fmt(o.rodL * 100, 0)} cm`} width={150} onChange={(v, d) => d && set({ rodL: v / 100 }, true, tr("막대 길이", "Rod length"))} />
       </Row>
     </div>
   );

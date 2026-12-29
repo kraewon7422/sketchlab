@@ -80,6 +80,18 @@ function SimBox({ item, ir, interactive }: { item: ObjectItem; ir: SimIR; intera
       if (!beforePreview.current) beforePreview.current = cur;
       sessionStore.getState().previewObjectIR(item.id, { ...cur, data: { ...cur.data, ...patch } });
     },
+    resize: (w, h, label) => {
+      const cur = now(item);
+      const it = sessionStore.getState().items.find((i) => i.id === item.id);
+      if (!cur || !it || it.kind !== "object") return;
+      const before = beforePreview.current ?? cur;
+      beforePreview.current = null;
+      sessionStore.getState().previewObjectIR(item.id, before);
+      const oldH = cur.data.h ?? it.bbox.maxY - it.bbox.minY;
+      const ir = h === null ? cur : { ...cur, data: { ...cur.data, h } };
+      // 자리 상자는 대충 맞추고, 실제 높이는 아래 ResizeObserver가 다시 맞춘다
+      sessionStore.getState().resizeObject(item.id, ir, w, { minX: it.transform.x, minY: it.transform.y, maxX: it.transform.x + w, maxY: it.bbox.maxY + (h === null ? 0 : h - oldH) }, label);
+    },
     setHeight: (h) => {
       const cur = now(item);
       if (cur && Math.abs((cur.data.h ?? 0) - h) > 1) sessionStore.getState().previewObjectIR(item.id, { ...cur, data: { ...cur.data, h } });

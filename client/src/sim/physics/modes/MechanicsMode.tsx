@@ -17,6 +17,8 @@ import {
   nodePos,
   preset,
   PRESETS,
+  pulleyPoints,
+  pulleyTension,
   removeNode,
   step,
   SUB,
@@ -29,7 +31,7 @@ import {
 } from "../engines/mechanics";
 import type { ModeProps } from "../modeTypes";
 import { Note } from "../../notes";
-import { Arrow, C, fmt, localPoint, Num, Panel, Pick, Pill, Range, Row, Seg, SERIF, Toggle, useElementSize, useLoop } from "../ui";
+import { Arrow, C, fmt, localPoint, Num, Panel, Pick, Pill, Range, Row, Seg, SERIF, Toggle, useDeleteKey, useElementSize, useLoop } from "../ui";
 
 /**
  * 역학 샌드박스 — 공·깃털·상자·쇠공을 놓고, 용수철·막대·줄로 잇고, 빗면·벽을 그린다.
@@ -39,10 +41,13 @@ import { Arrow, C, fmt, localPoint, Num, Panel, Pick, Pill, Range, Row, Seg, SER
  */
 
 const FLOOR_PAD = 10; // 바닥 아래 빗금 자리 (px)
-/** 화면 배율 — 상자 폭에 맞춰 바뀐다 (세상 폭 ≈ 9 m): ppm = px/m, vpx = px per (m/s), apx = px per (m/s²) */
-const SC = { ppm: 60, vpx: 14, apx: 5 };
+/**
+ * 화면 배율 (상자마다 따로 — 여러 상자를 놓아도 서로 섞이지 않게 컴포넌트 안에서 계산한다).
+ *   좁은 상자는 세상 폭 ≈ 9 m에 맞춰 줄이고, 760 px보다 넓히면 배율은 그대로 두고 공간이 넓어진다 (옆으로 넓히기).
+ *   ppm = px/m, vpx = px per (m/s), apx = px per (m/s²)
+ */
 const scaleFor = (cw: number) => {
-  const ppm = Math.max(40, Math.min(160, cw / 9));
+  const ppm = Math.max(40, Math.min(85, cw / 9));
   return { ppm, vpx: (14 * ppm) / 60, apx: (5 * ppm) / 60 };
 };
 
@@ -96,7 +101,7 @@ export default function MechanicsMode({ width, height, interactive, saved, save 
   const size = useElementSize(stageRef);
   const cw = size.w || width;
   const ch = size.h || Math.max(200, height - 130);
-  Object.assign(SC, scaleFor(cw));
+  const SC = scaleFor(cw);
   const Wm = cw / SC.ppm;
   const Hm = Math.max(1, (ch - FLOOR_PAD) / SC.ppm);
 
@@ -122,6 +127,9 @@ export default function MechanicsMode({ width, height, interactive, saved, save 
   const [hasSnap, setHasSnap] = useState(false);
   const [compare, setCompare] = useState(false);
   const uid = useId().replace(/:/g, "");
+  const rootRef = useRef<HTMLDivElement>(null);
+  // Delete / Backspace: 고른 물체·연결·지형을 지운다 (상자 자체는 그대로)
+  useDeleteKey(rootRef, () => interactive && sel !== null, () => removeSel());
 
   const world = worldRef.current;
   const hist = histRef.current;
@@ -344,11 +352,16 @@ export default function MechanicsMode({ width, height, interactive, saved, save 
       const a = nodePos(w, l.a);
       const b = nodePos(w, l.b);
       if (!a || !b) continue;
-      const dx = b[0] - a[0];
-      const dy = b[1] - a[1];
-      const L2 = dx * dx + dy * dy || 1;
-      const u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2));
-      if (Math.hypot(a[0] + u * dx - x, a[1] + u * dy - y) < 0.12) return l;
+      const near = (p: [number, number], q: [number, number]) => {
+        const dx = q[0] - p[0];
+        const dy = q[1] - p[1];
+        const L2 = dx * dx + dy * dy || 1;
+        const u = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / L2));
+        return Math.hypot(p[0] + u * dx - x, p[1] + u * dy - y) < 0.12;
+      };
+      // 도르래 줄은 두 가닥 (바퀴 양 끝 → 물체)
+      const P = l.kind === "pulley" ? pulleyPoints(w, l) : null;
+      if (P ? near(a, [P[0], P[1]]) || near(b, [P[2], P[3]]) : near(a, b)) return l;
     }
     return null;
   };
@@ -605,8 +618,10 @@ export default function MechanicsMode({ width, height, interactive, saved, save 
             ? tr("지울 것을 누르기", "Tap something to remove it")
             : tr("누르면 놓기 · 끌면 그 방향으로 던지기", "Tap to place · drag to launch it");
 
+  const presetNote = PRESETS.find((p) => p.key === ui.preset)?.note;
+
   return (
-    <div style={{ width, height, display: "flex", flexDirection: "column" }}>
+    <div ref={rootRef} style={{ width, height, display: "flex", flexDirection: "column" }}>
       <Row style={{ padding: "6px 8px 4px" }}>
         <Pick name={tr("장면", "Scene")} value={ui.preset} options={PRESETS.map((p) => ({ key: p.key, label: tr(p.ko, p.en) }))} onChange={loadPreset} />
         {tools.map((t) => (
@@ -776,6 +791,7 @@ export default function MechanicsMode({ width, height, interactive, saved, save 
           <i>t</i> = {fmt(world.t, 2)} s
         </div>
       </div>
+      {presetNote && <Note style={{ margin: "2px 6px 0" }}>{tr(...presetNote)}</Note>}
       {interactive && <Note style={{ margin: "2px 6px 0" }}>{hint}</Note>}
       {/* 시간 */}
       <Row style={{ padding: "5px 6px 2px", gap: 6 }}>
@@ -839,7 +855,7 @@ export default function MechanicsMode({ width, height, interactive, saved, save 
           </>
         ) : selLink ? (
           <>
-            <span style={{ fontSize: 12.5, fontWeight: 600 }}>{selLink.kind === "spring" ? tr("용수철", "Spring") : selLink.kind === "rod" ? tr("막대", "Rod") : tr("줄", "Rope")}</span>
+            <span style={{ fontSize: 12.5, fontWeight: 600 }}>{linkName(selLink)}</span>
             {selLink.kind === "spring" && <Range label="k" name={tr("용수철 상수", "Spring constant")} value={selLink.k} min={2} max={300} step={1} show={`${fmt(selLink.k, 0)} N/m`} width={190} onChange={(v, done) => editLink((l) => (l.k = v), done, tr("용수철 상수", "Spring constant"))} />}
             {selLink.kind === "spring" && <Range label="c" name={tr("감쇠", "Damping")} value={selLink.c} min={0} max={5} step={0.05} show={fmt(selLink.c, 2)} width={140} onChange={(v, done) => editLink((l) => (l.c = v), done, tr("감쇠", "Damping"))} />}
             <Range label="L₀" name={tr("길이", "Length")} value={selLink.len} min={0.2} max={6} step={0.05} show={`${fmt(selLink.len, 2)} m`} width={170} onChange={(v, done) => editLink((l) => (l.len = v), done, tr("길이", "Length"))} />
@@ -961,12 +977,13 @@ function addBodyPreview(kind: BodyKind): Body {
 type Map1 = (v: number) => number;
 
 function BodyView({ b, X, Y, uid, on, faint }: { b: Body; X: Map1; Y: Map1; uid: string; on: boolean; faint?: boolean }) {
+  const ppm = X(1) - X(0);
   const cx = X(b.x);
   const cy = Y(b.y);
-  const ring = on ? <circle cx={cx} cy={cy} r={(b.shape === "circle" ? b.r : Math.hypot(b.hw, b.hh)) * SC.ppm + 5} fill="none" stroke={C.accent} strokeWidth={1.3} strokeDasharray="4 3" /> : null;
-  const op = faint ? 0.45 : 1;
+  const ring = on ? <circle cx={cx} cy={cy} r={(b.shape === "circle" ? b.r : Math.hypot(b.hw, b.hh)) * ppm + 5} fill="none" stroke={C.accent} strokeWidth={1.3} strokeDasharray="4 3" /> : null;
+  const op = faint || b.ghost ? 0.4 : 1;
   if (b.kind === "feather") {
-    const R = b.r * SC.ppm;
+    const R = b.r * ppm;
     const ang = (-b.a * 180) / Math.PI + Math.sin(b.x * 3) * 18 - 30;
     return (
       <g opacity={op}>
@@ -980,7 +997,7 @@ function BodyView({ b, X, Y, uid, on, faint }: { b: Body; X: Map1; Y: Map1; uid:
     );
   }
   if (b.shape === "circle") {
-    const R = b.r * SC.ppm;
+    const R = b.r * ppm;
     const fill = b.kind === "heavy" ? `url(#i${uid})` : b.kind === "sun" ? `url(#s${uid})` : `url(#b${uid})`;
     return (
       <g opacity={op}>
@@ -1011,10 +1028,26 @@ function LinkView({ w, l, X, Y, on }: { w: World; l: Link; X: Map1; Y: Map1; on:
   const x2 = X(b[0]);
   const y2 = Y(b[1]);
   const color = on ? C.accent : C.ink;
+  if (l.kind === "pulley") {
+    const P = pulleyPoints(w, l);
+    if (!P) return null;
+    const r = (P[2] - P[0]) / 2;
+    const ppm = X(1) - X(0);
+    const ax = X(P[0] + r);
+    const ay = Y(P[1]);
+    const rope = on ? C.accent : "#8B6B4A";
+    return (
+      <g>
+        <path d={`M${x1},${y1}L${X(P[0])},${Y(P[1])}A${r * ppm},${r * ppm} 0 0 1 ${X(P[2])},${Y(P[3])}L${x2},${y2}`} fill="none" stroke={rope} strokeWidth={1.6} strokeLinecap="round" />
+        <circle cx={ax} cy={ay} r={r * ppm - 1.5} fill="#F3F5F8" stroke={color} strokeWidth={1.4} />
+        <circle cx={ax} cy={ay} r={2.4} fill={color} />
+      </g>
+    );
+  }
   if (l.kind === "rod") return <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={color} strokeWidth={2} strokeLinecap="round" />;
   if (l.kind === "rope") {
     const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const sag = Math.max(0, l.len - d) * SC.ppm * 0.7;
+    const sag = Math.max(0, l.len - d) * (X(1) - X(0)) * 0.7;
     return <path d={`M${x1},${y1}Q${(x1 + x2) / 2},${(y1 + y2) / 2 + sag} ${x2},${y2}`} fill="none" stroke={on ? C.accent : "#8B6B4A"} strokeWidth={1.6} strokeLinecap="round" />;
   }
   // 용수철 지그재그 — 감은 수는 그대로, 늘면 간격이 넓어진다
@@ -1125,16 +1158,26 @@ function BodyReadout({ w, b, a }: { w: World; b: Body; a: [number, number] }) {
   );
 }
 
+function linkName(l: Link): string {
+  return l.kind === "spring" ? tr("용수철", "Spring") : l.kind === "rod" ? tr("막대", "Rod") : l.kind === "pulley" ? tr("도르래 줄", "Pulley rope") : tr("줄", "Rope");
+}
+
 function LinkReadout({ w, l }: { w: World; l: Link }) {
   const a = nodePos(w, l.a);
   const b = nodePos(w, l.b);
-  const d = a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : l.len;
+  const P = l.kind === "pulley" ? pulleyPoints(w, l) : null;
+  const d = a && b ? (P ? Math.hypot(a[0] - P[0], a[1] - P[1]) + Math.hypot(b[0] - P[2], b[1] - P[3]) : Math.hypot(b[0] - a[0], b[1] - a[1])) : l.len;
   return (
     <>
-      <div style={{ fontWeight: 600, marginBottom: 2 }}>{l.kind === "spring" ? tr("용수철", "Spring") : l.kind === "rod" ? tr("막대", "Rod") : tr("줄", "Rope")}</div>
+      <div style={{ fontWeight: 600, marginBottom: 2 }}>{linkName(l)}</div>
       <div style={{ fontFamily: SERIF }}>
         <i>L</i> = {fmt(d, 2)} m
       </div>
+      {l.kind === "pulley" && (
+        <div style={{ fontFamily: SERIF }}>
+          <i>T</i> = {fmt(pulleyTension(w, l), 1)} N
+        </div>
+      )}
       {l.kind === "spring" && (
         <>
           <div style={{ fontFamily: SERIF }}>

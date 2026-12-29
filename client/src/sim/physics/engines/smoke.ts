@@ -9,9 +9,29 @@
 export interface SmokeObstacle {
   x: number;
   y: number;
+  /** 원이면 반지름, 상자면 감싸는 원 반지름 (잡기·화면 밖 검사용) */
   r: number;
   vx: number;
   vy: number;
+  /** 모양 — 없으면 원 */
+  kind?: "circle" | "box";
+  /** 상자 반폭 · 반높이 (m) */
+  w?: number;
+  hh?: number;
+  held?: boolean;
+}
+
+/** 점 (x,y)가 장애물 안(여유 pad 포함)에 있나 */
+export function insideObstacle(o: SmokeObstacle, x: number, y: number, pad = 0): boolean {
+  const dx = x - o.x;
+  const dy = y - o.y;
+  if (o.kind === "box") return Math.abs(dx) < (o.w ?? o.r) + pad && Math.abs(dy) < (o.hh ?? o.r) + pad;
+  return dx * dx + dy * dy < (o.r + pad) * (o.r + pad);
+}
+
+/** 흐름을 가로지르는 크기 D (레이놀즈 수용) — 원은 지름, 상자는 높이 */
+export function obstacleSize(o: SmokeObstacle): number {
+  return o.kind === "box" ? 2 * (o.hh ?? o.r) : 2 * o.r;
 }
 
 export class SmokeFluid {
@@ -87,19 +107,23 @@ export class SmokeFluid {
         s[i * ny + j] = sv;
       }
     for (const o of this.obstacles) {
-      for (let i = 1; i < nx - 1; i++)
-        for (let j = 1; j < ny - 1; j++) {
-          const dx = (i + 0.5) * h - o.x;
-          const dy = (j + 0.5) * h - o.y;
-          if (dx * dx + dy * dy < o.r * o.r) {
-            const c = i * ny + j;
-            s[c] = 0;
-            u[c] = o.vx;
-            u[c + ny] = o.vx;
-            v[c] = o.vy;
-            v[c + 1] = o.vy;
-            this.dr[c] = this.dg[c] = this.db[c] = 0;
-          }
+      // 둘레 상자 안 칸만 본다
+      const ex = o.kind === "box" ? (o.w ?? o.r) : o.r;
+      const ey = o.kind === "box" ? (o.hh ?? o.r) : o.r;
+      const i0 = Math.max(1, Math.floor((o.x - ex) / h) - 1);
+      const i1 = Math.min(nx - 2, Math.ceil((o.x + ex) / h) + 1);
+      const j0 = Math.max(1, Math.floor((o.y - ey) / h) - 1);
+      const j1 = Math.min(ny - 2, Math.ceil((o.y + ey) / h) + 1);
+      for (let i = i0; i <= i1; i++)
+        for (let j = j0; j <= j1; j++) {
+          if (!insideObstacle(o, (i + 0.5) * h, (j + 0.5) * h)) continue;
+          const c = i * ny + j;
+          s[c] = 0;
+          u[c] = o.vx;
+          u[c + ny] = o.vx;
+          v[c] = o.vy;
+          v[c + 1] = o.vy;
+          this.dr[c] = this.dg[c] = this.db[c] = 0;
         }
     }
     if (this.inflow > 0) {
@@ -373,6 +397,47 @@ export class SmokeFluid {
       if (j === mid || j === mid + 1) [dr[k], dg[k], db[k]] = [0.1, 0.55, 0.85];
       else if (d === 0) [dr[k], dg[k], db[k]] = [0.7, 0.4, 0.06];
     }
+  }
+
+  /**
+   * 레일리-테일러 불안정: 위 절반에 무거운(염료 든) 유체, 아래는 가벼운 유체.
+   * 경계면을 살짝 물결 지게 (진폭 amp m, 파장 W/5 + 작은 둘째 모드) — 중력이 물결을 키워 버섯 모양 손가락이 된다.
+   * 선형 성장률 σ = √(A·g·k) (A = 아트우드 수).
+   */
+  rayleighTaylor(col: [number, number, number], amp = 0.012): void {
+    const { nx, ny, h } = this;
+    this.clear();
+    const H = (ny - 2) * h;
+    const W = (nx - 2) * h;
+    const k1 = (2 * Math.PI) / (W / 5);
+    const k2 = (2 * Math.PI) / (W / 3);
+    for (let i = 1; i < nx - 1; i++) {
+      const x = (i + 0.5) * h;
+      const y0 = h + H / 2 + amp * Math.cos(k1 * x) + 0.4 * amp * Math.sin(k2 * x + 0.7);
+      for (let j = 1; j < ny - 1; j++) {
+        const c = i * ny + j;
+        // 경계 칸은 걸친 만큼만 (계단 모양을 줄인다)
+        const t = Math.max(0, Math.min(1, ((j + 1) * h - y0) / h));
+        this.dr[c] = col[0] * t;
+        this.dg[c] = col[1] * t;
+        this.db[c] = col[2] * t;
+      }
+    }
+  }
+
+  /** 염료 무게중심 높이 (m) — 무거운 염료가 가라앉는지 볼 때 */
+  dyeCenterY(): number {
+    const { nx, ny, h, dr, dg, db } = this;
+    let m = 0;
+    let my = 0;
+    for (let i = 1; i < nx - 1; i++)
+      for (let j = 1; j < ny - 1; j++) {
+        const c = i * ny + j;
+        const d = (dr[c] as number) + (dg[c] as number) + (db[c] as number);
+        m += d;
+        my += d * (j + 0.5) * h;
+      }
+    return m > 0 ? my / m : 0;
   }
 
   /** 손으로 염료 + 힘 넣기 (x,y 미터) */
