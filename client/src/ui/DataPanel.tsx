@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import { useMemo, useRef, useState, type ReactElement } from "react";
 import { buildChart, buildTableIR, chartOptions, fromRows, parseTable, type ChartKind, type Table } from "../math/data";
 import { markFresh } from "../render/Shape2DView";
@@ -10,12 +11,12 @@ import { freeSpot, type Area } from "./placement";
  *   표 · 산점도(+회귀선) · 꺾은선 · 막대그래프 로 노트에 넣는다.
  * 엑셀(.xlsx) 읽기는 파일을 고를 때만 내려받는다.
  */
-const EXAMPLE = "공부 시간\t점수\n1\t52\n2\t60\n3\t71\n4\t77\n5\t90";
+const example = (): string => tr("공부 시간\t점수", "Study hours\tScore") + "\n1\t52\n2\t60\n3\t71\n4\t77\n5\t90";
 
-const CHARTS: Array<[ChartKind, string]> = [
-  ["scatter", "산점도 + 회귀선"],
-  ["line", "꺾은선그래프"],
-  ["bar", "막대그래프"],
+const charts = (): Array<[ChartKind, string]> => [
+  ["scatter", tr("산점도 + 회귀선", "Scatter + trendline")],
+  ["line", tr("꺾은선그래프", "Line chart")],
+  ["bar", tr("막대그래프", "Bar chart")],
 ];
 
 export function DataPanel({ area, onClose }: { area: Area; onClose: () => void }): ReactElement {
@@ -34,17 +35,17 @@ export function DataPanel({ area, onClose }: { area: Area; onClose: () => void }
         const { readSheet } = await import("read-excel-file/browser");
         const rows = await readSheet(f);
         const t = fromRows(rows as unknown[][]);
-        if (!t) throw new Error("빈 시트예요");
+        if (!t) throw new Error(tr("빈 시트예요", "The sheet is empty"));
         setFileTable(t);
         setText("");
-        setMessage(`${f.name} · 첫 시트 ${t.rows.length}줄`);
+        setMessage(tr(`${f.name} · 첫 시트 ${t.rows.length}줄`, `${f.name} · first sheet, ${t.rows.length} rows`));
       } else {
         setFileTable(null);
         setText(await f.text());
         setMessage(f.name);
       }
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : "파일을 읽지 못했어요");
+      setMessage(e instanceof Error ? e.message : tr("파일을 읽지 못했어요", "Couldn't read the file"));
     }
   };
 
@@ -64,7 +65,7 @@ export function DataPanel({ area, onClose }: { area: Area; onClose: () => void }
     if (!table) return;
     const ir = buildChart(table, kind);
     if (!ir) {
-      setMessage("이 자료로는 그 차트를 그릴 수 없어요 · 숫자 칸이 필요해요");
+      setMessage(tr("이 자료로는 그 차트를 그릴 수 없어요 · 숫자 칸이 필요해요", "Can't make that chart from this data · It needs number columns"));
       return;
     }
     const w = Math.min(plot.width, area.width - theme.space[6] * 2);
@@ -99,25 +100,25 @@ export function DataPanel({ area, onClose }: { area: Area; onClose: () => void }
           setFileTable(null);
           setMessage(null);
         }}
-        placeholder={"엑셀·구글 시트에서 칸을 복사해 붙여넣거나, 쉼표로 적어도 돼요\n예)\n과목,1학기,2학기\n국어,80,85\n수학,90,95"}
-        aria-label="표 자료"
+        placeholder={tr("엑셀·구글 시트에서 칸을 복사해 붙여넣거나, 쉼표로 적어도 돼요\n예)\n과목,1학기,2학기\n국어,80,85\n수학,90,95", "Copy cells from Excel or Google Sheets and paste, or type comma-separated values\ne.g.\nSubject,Term 1,Term 2\nEnglish,80,85\nMath,90,95")}
+        aria-label={tr("표 자료", "Table data")}
         spellCheck={false}
         rows={6}
         style={{ width: "100%", boxSizing: "border-box", padding: 10, border: `1px solid ${theme.color.sub}`, borderRadius: theme.radius.s, fontFamily: "ui-monospace, Menlo, Consolas, monospace", fontSize: 14, resize: "vertical", userSelect: "text", WebkitUserSelect: "text" }}
       />
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
         <button type="button" onClick={() => fileRef.current?.click()} style={btn(true)}>
-          CSV·엑셀 파일 열기
+          {tr("CSV·엑셀 파일 열기", "Open CSV or Excel")}
         </button>
         <button
           type="button"
           onClick={() => {
-            setText(EXAMPLE);
+            setText(example());
             setFileTable(null);
           }}
           style={btn(true)}
         >
-          예시 자료
+          {tr("예시 자료", "Sample data")}
         </button>
         <input ref={fileRef} type="file" accept=".csv,.tsv,.txt,.xlsx,text/csv" hidden onChange={(e) => (e.target.files?.[0] && void openFile(e.target.files[0]), (e.target.value = ""))} />
         {message && <span style={{ fontSize: 12.5, color: theme.color.asymptote, minWidth: 0, overflowWrap: "anywhere" }}>{message}</span>}
@@ -138,22 +139,22 @@ export function DataPanel({ area, onClose }: { area: Area; onClose: () => void }
               ))}
             </tbody>
           </table>
-          {table.rows.length > 8 && <div style={{ padding: "4px 10px", fontSize: 12, color: theme.color.asymptote }}>… 모두 {table.rows.length}줄</div>}
+          {table.rows.length > 8 && <div style={{ padding: "4px 10px", fontSize: 12, color: theme.color.asymptote }}>{tr(`… 모두 ${table.rows.length}줄`, `… ${table.rows.length} rows in all`)}</div>}
         </div>
       )}
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
         <button type="button" disabled={!table} onClick={() => void addTable()} style={btn(!!table, true)}>
-          표로 넣기
+          {tr("표로 넣기", "Insert table")}
         </button>
-        {CHARTS.map(([k, label]) => (
+        {charts().map(([k, label]) => (
           <button key={k} type="button" disabled={!options.includes(k)} onClick={() => addChart(k)} style={btn(options.includes(k))}>
             {label}
           </button>
         ))}
       </div>
       <span style={{ fontSize: 12, color: theme.color.asymptote, wordBreak: "keep-all" }}>
-        산점도는 숫자 칸 두 개(첫째 = 가로축), 꺾은선·막대는 첫 칸이 이름이면 그것을 가로축으로 써요
+        {tr("산점도는 숫자 칸 두 개(첫째 = 가로축), 꺾은선·막대는 첫 칸이 이름이면 그것을 가로축으로 써요", "Scatter needs two number columns (the first is the x-axis). Line and bar charts use the first column as the x-axis if it holds names.")}
       </span>
     </div>
   );

@@ -1,12 +1,13 @@
 import { debugLog } from "../debug";
 import { forgetHistories, fitPaper, newPageId, switchPage } from "./pageActions";
-import { itemsKey, pagesStore, paperOf, type PageMeta } from "./pages";
+import { defaultPageTitle, itemsKey, pagesStore, paperOf, type PageMeta } from "./pages";
 import { allUsedMediaIds, deleteItems, deleteKey, flushSaves, loadItems, loadPages, pagesKey, resetTouch, saveItems, savePages, setLoadingPages } from "./persistence";
 import { sweepMedia } from "./media";
 import { FOLDER_COLORS, LEGACY_NOTE_ID, libraryStore, newFolderId, newNoteId, removeFolder, canMoveFolder, type NoteMeta } from "./library";
 import { sessionStore } from "./session";
 import { viewportStore } from "./viewport";
 import type { CanvasItem } from "../ink/types";
+import { tr } from "../i18n";
 
 /**
  * 노트 열고 닫기·만들기·지우기, 폴더 다루기 (보관함 화면과 편집 화면이 같이 쓴다).
@@ -24,7 +25,7 @@ export async function openNote(id: string): Promise<void> {
   if (lib().openNoteId) await closeNote();
   const index = await loadPages(id);
   // 예전 한 권짜리 노트는 쪽 목록이 없을 수도 있다 (한 쪽만 쓰던 때) — 그때는 1쪽 그대로
-  const pages: PageMeta[] = index?.pages.length ? index.pages : id === LEGACY_NOTE_ID ? [{ id: "p1", title: "1쪽", background: "blank", createdAt: 0 }] : [{ id: newPageId(), title: "1쪽", background: "blank", createdAt: Date.now() }];
+  const pages: PageMeta[] = index?.pages.length ? index.pages : id === LEGACY_NOTE_ID ? [{ id: "p1", title: defaultPageTitle(1), background: "blank", createdAt: 0 }] : [{ id: newPageId(), title: defaultPageTitle(1), background: "blank", createdAt: Date.now() }];
   const currentId = index && pages.some((p) => p.id === index.currentId) ? index.currentId : (pages[0] as PageMeta).id;
   lib().setOpen(id);
   // 쪽 목록을 불러오는 것은 고친 것이 아니다 (동기화가 "수정됨"으로 보지 않게)
@@ -78,20 +79,20 @@ export async function createNote(title: string, folderId: string | null, content
   const id = newNoteId();
   const now = Date.now();
   const pages: PageMeta[] = [];
-  for (const c of content?.length ? content : [{ meta: { title: "1쪽", background: "blank" as const }, items: [] }]) {
+  for (const c of content?.length ? content : [{ meta: { title: defaultPageTitle(1), background: "blank" as const }, items: [] }]) {
     const page: PageMeta = { ...c.meta, id: newPageId(), createdAt: now };
     if (c.items.length) await saveItems(c.items, itemsKey(page.id));
     pages.push(page);
   }
   await flushSaves();
   await savePages(pages, (pages[0] as PageMeta).id, id);
-  const t = title.trim() || "제목 없는 노트";
+  const t = title.trim() || tr("제목 없는 노트", "Untitled note");
   lib().setData({ notes: [...lib().notes, { id, title: t.slice(0, 80), folderId, createdAt: now, updatedAt: now, pageCount: pages.length }] });
   return id;
 }
 
 export function renameNote(id: string, title: string): void {
-  patchNote(id, { title: title.trim().slice(0, 80) || "제목 없는 노트" });
+  patchNote(id, { title: title.trim().slice(0, 80) || tr("제목 없는 노트", "Untitled note") });
 }
 
 export function moveNotes(ids: readonly string[], folderId: string | null): void {
@@ -141,7 +142,7 @@ export function createFolder(name: string, parentId: string | null, color?: stri
   const id = newFolderId();
   const folders = lib().folders;
   const c = color ?? FOLDER_COLORS[folders.length % FOLDER_COLORS.length] ?? "#4C7CF0";
-  lib().setData({ folders: [...folders, { id, name: name.trim().slice(0, 40) || "새 폴더", color: c, parentId, createdAt: Date.now() }] });
+  lib().setData({ folders: [...folders, { id, name: name.trim().slice(0, 40) || tr("새 폴더", "New folder"), color: c, parentId, createdAt: Date.now() }] });
   return id;
 }
 

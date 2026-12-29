@@ -71,7 +71,7 @@ export default function FormulaSheet({ onClose, area, onOpenAiSettings }: Formul
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   /** 화학 칸에서 고른 분류 (분자가 300개 넘어 분류별로 보인다) */
   const [chemCat, setChemCat] = useState(0);
-  const chemOpen = openGroups.has("화학 구조식");
+  const chemOpen = GROUPS.some((g) => g.chem && openGroups.has(g.title));
   const catNames = useMemo(() => {
     const c = CATEGORIES[chemCat] ?? CATEGORIES[0];
     return c ? c.items.map((e) => e[1]) : [];
@@ -102,33 +102,39 @@ export default function FormulaSheet({ onClose, area, onOpenAiSettings }: Formul
 
   const preview = useMemo(() => {
     const c = chemFromInput(text);
-    if (c && !c.guessed) return { html: "", note: `화학 구조식${c.name ? ` · ${c.name}` : ""}` };
+    if (c && !c.guessed) return { html: "", note: `${tr("화학 구조식", "Chemical structure")}${c.name ? ` · ${c.name}` : ""}` };
     const latex = normalizeInput(text);
-    if (!latex) return { html: "", note: "식을 입력하거나 아래 예시를 누르세요" };
-    if (c) return { html: "", note: "화학 구조식 (SMILES)" };
+    if (!latex) return { html: "", note: tr("식을 입력하거나 아래 예시를 누르세요", "Type an expression or tap an example below") };
+    if (c) return { html: "", note: tr("화학 구조식 (SMILES)", "Chemical structure (SMILES)") };
     const tensor = parseTensor(text);
-    if (tensor) return { html: katex.renderToString(`T\\in\\mathbb{R}^{${tensor.dims.join("\\times")}}`, { throwOnError: false, displayMode: true }), note: "3D 텐서 · 돌려 보고, 겹·행·열 단면을 골라 행렬로 보기" };
+    if (tensor) return { html: katex.renderToString(`T\\in\\mathbb{R}^{${tensor.dims.join("\\times")}}`, { throwOnError: false, displayMode: true }), note: tr("3D 텐서 · 돌려 보고, 겹·행·열 단면을 골라 행렬로 보기", "3D tensor · Rotate it, or pick a layer, row or column slice to see it as a matrix") };
     const layers = parseNNet(text);
     if (layers) {
       const pc = paramCount(layers);
-      return { html: "", note: `신경망 ${layers.join("–")} · 층 ${layers.length}개 · 가중치 ${pc.weights}개 + 편향 ${pc.biases}개` };
+      return { html: "", note: tr(`신경망 ${layers.join("–")} · 층 ${layers.length}개 · 가중치 ${pc.weights}개 + 편향 ${pc.biases}개`, `Neural network ${layers.join("–")} · ${layers.length} layers · ${pc.weights} weights + ${pc.biases} biases`) };
     }
-    if (TOPOLOGY.test(text)) return { html: "", note: "위상수학 · 도넛이 머그잔으로 (구멍 1개는 그대로) — 재생 단추·슬라이더" };
+    if (TOPOLOGY.test(text)) return { html: "", note: tr("위상수학 · 도넛이 머그잔으로 (구멍 1개는 그대로) — 재생 단추·슬라이더", "Topology · A donut turns into a mug (still one hole) — use play or the slider") };
     const sim = parseSim(text);
     if (sim) return { html: "", note: tr(sim.ko, sim.en) };
     const fig = parseFigure(text);
     if (fig) return { html: "", note: `${figureTitle(fig)} · ${figureNote(fig)}` };
     const curve = parseSpecial(text);
-    if (curve) return { html: katex.renderToString(SPECIAL_LATEX[curve], { throwOnError: false, displayMode: true }), note: curve === "zetaCritical" ? "리만 제타 함수의 임계선 · 0에 닿는 곳이 영점 (곡선을 눌러 따라가 보세요)" : "항의 수 N을 슬라이더로 늘려 보세요" };
-    if (parseTupper(text)) return { html: katex.renderToString(TUPPER_LATEX, { throwOnError: false, displayMode: true }), note: "투퍼의 자기 참조 공식 · 그래프가 이 식 모양이 돼요" };
+    if (curve) return { html: katex.renderToString(SPECIAL_LATEX[curve], { throwOnError: false, displayMode: true }), note: curve === "zetaCritical" ? tr("리만 제타 함수의 임계선 · 0에 닿는 곳이 영점 (곡선을 눌러 따라가 보세요)", "Critical line of the Riemann zeta function · Where it touches 0 is a zero (press the curve to trace it)") : tr("항의 수 N을 슬라이더로 늘려 보세요", "Use the slider to add more terms (N)") };
+    if (parseTupper(text)) return { html: katex.renderToString(TUPPER_LATEX, { throwOnError: false, displayMode: true }), note: tr("투퍼의 자기 참조 공식 · 그래프가 이 식 모양이 돼요", "Tupper's self-referential formula · Its graph draws the formula itself") };
     const venn = parseVenn(text);
-    if (venn) return { html: katex.renderToString(vennLatex(venn), { throwOnError: false, displayMode: true }), note: `벤 다이어그램 · 집합 ${venn.sets.join(", ")} · 식의 영역을 칠해요` };
+    if (venn) return { html: katex.renderToString(vennLatex(venn), { throwOnError: false, displayMode: true }), note: tr(`벤 다이어그램 · 집합 ${venn.sets.join(", ")} · 식의 영역을 칠해요`, `Venn diagram · Sets ${venn.sets.join(", ")} · Shades the region the expression describes`) };
     const dist = parseDist(text);
     if (dist) {
-      const names = { normal: "정규분포", binomial: "이항분포", poisson: "포아송분포", uniform: "균등분포", exponential: "지수분포" } as const;
+      const names = {
+        normal: tr("정규분포", "Normal distribution"),
+        binomial: tr("이항분포", "Binomial distribution"),
+        poisson: tr("포아송분포", "Poisson distribution"),
+        uniform: tr("균등분포", "Uniform distribution"),
+        exponential: tr("지수분포", "Exponential distribution"),
+      };
       return {
         html: katex.renderToString(`X\\sim ${dist.distLatex}${dist.query ? `,\\ ${dist.query.latex}` : ""}`, { throwOnError: false, displayMode: true }),
-        note: `${names[dist.dist.kind]} 그래프${dist.query ? " · 그 확률을 칠하고 값을 구해요" : ""}`,
+        note: `${names[dist.dist.kind]} ${tr("그래프", "graph")}${dist.query ? tr(" · 그 확률을 칠하고 값을 구해요", " · Shades that probability and finds its value") : ""}`,
       };
     }
     const html = katex.renderToString(latex, { throwOnError: false, displayMode: true });
@@ -172,7 +178,7 @@ export default function FormulaSheet({ onClose, area, onOpenAiSettings }: Formul
     } catch (e) {
       // SMILES처럼 보였지만 아니었다 → 수식으로
       if (c.guessed) addFormula(input);
-      else setError(e instanceof Error ? e.message : "구조식을 그리지 못했어요");
+      else setError(e instanceof Error ? e.message : tr("구조식을 그리지 못했어요", "Couldn't draw the structure"));
     } finally {
       setLoading(false);
     }
@@ -309,7 +315,7 @@ export default function FormulaSheet({ onClose, area, onOpenAiSettings }: Formul
     <div
       role="dialog"
       className="sl-sheet-up"
-      aria-label="수식 입력"
+      aria-label={tr("수식 입력", "Formula input")}
       style={{
         position: "absolute",
         left: 0,
@@ -347,13 +353,13 @@ export default function FormulaSheet({ onClose, area, onOpenAiSettings }: Formul
               cursor: "pointer",
             }}
           >
-            {m === "formula" ? "수식·그래프" : m === "data" ? "표·차트" : m === "code" ? "코드" : "AI에게 부탁"}
+            {m === "formula" ? tr("수식·그래프", "Formulas") : m === "data" ? tr("표·차트", "Tables") : m === "code" ? tr("코드", "Code") : tr("AI에게 부탁", "Ask AI")}
           </button>
         ))}
         <span style={{ flex: 1 }} />
         <button
           type="button"
-          aria-label="닫기"
+          aria-label={tr("닫기", "Close")}
           onClick={onClose}
           style={{ width: theme.touch.minTarget, height: theme.touch.minTarget, border: "none", background: "transparent", display: "grid", placeItems: "center", cursor: "pointer" }}
         >
@@ -383,7 +389,7 @@ export default function FormulaSheet({ onClose, area, onOpenAiSettings }: Formul
             setText(e.target.value);
             setError(null);
           }}
-          placeholder="예: y=x^2-3   y=sin(x)   x^2+y^2=4   A(2,3,4)"
+          placeholder={tr("예: y=x^2-3   y=sin(x)   x^2+y^2=4   A(2,3,4)", "e.g. y=x^2-3   y=sin(x)   x^2+y^2=4   A(2,3,4)")}
           spellCheck={false}
           autoCapitalize="off"
           autoCorrect="off"
@@ -415,7 +421,7 @@ export default function FormulaSheet({ onClose, area, onOpenAiSettings }: Formul
             cursor: text.trim() ? "pointer" : "not-allowed",
           }}
         >
-          추가
+          {tr("추가", "Add")}
         </button>
       </form>
 
@@ -423,7 +429,7 @@ export default function FormulaSheet({ onClose, area, onOpenAiSettings }: Formul
         <div dangerouslySetInnerHTML={{ __html: preview.html }} />
       </div>
       <p style={{ margin: 0, textAlign: "center", fontSize: 13, color: error ? theme.color.danger : theme.color.asymptote }}>
-        {loading ? "구조식 준비 중… (처음 한 번은 몇 초 걸려요)" : (error ?? preview.note)}
+        {loading ? tr("구조식 준비 중… (처음 한 번은 몇 초 걸려요)", "Preparing the structure… (takes a few seconds the first time)") : (error ?? preview.note)}
       </p>
 
       <div style={{ display: "grid", gap: theme.space[2], marginTop: theme.space[3] }}>
@@ -453,11 +459,11 @@ export default function FormulaSheet({ onClose, area, onOpenAiSettings }: Formul
                 <>
                   {g.chem && (
                     <p style={{ margin: `0 0 ${theme.space[2]}px`, fontSize: 12, color: theme.color.asymptote }}>
-                      이름(벤젠, ethanol)이나 SMILES(c1ccccc1)를 입력해도 돼요
+                      {tr("이름(벤젠, ethanol)이나 SMILES(c1ccccc1)를 입력해도 돼요", "You can also type a name (benzene, ethanol) or SMILES (c1ccccc1)")}
                     </p>
                   )}
                   {g.solids && (
-                    <p style={{ margin: `0 0 ${theme.space[2]}px`, fontSize: 12, color: theme.color.asymptote }}>입체도형은 돌려 볼 수 있어요</p>
+                    <p style={{ margin: `0 0 ${theme.space[2]}px`, fontSize: 12, color: theme.color.asymptote }}>{tr("입체도형은 돌려 볼 수 있어요", "Drag a solid to rotate it")}</p>
                   )}
                   <div style={{ display: "flex", flexWrap: "wrap", gap: theme.space[2] }}>
                     {g.examples.map(([label, input]) => (
@@ -472,7 +478,7 @@ export default function FormulaSheet({ onClose, area, onOpenAiSettings }: Formul
                         </button>
                       ))}
                     {g.chem && (
-                      <div role="tablist" aria-label="분류" style={{ display: "flex", flexWrap: "wrap", gap: 6, width: "100%" }}>
+                      <div role="tablist" aria-label={tr("분류", "Category")} style={{ display: "flex", flexWrap: "wrap", gap: 6, width: "100%" }}>
                         {CATEGORIES.map((c, i) => (
                           <button key={c.title} type="button" role="tab" aria-selected={i === chemCat} onClick={() => setChemCat(i)} style={i === chemCat ? { ...chipStyle, background: theme.color.accent, color: "#fff", borderColor: theme.color.accent } : chipStyle}>
                             {c.title} <span style={{ opacity: 0.7 }}>{c.items.length}</span>

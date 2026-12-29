@@ -3,6 +3,7 @@ import { createStore } from "zustand/vanilla";
 import { debugLog } from "../debug";
 import { getDB, SESSION } from "./db";
 import { libraryStore } from "./library";
+import { tr } from "../i18n";
 
 /**
  * 자동 백업 — 기기 안 저장소(브라우저·앱)가 노트의 유일한 사본이 되지 않게.
@@ -89,7 +90,7 @@ export async function backupNow(interactive = false): Promise<number> {
     backupStore.setState({ needsPermission: true });
     return 0;
   }
-  backupStore.setState({ needsPermission: false, status: "백업하는 중…" });
+  backupStore.setState({ needsPermission: false, status: tr("백업하는 중…", "Backing up…") });
   const { buildNoteZip } = await import("./noteFile");
   const st = backupStore.getState();
   const perNote = { ...st.perNote };
@@ -105,11 +106,11 @@ export async function backupNow(interactive = false): Promise<number> {
       perNote[note.id] = note.updatedAt;
       n += 1;
     }
-    backupStore.setState({ perNote, lastAt: Date.now(), status: n ? `노트 ${n}권을 백업 폴더에 저장했어요` : null });
+    backupStore.setState({ perNote, lastAt: Date.now(), status: n ? tr(`노트 ${n}권을 백업 폴더에 저장했어요`, n === 1 ? "Saved 1 note to your backup folder" : `Saved ${n} notes to your backup folder`) : null });
     await saveState();
   } catch (error) {
     debugLog.error("backup", "백업하지 못했습니다", error);
-    backupStore.setState({ status: "백업하지 못했어요 · 폴더를 다시 골라 주세요" });
+    backupStore.setState({ status: tr("백업하지 못했어요 · 폴더를 다시 골라 주세요", "Backup failed · Please choose the folder again") });
   }
   return n;
 }
@@ -126,7 +127,7 @@ export async function downloadFullBackup(): Promise<number> {
   const blob = await zip.generateAsync({ type: "blob" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `SketchLab-전체-백업-${new Date().toISOString().slice(0, 10)}.zip`;
+  a.download = `${tr("SketchLab-전체-백업", "SketchLab-full-backup")}-${new Date().toISOString().slice(0, 10)}.zip`;
   document.body.appendChild(a);
   a.click();
   a.remove();

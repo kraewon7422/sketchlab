@@ -1,6 +1,6 @@
 import type { CodeOutput } from "@sketchlab/shared";
 import type { PyodideInterface } from "pyodide";
-import { Collector } from "./output";
+import { Collector, wtr } from "./output";
 
 /**
  * Python 셀 실행 (Pyodide). 작업자 안에서도, 시험(node)에서도 같은 함수를 쓴다.
@@ -51,7 +51,7 @@ export function trimTraceback(message: string): string {
   const lines = message.trimEnd().split("\n");
   const start = lines.findIndex((l) => l.includes('File "<exec>"'));
   const tail = start >= 0 ? lines.slice(start) : lines.slice(-4);
-  return tail.map((l) => l.replace('File "<exec>"', "셀")).join("\n");
+  return tail.map((l) => l.replace('File "<exec>"', wtr("셀", "Cell"))).join("\n");
 }
 
 export async function runPy(py: PyodideInterface, code: string, stdin = ""): Promise<CodeOutput[]> {
@@ -66,7 +66,7 @@ export async function runPy(py: PyodideInterface, code: string, stdin = ""): Pro
       // "Loading numpy" 같은 안내는 결과에 섞지 않는다
       await py.loadPackagesFromImports(code, { messageCallback: () => undefined });
     } catch (e) {
-      col.text(`꾸러미를 내려받지 못했어요 (인터넷 연결 확인): ${e instanceof Error ? e.message.split("\n")[0] : String(e)}`, true);
+      col.text(wtr(`꾸러미를 내려받지 못했어요 (인터넷 연결 확인): ${e instanceof Error ? e.message.split("\n")[0] : String(e)}`, `Couldn't download the package (check your internet connection): ${e instanceof Error ? e.message.split("\n")[0] : String(e)}`), true);
     }
     const result: unknown = await py.runPythonAsync(code);
     if (result !== undefined && result !== null) {

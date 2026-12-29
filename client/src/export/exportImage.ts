@@ -4,6 +4,7 @@ import katexCss from "katex/dist/katex.min.css?inline";
 import type { CanvasItem } from "../ink/types";
 import { itemAabb, rotOf } from "../ink/editing";
 import { exportOpts } from "../render/theme";
+import { tr } from "../i18n";
 
 /**
  * 객체 → 노트에 붙일 이미지 (마스터스펙 v4 §14, P6). 이 모듈은 lazy — 내보낼 때만 실린다.
@@ -122,7 +123,7 @@ export async function objectToSvg(item: CanvasItem): Promise<Rendered> {
 
   // 2) 그래프·입체·수식: HTML 층의 상자 — foreignObject로 통째로
   const box = document.querySelector<HTMLElement>(`[data-overlay-id="${item.id}"]`);
-  if (!box) throw new Error("화면에서 이 객체를 찾지 못했어요");
+  if (!box) throw new Error(tr("화면에서 이 객체를 찾지 못했어요", "Couldn't find this object on screen"));
   // getBoundingClientRect는 화면 확대가 곱해진 크기 — offset 크기가 원래(월드) 크기다
   const rect = { width: box.offsetWidth, height: box.offsetHeight };
   const clone = box.cloneNode(true) as HTMLElement;
@@ -169,7 +170,7 @@ export async function toPng(r: Rendered, background: "white" | "transparent" = e
     img.decoding = "sync";
     await new Promise<void>((resolve, reject) => {
       img.onload = () => resolve();
-      img.onerror = () => reject(new Error("그림을 만들지 못했어요"));
+      img.onerror = () => reject(new Error(tr("그림을 만들지 못했어요", "Couldn't create the image")));
       img.src = url;
     });
     const s = scale;
@@ -177,7 +178,7 @@ export async function toPng(r: Rendered, background: "white" | "transparent" = e
     canvas.width = Math.round(r.width * s);
     canvas.height = Math.round(r.height * s);
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("캔버스를 쓸 수 없어요");
+    if (!ctx) throw new Error(tr("캔버스를 쓸 수 없어요", "Canvas isn't available"));
     if (background === "white") {
       ctx.fillStyle = "#FFFFFF";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -185,7 +186,7 @@ export async function toPng(r: Rendered, background: "white" | "transparent" = e
     ctx.scale(s, s);
     ctx.drawImage(img, 0, 0, r.width, r.height);
     return await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("PNG를 만들지 못했어요"))), "image/png"),
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(tr("PNG를 만들지 못했어요", "Couldn't create the PNG")))), "image/png"),
     );
   }
 }
@@ -211,14 +212,14 @@ export type ExportResult = { ok: true; message: string } | { ok: false; message:
  */
 export async function copyImage(item: CanvasItem): Promise<ExportResult> {
   if (!window.isSecureContext || !navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
-    return { ok: false, message: "이 브라우저는 이미지 복사를 지원하지 않아요 · 저장을 눌러 주세요" };
+    return { ok: false, message: tr("이 브라우저는 이미지 복사를 지원하지 않아요 · 저장을 눌러 주세요", "This browser can't copy images · Use Save instead") };
   }
   try {
     const png = objectToSvg(item).then((r) => toPng(r));
     await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
-    return { ok: true, message: "복사했어요 · 노트에서 길게 눌러 붙여넣기" };
+    return { ok: true, message: tr("복사했어요 · 노트에서 길게 눌러 붙여넣기", "Copied · Long-press in a note to paste") };
   } catch {
-    return { ok: false, message: "복사가 막혔어요 · 저장이나 공유를 써 주세요" };
+    return { ok: false, message: tr("복사가 막혔어요 · 저장이나 공유를 써 주세요", "Copy was blocked · Use Save or Share instead") };
   }
 }
 
@@ -232,9 +233,9 @@ export async function downloadImage(item: CanvasItem): Promise<ExportResult> {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-    return { ok: true, message: "이미지로 저장했어요" };
+    return { ok: true, message: tr("이미지로 저장했어요", "Saved as an image") };
   } catch (e) {
-    return { ok: false, message: e instanceof Error ? e.message : "저장하지 못했어요" };
+    return { ok: false, message: e instanceof Error ? e.message : tr("저장하지 못했어요", "Couldn't save") };
   }
 }
 
@@ -242,11 +243,11 @@ export async function shareImage(item: CanvasItem): Promise<ExportResult> {
   try {
     const png = await toPng(await objectToSvg(item));
     const file = new File([png], "sketchlab.png", { type: "image/png" });
-    if (!navigator.canShare?.({ files: [file] })) return { ok: false, message: "이 기기는 공유 시트를 지원하지 않아요 · 저장을 써 주세요" };
+    if (!navigator.canShare?.({ files: [file] })) return { ok: false, message: tr("이 기기는 공유 시트를 지원하지 않아요 · 저장을 써 주세요", "Sharing isn't supported on this device · Use Save instead") };
     await navigator.share({ files: [file] });
-    return { ok: true, message: "공유했어요" };
+    return { ok: true, message: tr("공유했어요", "Shared") };
   } catch (e) {
     if (e instanceof DOMException && e.name === "AbortError") return { ok: true, message: "" }; // 사용자가 닫음
-    return { ok: false, message: "공유하지 못했어요 · 저장을 써 주세요" };
+    return { ok: false, message: tr("공유하지 못했어요 · 저장을 써 주세요", "Couldn't share · Use Save instead") };
   }
 }

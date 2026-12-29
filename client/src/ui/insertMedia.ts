@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import { IR_VERSION } from "@sketchlab/shared";
 import { markFresh } from "../render/Shape2DView";
 import { putMedia } from "../store/media";
@@ -31,13 +32,13 @@ export async function rasterToBlob(source: CanvasImageSource & { width: number; 
   c.width = w;
   c.height = h;
   const ctx = c.getContext("2d");
-  if (!ctx) throw new Error("그림을 준비하지 못했어요");
+  if (!ctx) throw new Error(tr("그림을 준비하지 못했어요", "Couldn't prepare the image"));
   ctx.drawImage(source, 0, 0, w, h);
   const toBlob = (type: string) => new Promise<Blob | null>((res) => c.toBlob(res, type, quality));
   const webp = await toBlob("image/webp");
   // WebP를 못 만드는 브라우저(예전 사파리)는 PNG를 돌려준다 — 그때는 PNG로
   const out = webp && webp.type === "image/webp" ? webp : await toBlob("image/png");
-  if (!out) throw new Error("그림을 준비하지 못했어요");
+  if (!out) throw new Error(tr("그림을 준비하지 못했어요", "Couldn't prepare the image"));
   return { blob: out, w, h };
 }
 
@@ -50,7 +51,7 @@ export async function rasterToData(source: CanvasImageSource & { width: number; 
   c.width = w;
   c.height = h;
   const ctx = c.getContext("2d");
-  if (!ctx) throw new Error("그림을 준비하지 못했어요");
+  if (!ctx) throw new Error(tr("그림을 준비하지 못했어요", "Couldn't prepare the image"));
   ctx.drawImage(source, 0, 0, w, h);
   let src = c.toDataURL("image/webp", quality);
   if (!src.startsWith("data:image/webp")) src = c.toDataURL("image/png");

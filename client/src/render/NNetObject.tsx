@@ -7,6 +7,7 @@ import { sessionStore } from "../store/session";
 import { btn, onBtn, useProgress } from "./figureKit";
 import { isFresh } from "./Shape2DView";
 import { theme } from "./theme";
+import { tr } from "../i18n";
 
 /**
  * 신경망 그림 — 층마다 뉴런(원)을 세로로, 이웃 층의 뉴런끼리 모두 선으로 잇는다.
@@ -140,7 +141,7 @@ export default memo(function NNetObject({ item, interactive = false }: { item: O
   // 층이 많거나 폭이 좁아 칸이 좁으면 이름을 줄인다 (입력·출력만, 은닉층은 개수만) — 글자가 겹치지 않게
   const spacing = layers.length > 1 ? (g.cols[1]?.x ?? 0) - (g.cols[0]?.x ?? 0) : W;
   const compact = spacing < 76;
-  const name = (li: number) => (!compact ? layerName(li, layers.length) : li === 0 ? "입력" : li === layers.length - 1 ? "출력" : "");
+  const name = (li: number) => (!compact ? layerName(li, layers.length) : li === 0 ? tr("입력", "Input") : li === layers.length - 1 ? tr("출력", "Output") : "");
   const isFocus = (e: { from: [number, number]; to: [number, number] }) => !!focus && ((e.from[0] === focus[0] && e.from[1] === focus[1]) || (e.to[0] === focus[0] && e.to[1] === focus[1]));
   const heavy = g.edges.length > 120;
 
@@ -150,9 +151,9 @@ export default memo(function NNetObject({ item, interactive = false }: { item: O
     sessionStore.getState().commitObjectIR(item.id, now.ir, { ...now.ir, data: { ...now.ir.data, layers: next } }, label);
     setFocus(null);
   };
-  const setCount = (li: number, delta: number) => commit(layers.map((n, i) => (i === li ? Math.max(1, Math.min(MAX_NODES, n + delta)) : n)), "뉴런 수");
-  const addLayer = () => commit([...layers.slice(0, -1), layers[layers.length - 2] ?? 4, layers[layers.length - 1] as number], "은닉층 더하기");
-  const removeLayer = () => commit([...layers.slice(0, -2), layers[layers.length - 1] as number], "은닉층 빼기");
+  const setCount = (li: number, delta: number) => commit(layers.map((n, i) => (i === li ? Math.max(1, Math.min(MAX_NODES, n + delta)) : n)), tr("뉴런 수", "Neuron count"));
+  const addLayer = () => commit([...layers.slice(0, -1), layers[layers.length - 2] ?? 4, layers[layers.length - 1] as number], tr("은닉층 더하기", "Add hidden layer"));
+  const removeLayer = () => commit([...layers.slice(0, -2), layers[layers.length - 1] as number], tr("은닉층 빼기", "Remove hidden layer"));
   const small = { minWidth: 26, minHeight: 26, padding: 0, border: `1px solid ${theme.color.sub}`, borderRadius: 999, background: theme.color.bg, color: theme.color.ink, fontSize: 14, cursor: "pointer", pointerEvents: "auto" } as const;
   const pill = { padding: "4px 10px", border: `1px solid ${theme.color.sub}`, borderRadius: 999, background: theme.color.bg, color: theme.color.ink, fontSize: 12.5, cursor: "pointer", whiteSpace: "nowrap", pointerEvents: "auto" } as const;
 
@@ -267,8 +268,12 @@ export default memo(function NNetObject({ item, interactive = false }: { item: O
         ))}
       </svg>
       <div style={{ textAlign: "center", fontSize: 13, color: theme.color.asymptote, marginTop: 2, wordBreak: "keep-all" }}>
-        {layers.join("–")} 신경망 · 가중치 {pc.weights}개 + 편향 {pc.biases}개
-        {focus && ` · 이 뉴런의 연결 ${(focus[0] > 0 ? layers[focus[0] - 1]! : 0) + (focus[0] < layers.length - 1 ? layers[focus[0] + 1]! : 0)}개`}
+        {tr(`${layers.join("–")} 신경망 · 가중치 ${pc.weights}개 + 편향 ${pc.biases}개`, `${layers.join("–")} neural network · ${pc.weights} weights + ${pc.biases} biases`)}
+        {focus &&
+          (() => {
+            const links = (focus[0] > 0 ? layers[focus[0] - 1]! : 0) + (focus[0] < layers.length - 1 ? layers[focus[0] + 1]! : 0);
+            return tr(` · 이 뉴런의 연결 ${links}개`, ` · ${links} connections on this neuron`);
+          })()}
       </div>
 
       {/* 역전파 학습 */}
@@ -277,21 +282,25 @@ export default memo(function NNetObject({ item, interactive = false }: { item: O
           <div style={{ textAlign: "center", wordBreak: "keep-all", lineHeight: 1.5 }}>
             {phase === "forward" ? (
               <>
-                <b>① 순전파</b> — 입력이 층을 지나 앞으로: a = f(W·a + b) → 예측 ŷ (원 안 숫자 = 활성값)
+                <b>{tr("① 순전파", "① Forward pass")}</b>{" "}
+                {tr("— 입력이 층을 지나 앞으로: a = f(W·a + b) → 예측 ŷ (원 안 숫자 = 활성값)", "— inputs flow forward through the layers: a = f(W·a + b) → prediction ŷ (numbers in circles = activations)")}
               </>
             ) : phase === "backward" ? (
               <>
-                <b style={{ color: GRAD }}>② 역전파</b> — 오차를 뒤로 보내요: δ = (ŷ − t)·σ′, 앞 층 δ = (Wᵀδ)·tanh′ (연쇄 법칙) · 보라 굵기 = ∂L/∂w = δ·a (원 안 = δ×10)
+                <b style={{ color: GRAD }}>{tr("② 역전파", "② Backpropagation")}</b>{" "}
+                {tr("— 오차를 뒤로 보내요: δ = (ŷ − t)·σ′, 앞 층 δ = (Wᵀδ)·tanh′ (연쇄 법칙) · 보라 굵기 = ∂L/∂w = δ·a (원 안 = δ×10)", "— the error flows backward: δ = (ŷ − t)·σ′, earlier layer δ = (Wᵀδ)·tanh′ (chain rule) · purple width = ∂L/∂w = δ·a (in circles = δ×10)")}
               </>
             ) : (
               <>
-                파랑 = 양(+) 가중치 · 주황 = 음(−) · 굵을수록 큰 값 — <b>③</b> 모든 가중치를 w ← w − η·∂L/∂w 로 조금씩
+                {tr("파랑 = 양(+) 가중치 · 주황 = 음(−) · 굵을수록 큰 값 —", "Blue = positive (+) weight · orange = negative (−) · thicker = larger —")} <b>③</b>{" "}
+                {tr("모든 가중치를 w ← w − η·∂L/∂w 로 조금씩", "nudge every weight by w ← w − η·∂L/∂w")}
               </>
             )}
           </div>
           <LossCurve losses={losses} W={W} />
           <div style={{ textAlign: "center" }}>
-            오차 L = <b>{loss.toFixed(4)}</b> (예시 {N_DATA}개 평균) · 이 예시 L = {pass.loss.toFixed(4)} · 학습 <b>{steps}</b>번
+            {tr("오차 L =", "Loss L =")} <b>{loss.toFixed(4)}</b> {tr(`(예시 ${N_DATA}개 평균) · 이 예시 L = ${pass.loss.toFixed(4)} · 학습`, `(mean over ${N_DATA} examples) · this example L = ${pass.loss.toFixed(4)} · steps`)} <b>{steps}</b>
+            {tr("번", "")}
           </div>
         </div>
       )}
@@ -302,13 +311,13 @@ export default memo(function NNetObject({ item, interactive = false }: { item: O
             <>
               <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 6 }}>
                 <button type="button" style={phase === "forward" ? onBtn : btn} onClick={() => run("forward")}>
-                  ① 순전파
+                  {tr("① 순전파", "① Forward")}
                 </button>
                 <button type="button" style={phase === "backward" ? onBtn : btn} onClick={() => run("backward")}>
-                  ② 역전파
+                  {tr("② 역전파", "② Backprop")}
                 </button>
                 <button type="button" style={btn} onClick={step}>
-                  ③ 가중치 바꾸기
+                  {tr("③ 가중치 바꾸기", "③ Update weights")}
                 </button>
                 <button
                   type="button"
@@ -318,28 +327,28 @@ export default memo(function NNetObject({ item, interactive = false }: { item: O
                     setPlaying((v) => !v);
                   }}
                 >
-                  {playing ? <Pause size={14} /> : <Play size={14} />} {playing ? "멈춤" : "계속 학습"}
+                  {playing ? <Pause size={14} /> : <Play size={14} />} {playing ? tr("멈춤", "Pause") : tr("계속 학습", "Keep training")}
                 </button>
                 <button type="button" style={btn} onClick={reset}>
-                  처음부터
+                  {tr("처음부터", "Reset")}
                 </button>
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 10, fontSize: 12.5, color: theme.color.ink }}>
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                  예시
-                  <button type="button" aria-label="이전 예시" style={{ ...btn, padding: 0 }} onClick={() => setSample((k) => (k + N_DATA - 1) % N_DATA)}>
+                  {tr("예시", "Example")}
+                  <button type="button" aria-label={tr("이전 예시", "Previous example")} style={{ ...btn, padding: 0 }} onClick={() => setSample((k) => (k + N_DATA - 1) % N_DATA)}>
                     ‹
                   </button>
                   <b style={{ minWidth: 28, textAlign: "center" }}>
                     {sample + 1}/{N_DATA}
                   </b>
-                  <button type="button" aria-label="다음 예시" style={{ ...btn, padding: 0 }} onClick={() => setSample((k) => (k + 1) % N_DATA)}>
+                  <button type="button" aria-label={tr("다음 예시", "Next example")} style={{ ...btn, padding: 0 }} onClick={() => setSample((k) => (k + 1) % N_DATA)}>
                     ›
                   </button>
                 </span>
                 <label style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                   <i style={{ fontFamily: font }}>η</i>
-                  <input type="range" aria-label="학습률" min={0.1} max={5} step={0.1} value={lr} onChange={(e) => setLr(Number(e.target.value))} style={{ width: 110, accentColor: theme.color.accent, pointerEvents: "auto", touchAction: "pan-x" }} />
+                  <input type="range" aria-label={tr("학습률", "Learning rate")} min={0.1} max={5} step={0.1} value={lr} onChange={(e) => setLr(Number(e.target.value))} style={{ width: 110, accentColor: theme.color.accent, pointerEvents: "auto", touchAction: "pan-x" }} />
                   <span style={{ fontVariantNumeric: "tabular-nums", minWidth: 24 }}>{lr.toFixed(1)}</span>
                 </label>
                 <button
@@ -351,7 +360,7 @@ export default memo(function NNetObject({ item, interactive = false }: { item: O
                     setPhase("idle");
                   }}
                 >
-                  학습 닫기
+                  {tr("학습 닫기", "Close training")}
                 </button>
               </div>
             </>
@@ -361,12 +370,12 @@ export default memo(function NNetObject({ item, interactive = false }: { item: O
               <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "6px 12px", fontSize: 12, color: theme.color.asymptote }}>
                 {layers.map((n, li) => (
                   <span key={li} style={{ display: "inline-flex", alignItems: "center", gap: 4, whiteSpace: "nowrap" }}>
-                    <span style={{ color: color(li), fontWeight: 600 }}>{li === 0 ? "입력" : li === layers.length - 1 ? "출력" : `은닉${layers.length > 3 ? li : ""}`}</span>
-                    <button type="button" aria-label={`${li + 1}번째 층 뉴런 빼기`} disabled={n <= 1} onClick={() => setCount(li, -1)} style={{ ...small, opacity: n <= 1 ? 0.4 : 1 }}>
+                    <span style={{ color: color(li), fontWeight: 600 }}>{li === 0 ? tr("입력", "Input") : li === layers.length - 1 ? tr("출력", "Output") : tr(`은닉${layers.length > 3 ? li : ""}`, `Hidden${layers.length > 3 ? ` ${li}` : ""}`)}</span>
+                    <button type="button" aria-label={tr(`${li + 1}번째 층 뉴런 빼기`, `Remove a neuron from layer ${li + 1}`)} disabled={n <= 1} onClick={() => setCount(li, -1)} style={{ ...small, opacity: n <= 1 ? 0.4 : 1 }}>
                       −
                     </button>
                     <b style={{ color: theme.color.ink, minWidth: 14, textAlign: "center" }}>{n}</b>
-                    <button type="button" aria-label={`${li + 1}번째 층 뉴런 더하기`} disabled={n >= MAX_NODES} onClick={() => setCount(li, 1)} style={{ ...small, opacity: n >= MAX_NODES ? 0.4 : 1 }}>
+                    <button type="button" aria-label={tr(`${li + 1}번째 층 뉴런 더하기`, `Add a neuron to layer ${li + 1}`)} disabled={n >= MAX_NODES} onClick={() => setCount(li, 1)} style={{ ...small, opacity: n >= MAX_NODES ? 0.4 : 1 }}>
                       +
                     </button>
                   </span>
@@ -374,16 +383,16 @@ export default memo(function NNetObject({ item, interactive = false }: { item: O
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 6 }}>
                 <button type="button" disabled={layers.length >= MAX_LAYERS} onClick={addLayer} style={{ ...pill, opacity: layers.length >= MAX_LAYERS ? 0.4 : 1 }}>
-                  은닉층 더하기
+                  {tr("은닉층 더하기", "+ Hidden layer")}
                 </button>
                 <button type="button" disabled={layers.length <= 2} onClick={removeLayer} style={{ ...pill, opacity: layers.length <= 2 ? 0.4 : 1 }}>
-                  은닉층 빼기
+                  {tr("은닉층 빼기", "− Hidden layer")}
                 </button>
                 <button type="button" onClick={() => setTrain(true)} style={{ ...pill, border: `1px solid ${GRAD}`, color: GRAD, fontWeight: 600 }}>
-                  역전파로 학습해 보기
+                  {tr("역전파로 학습해 보기", "Train with backprop")}
                 </button>
               </div>
-              <div style={{ textAlign: "center", fontSize: 12, color: theme.color.asymptote }}>뉴런을 톡 하면 그 뉴런의 연결만 보여요</div>
+              <div style={{ textAlign: "center", fontSize: 12, color: theme.color.asymptote }}>{tr("뉴런을 톡 하면 그 뉴런의 연결만 보여요", "Tap a neuron to show only its connections")}</div>
             </>
           )}
         </div>
@@ -401,10 +410,10 @@ function LossCurve({ losses, W }: { losses: number[]; W: number }): ReactElement
   return (
     <svg width={W} height={H} style={{ display: "block", background: "#FAFBFC", borderRadius: 8 }}>
       <text x={W - 8} y={12} fontSize={10.5} fill={theme.color.asymptote} textAnchor="end">
-        오차 L
+        {tr("오차 L", "Loss L")}
       </text>
       <text x={W - 8} y={H - 4} fontSize={10.5} fill={theme.color.asymptote} textAnchor="end">
-        학습 →
+        {tr("학습 →", "Steps →")}
       </text>
       <polyline points={pts} fill="none" stroke={GRAD} strokeWidth={2} />
     </svg>
