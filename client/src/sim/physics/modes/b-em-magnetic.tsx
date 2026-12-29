@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointer
 import { Slider } from "../../../render/figureKit";
 import { tr } from "../../../i18n";
 import { Note } from "../../notes";
-import { bField, magnetPoles, magneticLines, wireB, wireLines, type FieldFn } from "../engines/b-em";
+import { bField, magnetPoles, magneticLines, wireB, type FieldFn } from "../engines/b-em";
 import { ACCENT, bar, fitCanvas, INK, local, mathText, MU0, NEG, ORANGE, POS, readout, sci, stage, uiText, useSize } from "../engines/b-kit";
-import { Btn, Line, Presets, strokeLines, Toggle, type SubProps } from "./b-em-ui";
+import { Btn, Line, Presets, Toggle, type SubProps } from "./b-em-ui";
 
 /**
  * 자기장 — 직선 도선(⊙ 나오는 전류 / ⊗ 들어가는 전류)과 막대자석을 놓고 끌기·돌리기.
@@ -44,15 +44,6 @@ const P0 = 40; // 자극 세기 A·m (배율 1)
 const KP = 3; // 끝면마다 자극 점 수
 
 type Sel = { k: "w" | "m"; i: number } | null;
-
-/** 도선만 있을 때 자기력선 간격: 흐름 함수 ψ = Σ I ln r 의 눈금 (A) — 10 A 도선 둘레 고리 반지름 비 e^0.45 ≈ 1.57 */
-const DPSI = 4.5;
-/** 도선 → [x, y, I] 화면 px (bField와 같은 거울상 부호) */
-const wirePx = (ws: Wire[], cx: number, cy: number) => {
-  const a = new Float64Array(3 * ws.length);
-  ws.forEach((wr, i) => a.set([cx + wr.x, cy + wr.y, -wr.I], 3 * i));
-  return a;
-};
 
 function preset(k: string): Pick<BState, "wires" | "mags"> {
   const row = (y: number, I: number) => Array.from({ length: 11 }, (_, i) => ({ x: (i - 5) * 24, y, I }));
@@ -128,10 +119,7 @@ export default function Magnetic({ interactive, st, set }: SubProps<BState>): Re
         }
     }
 
-    if (s.lines && !empty && s.mags.length === 0) {
-      // 도선만: 흐름 함수 등고선 — 고른 간격의 닫힌 고리
-      strokeLines(ctx, wireLines(wirePx(s.wires, cx, cy), nw, [0, 0, w, h], 2.5, DPSI, 14), w, h, "rgba(26,26,26,0.8)", 1.2, 110);
-    } else if (s.lines && !empty) {
+    if (s.lines && !empty) {
       const f: FieldFn = (x, y, out) => {
         bField(B.wires, nw, B.poles, np, x * MM, y * MM, out, 3 * MM);
       };
@@ -192,7 +180,36 @@ export default function Magnetic({ interactive, st, set }: SubProps<BState>): Re
           free.push({ x: mx + 0.5, y: yy });
         }
       }
-      strokeLines(ctx, magneticLines(f, nSeeds, wireSeeds, inS, [0, 0, w, h], 2.5, 13, free), w, h, "rgba(26,26,26,0.8)", 1.2, 110);
+      const lines = magneticLines(f, nSeeds, wireSeeds, inS, [0, 0, w, h], 2.5, 13, free);
+      ctx.strokeStyle = "rgba(26,26,26,0.8)";
+      ctx.fillStyle = INK;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      for (const l of lines) {
+        ctx.moveTo(l.pts[0]!, l.pts[1]!);
+        for (let k = 1; k < l.n; k++) ctx.lineTo(l.pts[2 * k]!, l.pts[2 * k + 1]!);
+      }
+      ctx.stroke();
+      for (const l of lines) {
+        let acc = 0;
+        let next = 40;
+        for (let k = 1; k < l.n; k++) {
+          const x0 = l.pts[2 * k - 2]!;
+          const y0 = l.pts[2 * k - 1]!;
+          const x1 = l.pts[2 * k]!;
+          const y1 = l.pts[2 * k + 1]!;
+          acc += Math.hypot(x1 - x0, y1 - y0);
+          if (acc < next) continue;
+          next += 110;
+          if (x1 < 0 || y1 < 0 || x1 > w || y1 > h) continue;
+          const a = Math.atan2(y1 - y0, x1 - x0);
+          ctx.beginPath();
+          ctx.moveTo(x1 + 4 * Math.cos(a), y1 + 4 * Math.sin(a));
+          ctx.lineTo(x1 - 4 * Math.cos(a) + 3.4 * Math.sin(a), y1 - 4 * Math.sin(a) - 3.4 * Math.cos(a));
+          ctx.lineTo(x1 - 4 * Math.cos(a) - 3.4 * Math.sin(a), y1 - 4 * Math.sin(a) + 3.4 * Math.cos(a));
+          ctx.fill();
+        }
+      }
     }
 
     if (s.compass && !empty) {

@@ -1,7 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { btn, onBtn } from "../../../render/figureKit";
 import { useNotes } from "../../notes";
-import type { Line as FieldLine } from "../engines/b-em";
 import { INK, MUTED, UI } from "../engines/b-kit";
 
 /** 전자기 모드 하위 화면들이 함께 쓰는 작은 부품 */
@@ -60,47 +59,4 @@ export function Line({ children, dim, note }: { children: ReactNode; dim?: boole
   const notes = useNotes();
   if (note && !notes) return null;
   return <div style={{ color: dim || note ? MUTED : INK, whiteSpace: "nowrap" }}>{children}</div>;
-}
-
-/**
- * 장선 그리기 — 선 전체를 한 번에 긋고, 화면 안에서 every px마다 화살촉 (선의 방향 dir을 따라).
- * 화면 밖으로 크게 돌아 나간 부분은 캔버스가 알아서 잘라 낸다.
- */
-export function strokeLines(ctx: CanvasRenderingContext2D, lines: FieldLine[], w: number, h: number, color: string, width: number, every: number, arrows = true): void {
-  ctx.save();
-  ctx.strokeStyle = color;
-  ctx.fillStyle = color;
-  ctx.lineWidth = width;
-  ctx.lineJoin = "round";
-  ctx.beginPath();
-  for (const l of lines) {
-    ctx.moveTo(l.pts[0]!, l.pts[1]!);
-    for (let k = 1; k < l.n; k++) ctx.lineTo(l.pts[2 * k]!, l.pts[2 * k + 1]!);
-  }
-  ctx.stroke();
-  if (arrows) {
-    const s = 3.4 + width;
-    for (const l of lines) {
-      let acc = 0;
-      // 첫 화살은 선마다 조금씩 다른 자리 (여러 선의 화살이 한 줄로 늘어서지 않게)
-      let next = every * 0.4;
-      for (let k = 1; k < l.n; k++) {
-        const x0 = l.pts[2 * k - 2]!;
-        const y0 = l.pts[2 * k - 1]!;
-        const x1 = l.pts[2 * k]!;
-        const y1 = l.pts[2 * k + 1]!;
-        const inside = x1 > 4 && y1 > 4 && x1 < w - 4 && y1 < h - 4;
-        if (inside) acc += Math.hypot(x1 - x0, y1 - y0);
-        if (acc < next) continue;
-        next += every;
-        const a = Math.atan2(y1 - y0, x1 - x0) + (l.dir < 0 ? Math.PI : 0);
-        ctx.beginPath();
-        ctx.moveTo(x1 + s * Math.cos(a), y1 + s * Math.sin(a));
-        ctx.lineTo(x1 - s * Math.cos(a) + 0.85 * s * Math.sin(a), y1 - s * Math.sin(a) - 0.85 * s * Math.cos(a));
-        ctx.lineTo(x1 - s * Math.cos(a) - 0.85 * s * Math.sin(a), y1 - s * Math.sin(a) + 0.85 * s * Math.cos(a));
-        ctx.fill();
-      }
-    }
-  }
-  ctx.restore();
 }

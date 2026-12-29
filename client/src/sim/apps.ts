@@ -56,6 +56,13 @@ export const SIM_PRESETS: SimPreset[] = [
   { app: "theorem", preset: "sofa", ko: "소파 옮기기 문제 (2024 해결)", en: "Moving sofa problem (solved 2024)", w: 560, h: 520, alias: /^((움직이는\s*)?소파(\s*(옮기기\s*)?문제)?|moving\s*sofa(\s*problem)?)$/i },
   { app: "theorem", preset: "hat", ko: "아인슈타인 타일 · 모자 (2023)", en: "Einstein tile · the hat (2023)", w: 560, h: 520, alias: /^(아인슈타인\s*타일|모자\s*타일|비주기\s*타일|einstein\s*tile|hat\s*tile|aperiodic\s*monotile)$/i },
   { app: "theorem", preset: "riemann", ko: "리만 가설 · 2026 증명 발표 (Claude)", en: "Riemann hypothesis · proof announced 2026 (Claude)", w: 560, h: 560, alias: /^(리만\s*가설|riemann\s*hypothesis)$/i },
+  // 고전 정리 — 상자 하나에 정리 하나
+  { app: "theorem", preset: "clt", ko: "중심극한정리", en: "Central limit theorem", w: 560, h: 520, alias: /^(중심\s*극한\s*정리|central\s*limit(\s*theorem)?|clt)$/i },
+  { app: "theorem", preset: "buffon", ko: "뷔퐁의 바늘", en: "Buffon's needle", w: 560, h: 520, alias: /^((뷔퐁|뷰퐁|버폰)(의)?\s*바늘(\s*문제)?|buffon'?s?\s*needle)$/i },
+  { app: "theorem", preset: "basel", ko: "바젤 문제 · Σ1/n² = π²/6", en: "Basel problem · Σ1/n² = π²/6", w: 560, h: 480, alias: /^(바젤\s*문제|basel(\s*problem)?)$/i },
+  { app: "theorem", preset: "fta", ko: "대수학의 기본 정리", en: "Fundamental theorem of algebra", w: 560, h: 480, alias: /^(대수학의\s*기본\s*정리|fundamental\s*theorem\s*of\s*algebra)$/i },
+  { app: "theorem", preset: "napoleon", ko: "나폴레옹 정리", en: "Napoleon's theorem", w: 560, h: 560, alias: /^(나폴레옹(의)?\s*정리|napoleon'?s?\s*theorem)$/i },
+  { app: "theorem", preset: "pick", ko: "픽의 정리", en: "Pick's theorem", w: 560, h: 480, alias: /^(픽(의)?\s*정리|pick'?s?\s*theorem)$/i },
   // ── 재료·결정 (결정 구조·압전체·MOF/COF·고분자·준결정 — 한 상자 안에서 위쪽 분류로 갈아탄다)
   { app: "material", preset: "nacl", ko: "재료·결정 · 염화 나트륨 결정", en: "Materials · NaCl crystal", w: 600, h: 820, alias: /^(재료(\s*·?\s*결정)?|결정\s*구조|단위\s*세포|materials?|crystal\s*structures?|unit\s*cell|nacl(\s*(결정|crystal))?|암염|소금\s*결정|rock\s*salt)$/i },
   { app: "material", preset: "cscl", ko: "재료·결정 · 염화 세슘", en: "Materials · CsCl", w: 600, h: 820, alias: /^(cscl(\s*(결정|crystal))?|염화\s*세슘(\s*결정)?|caesium\s*chloride|cesium\s*chloride)$/i },

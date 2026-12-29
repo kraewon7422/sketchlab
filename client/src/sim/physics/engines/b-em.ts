@@ -114,53 +114,31 @@ function dirAt(f: FieldFn, x: number, y: number, out: Float64Array): boolean {
   return true;
 }
 
-/** 길이가 저절로 늘어나는 점 버퍼 [x0,y0,x1,y1,…] — 장선이 길어도 중간에 끊기지 않게 */
-class Pts {
-  a = new Float64Array(256);
-  n = 0;
-  push(x: number, y: number): void {
-    if (2 * this.n + 2 > this.a.length) {
-      const b = new Float64Array(this.a.length * 2);
-      b.set(this.a);
-      this.a = b;
-    }
-    this.a[2 * this.n] = x;
-    this.a[2 * this.n + 1] = y;
-    this.n++;
-  }
-}
-
 /**
- * 장선 하나를 RK4로 따라간다 (방향만). sign = +1 장 방향 / −1 반대.
- * 걸음 hOf(x, y): 화면 안은 잘게, 화면 밖 먼 곳은 거리에 비례해 크게 — 멀리 돌아오는 선도 끝까지 (점 수는 거리의 로그만큼만 는다).
- * stop(x, y, step) 이 true면 멈춘다. fix가 있으면 걸음마다 점을 바로잡는다 (같은 값 선 위로 되돌리기).
+ * 장선 하나를 RK4로 따라간다 (방향만, 걸음 h는 일정). sign = +1 장 방향 / −1 반대.
+ * stop(x, y, step) 이 true면 멈춘다. 점들을 [x0,y0,x1,y1…] 로 채우고 점 개수를 돌려준다.
  */
-export function traceLine(f: FieldFn, x0: number, y0: number, sign: number, hOf: (x: number, y: number) => number, maxSteps: number, stop: (x: number, y: number, step: number) => boolean, fix?: (p: Float64Array) => void): { pts: Float64Array; n: number } {
-  const out = new Pts();
+export function traceLine(f: FieldFn, x0: number, y0: number, sign: number, h: number, maxSteps: number, stop: (x: number, y: number, step: number) => boolean, out: Float64Array, hOf?: (x: number, y: number) => number): number {
   let x = x0;
   let y = y0;
-  out.push(x, y);
-  const p = new Float64Array(2);
-  for (let s = 0; s < maxSteps; s++) {
-    const hs = hOf(x, y) * sign;
+  out[0] = x;
+  out[1] = y;
+  let n = 1;
+  let hs = h * sign;
+  for (let s = 0; s < maxSteps && 2 * n + 1 < out.length; s++) {
+    if (hOf) hs = hOf(x, y) * sign;
     if (!dirAt(f, x, y, k1)) break;
     if (!dirAt(f, x + 0.5 * hs * k1[0]!, y + 0.5 * hs * k1[1]!, k2)) break;
     if (!dirAt(f, x + 0.5 * hs * k2[0]!, y + 0.5 * hs * k2[1]!, k3)) break;
     if (!dirAt(f, x + hs * k3[0]!, y + hs * k3[1]!, k4)) break;
     x += (hs / 6) * (k1[0]! + 2 * k2[0]! + 2 * k3[0]! + k4[0]!);
     y += (hs / 6) * (k1[1]! + 2 * k2[1]! + 2 * k3[1]! + k4[1]!);
-    if (fix) {
-      p[0] = x;
-      p[1] = y;
-      fix(p);
-      x = p[0]!;
-      y = p[1]!;
-    }
-    if (!Number.isFinite(x) || !Number.isFinite(y)) break;
-    out.push(x, y);
+    out[2 * n] = x;
+    out[2 * n + 1] = y;
+    n++;
     if (stop(x, y, s)) break;
   }
-  return { pts: out.a, n: out.n };
+  return n;
 }
 
 export interface Line {
@@ -168,66 +146,24 @@ export interface Line {
   n: number;
   /** +1: 점 순서가 장 방향 / −1: 반대 (거꾸로 따라간 선) */
   dir: number;
-  /** 닫힌 고리 (끝점 = 첫 점) */
-  closed?: boolean;
 }
-
-/** 화면(bounds) 밖으로 멀어질수록 걸음을 키우는 함수 — 화면 안은 h, 가까운 전하·도선(src)이 있으면 그 거리의 ¼보다 작게 */
-function stepFn(bounds: [number, number, number, number], h: number, src: Float64Array, ns: number): (x: number, y: number) => number {
-  const [x0, y0, x1, y1] = bounds;
-  const cx = (x0 + x1) / 2;
-  const cy = (y0 + y1) / 2;
-  const W = (x1 - x0) / 2;
-  const H = (y1 - y0) / 2;
-  return (x, y) => {
-    const out = Math.max(Math.abs(x - cx) - W, Math.abs(y - cy) - H, 0);
-    let s = h * (1 + out / 40);
-    if (out > 0)
-      for (let i = 0; i < ns; i++) {
-        const d = Math.hypot(x - src[3 * i]!, y - src[3 * i + 1]!);
-        s = Math.min(s, Math.max(h, 0.25 * d));
-      }
-    return s;
-  };
-}
-
-/** 닫힌 고리: 처음 점을 끝에 하나 더 붙여 빈틈 없이 잇는다 */
-function closeAt(t: { pts: Float64Array; n: number }, sx: number, sy: number): Line {
-  const n = t.n;
-  const pts = new Float64Array(2 * (n + 1));
-  pts.set(t.pts.subarray(0, 2 * n));
-  pts[2 * n] = sx;
-  pts[2 * n + 1] = sy;
-  return { pts, n: n + 1, dir: 1, closed: true };
-}
-
-/** 두 각 사이 (0..2π) */
-const wrap = (a: number) => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
 
 /**
- * 점전하 전기력선. 양전하에서 |q|에 비례한 개수로 출발 → 음전하에 닿거나 아주 멀리(화면 크기의 30배) 가면 끝.
- *   화면 밖으로 나간 선도 큰 걸음으로 계속 따라가 음전하로 돌아오면 끝까지 잇는다 (중간에 끊긴 선이 없다).
- *   출발 각은 다른 전하들이 만드는 장 방향을 축으로 대칭 → 쌍극자 그림이 위아래로 고르다.
- *   음전하는 도착한 선 사이의 가장 큰 빈틈부터 채워(거꾸로 따라가) |q|에 맞는 개수를 만든다 — 같은 선을 두 번 그리지 않는다.
- * 단위: 화면 px 좌표를 그대로 써도 된다(모양만 필요). perUnit = |q| 1당 선 수, rc = 전하 반지름, h = 화면 안 걸음.
+ * 점전하 전기력선. 양전하에서 |q|에 비례한 개수로 출발 → 음전하에 닿거나 밖으로 나가면 끝.
+ * 음전하에 덜 도착한 만큼은 음전하에서 거꾸로 출발해 채운다 (전체가 음전하일 때도 선이 생긴다).
+ * 단위: 화면 px 좌표를 그대로 써도 된다(모양만 필요). perUnit = |q| 1당 선 수, rc = 전하 반지름.
  */
 export function electricLines(ch: Charges, n: number, perUnit: number, rc: number, bounds: [number, number, number, number], h: number): Line[] {
   const lines: Line[] = [];
   const tmp = new Float64Array(2);
-  const soft = rc * 0.2;
   const f: FieldFn = (x, y, out) => {
-    eField(ch, n, x, y, tmp, soft);
+    eField(ch, n, x, y, tmp, rc * 0.2);
     out[0] = tmp[0]!;
     out[1] = tmp[1]!;
   };
   const [x0, y0, x1, y1] = bounds;
-  const cxm = (x0 + x1) / 2;
-  const cym = (y0 + y1) / 2;
-  const far = 30 * Math.max(x1 - x0, y1 - y0);
-  const hOf = stepFn(bounds, h, ch, n);
-  const maxSteps = Math.ceil((3 * (x1 - x0 + y1 - y0)) / h) + 3000;
-  /** 도착 각 (음전하마다) */
-  const arrive: number[][] = Array.from({ length: n }, () => []);
+  const pad = Math.max(x1 - x0, y1 - y0) * 0.6;
+  const arrive = new Int32Array(n);
   const hit = (x: number, y: number, want: number): number => {
     for (let i = 0; i < n; i++) {
       const q = ch[3 * i + 2]!;
@@ -236,219 +172,41 @@ export function electricLines(ch: Charges, n: number, perUnit: number, rc: numbe
     }
     return -1;
   };
-  /** 전하 i 자리에서 다른 전하들의 장 방향 (대칭축) */
-  const axis = (i: number): number => {
-    let ex = 0;
-    let ey = 0;
-    for (let j = 0; j < n; j++) {
-      if (j === i) continue;
-      const dx = ch[3 * i]! - ch[3 * j]!;
-      const dy = ch[3 * i + 1]! - ch[3 * j + 1]!;
-      const r2 = Math.max(dx * dx + dy * dy, 1e-9);
-      const k = ch[3 * j + 2]! / (r2 * Math.sqrt(r2));
-      ex += k * dx;
-      ey += k * dy;
-    }
-    return ex === 0 && ey === 0 ? 0 : Math.atan2(ey, ex);
-  };
-  const shoot = (i: number, sign: number, a: number) => {
+  const maxSteps = Math.ceil((4 * (x1 - x0 + y1 - y0)) / h);
+  const run = (i: number, sign: number, count: number, phase: number) => {
     const cx = ch[3 * i]!;
     const cy = ch[3 * i + 1]!;
-    let end = -1;
-    const t = traceLine(f, cx + Math.cos(a) * rc, cy + Math.sin(a) * rc, sign, hOf, maxSteps, (x, y) => {
-      if (Math.abs(x - cxm) > far || Math.abs(y - cym) > far) return true;
-      end = hit(x, y, -sign);
-      return end >= 0;
-    });
-    if (end >= 0) arrive[end]!.push(Math.atan2(t.pts[2 * t.n - 1]! - ch[3 * end + 1]!, t.pts[2 * t.n - 2]! - ch[3 * end]!));
-    lines.push({ pts: t.pts, n: t.n, dir: sign });
+    for (let j = 0; j < count; j++) {
+      const a = phase + (2 * Math.PI * j) / count;
+      const buf = new Float64Array(2 * (maxSteps + 2));
+      let end = -1;
+      const m = traceLine(f, cx + Math.cos(a) * rc, cy + Math.sin(a) * rc, sign, h, maxSteps, (x, y) => {
+        if (x < x0 - pad || x > x1 + pad || y < y0 - pad || y > y1 + pad) return true;
+        end = hit(x, y, -sign);
+        return end >= 0;
+      }, buf);
+      if (end >= 0) arrive[end]!++;
+      lines.push({ pts: buf, n: m, dir: sign });
+    }
   };
-  const count = (q: number) => Math.max(4, Math.round(Math.abs(q) * perUnit));
   for (let i = 0; i < n; i++) {
     const q = ch[3 * i + 2]!;
-    if (q <= 0) continue;
-    const k = count(q);
-    // 장 방향(바깥쪽) 축에서 대칭으로 — 축 위 선 하나는 맞은편 전하로 곧게 간다
-    const a0 = axis(i) + Math.PI;
-    for (let j = 0; j < k; j++) shoot(i, 1, a0 + (2 * Math.PI * j) / k);
+    if (q > 0) run(i, 1, Math.max(4, Math.round(Math.abs(q) * perUnit)), 0.3);
   }
   for (let i = 0; i < n; i++) {
     const q = ch[3 * i + 2]!;
     if (q >= 0) continue;
-    const want = count(q);
-    const got = arrive[i]!.map(wrap).sort((a, b) => a - b);
-    const seeds: number[] = [];
-    if (got.length === 0) {
-      const a0 = axis(i);
-      for (let j = 0; j < want; j++) seeds.push(a0 + (2 * Math.PI * j) / want);
-    } else {
-      // 가장 큰 빈틈 가운데에 하나씩 (빈틈이 평균 간격의 0.6배보다 작으면 그만)
-      const all = [...got];
-      for (let m = got.length; m < want; m++) {
-        let best = -1;
-        let gap = 0;
-        for (let j = 0; j < all.length; j++) {
-          const a = all[j]!;
-          const b = j + 1 < all.length ? all[j + 1]! : all[0]! + 2 * Math.PI;
-          if (b - a > gap) {
-            gap = b - a;
-            best = j;
-          }
-        }
-        if (best < 0 || gap < (0.6 * 2 * Math.PI) / want) break;
-        const mid = wrap(all[best]! + gap / 2);
-        seeds.push(mid);
-        all.push(mid);
-        all.sort((a, b) => a - b);
-      }
-    }
-    for (const a of seeds) shoot(i, -1, a);
+    const want = Math.max(4, Math.round(Math.abs(q) * perUnit));
+    const left = want - arrive[i]!;
+    // 도착한 선이 거의 다 채웠으면 생략 (닫힌 쌍극자 그림이 겹치지 않게)
+    if (left >= 2 || (arrive[i] === 0 && left > 0)) run(i, -1, left, 0.3 + Math.PI / left);
   }
   return lines;
 }
 
 /**
- * 직선 도선(종이에 수직)만 있을 때의 자기력선 = 흐름 함수 ψ = Σ I ln r 의 등고선 (B = (−∂ψ/∂y, ∂ψ/∂x) · μ0/2π).
- *   ψ 간격 dPsi 마다 한 줄 (ψ = (k+½)·dPsi) → 선 사이 간격이 1/|B| (센 곳일수록 촘촘), 모든 선이 저절로 닫힌 고리.
- *   씨앗: 도선마다 위로 뻗은 반직선에서 ψ가 눈금을 지나는 점. 같은 눈금의 같은 고리는 한 번만.
- *   따라갈 때 걸음마다 점을 같은 ψ 위로 되돌려(뉴턴 한 번) 한 바퀴 돌아 처음 점에 정확히 닫힌다.
- * ws = [x, y, I] (bField에 넣는 것과 같은 부호, px 좌표), rMin = 도선 그림 반지름 (그 안은 씨앗 없음)
- */
-export function wireLines(ws: Float64Array, nw: number, bounds: [number, number, number, number], h: number, dPsi: number, rMin: number, maxLines = 160): Line[] {
-  const lines: Line[] = [];
-  if (nw === 0 || !(dPsi > 0)) return lines;
-  const psi = (x: number, y: number) => {
-    let s = 0;
-    for (let i = 0; i < nw; i++) s += ws[3 * i + 2]! * 0.5 * Math.log(Math.max(1e-6, (x - ws[3 * i]!) ** 2 + (y - ws[3 * i + 1]!) ** 2));
-    return s;
-  };
-  /** ∇ψ → g */
-  const grad = (x: number, y: number, g: Float64Array) => {
-    let gx = 0;
-    let gy = 0;
-    for (let i = 0; i < nw; i++) {
-      const dx = x - ws[3 * i]!;
-      const dy = y - ws[3 * i + 1]!;
-      const r2 = Math.max(1e-6, dx * dx + dy * dy);
-      gx += (ws[3 * i + 2]! * dx) / r2;
-      gy += (ws[3 * i + 2]! * dy) / r2;
-    }
-    g[0] = gx;
-    g[1] = gy;
-  };
-  const gtmp = new Float64Array(2);
-  const f: FieldFn = (x, y, out) => {
-    grad(x, y, gtmp);
-    out[0] = -gtmp[1]!;
-    out[1] = gtmp[0]!;
-  };
-  const [x0, y0, x1, y1] = bounds;
-  const W = x1 - x0;
-  const H = y1 - y0;
-  const cxm = (x0 + x1) / 2;
-  const cym = (y0 + y1) / 2;
-  const far = 30 * Math.max(W, H);
-  const hOf = stepFn(bounds, h, ws, nw);
-  // 도선 둘레 작은 고리도 25걸음 넘게: 가장 가까운 도선 거리의 ¼보다 작게
-  const hNear = (x: number, y: number) => {
-    let s = hOf(x, y);
-    for (let i = 0; i < nw; i++) s = Math.min(s, Math.max(0.4, 0.25 * Math.hypot(x - ws[3 * i]!, y - ws[3 * i + 1]!)));
-    return s;
-  };
-  const maxSteps = Math.ceil((6 * (W + H)) / h) + 4000;
-  const done = new Map<number, Array<{ pts: Float64Array; n: number }>>();
-  const onCurve = (k: number, x: number, y: number) => {
-    for (const c of done.get(k) ?? []) for (let i = 0; i < c.n; i++) if (Math.abs(c.pts[2 * i]! - x) < 3 && Math.abs(c.pts[2 * i + 1]! - y) < 3) return true;
-    return false;
-  };
-  /** (sx, sy)에서 눈금 L의 선 하나 — 앞으로 돌아 닫히면 끝, 멀리 나가면 뒤로도 따라가 잇는다 */
-  const follow = (sx: number, sy: number, L: number): Line => {
-    const fix = (p: Float64Array) => {
-      grad(p[0]!, p[1]!, gtmp);
-      const g2 = gtmp[0]! ** 2 + gtmp[1]! ** 2;
-      if (!(g2 > 0)) return;
-      const e = (psi(p[0]!, p[1]!) - L) / g2;
-      p[0] = p[0]! - e * gtmp[0]!;
-      p[1] = p[1]! - e * gtmp[1]!;
-    };
-    let travel = 0;
-    let px = sx;
-    let py = sy;
-    let closed = false;
-    const outside = (x: number, y: number) => Math.abs(x - cxm) > far || Math.abs(y - cym) > far;
-    const fwd = traceLine(f, sx, sy, 1, hNear, maxSteps, (x, y) => {
-      // 처음 점을 지나치는 순간 (선분과 점 사이 거리로) 닫는다
-      const sl = Math.hypot(x - px, y - py);
-      travel += sl;
-      if (travel > 6 * h) {
-        const t = Math.max(0, Math.min(1, ((sx - px) * (x - px) + (sy - py) * (y - py)) / Math.max(1e-12, sl * sl)));
-        if (Math.hypot(px + t * (x - px) - sx, py + t * (y - py) - sy) < Math.max(1.2 * h, 0.6 * sl)) closed = true;
-      }
-      px = x;
-      py = y;
-      return closed || outside(x, y);
-    }, fix);
-    if (closed) return closeAt(fwd, sx, sy);
-    const back = traceLine(f, sx, sy, -1, hNear, maxSteps, outside, fix);
-    const pts = new Float64Array(2 * (back.n + fwd.n - 1));
-    for (let i = 0; i < back.n; i++) {
-      pts[2 * i] = back.pts[2 * (back.n - 1 - i)]!;
-      pts[2 * i + 1] = back.pts[2 * (back.n - 1 - i) + 1]!;
-    }
-    pts.set(fwd.pts.subarray(2, 2 * fwd.n), 2 * back.n);
-    return { pts, n: back.n + fwd.n - 1, dir: 1 };
-  };
-  // 씨앗: 도선마다 위쪽 반직선 (r = rMin … 화면 위 한 화면 더) 위에서 ψ가 눈금을 지나는 곳
-  for (let i = 0; i < nw && lines.length < maxLines; i++) {
-    const wx = ws[3 * i]!;
-    const wy = ws[3 * i + 1]!;
-    if (ws[3 * i + 2] === 0) continue;
-    const rEnd = Math.max(rMin * 2, wy - (y0 - H));
-    let r = rMin;
-    let prev = psi(wx, wy - r);
-    while (r < rEnd && lines.length < maxLines) {
-      const r2 = Math.min(rEnd, r * 1.012 + 0.4);
-      const cur = psi(wx, wy - r2);
-      // 눈금은 (k + ½)·dPsi — 맞선 두 전류에서도 ψ = 0 둘레 큰 고리가 보이게
-      const ka = Math.floor(prev / dPsi - 0.5);
-      const kb = Math.floor(cur / dPsi - 0.5);
-      if (ka !== kb) {
-        const lo = Math.min(ka, kb) + 1;
-        const hi = Math.max(ka, kb);
-        for (let k = lo; k <= hi && lines.length < maxLines; k++) {
-          const L = (k + 0.5) * dPsi;
-          // 이분법으로 ψ = L 인 반지름
-          let a = r;
-          let b = r2;
-          let fa = prev - L;
-          for (let it = 0; it < 30; it++) {
-            const m = 0.5 * (a + b);
-            const fm = psi(wx, wy - m) - L;
-            if (fm * fa > 0) {
-              a = m;
-              fa = fm;
-            } else b = m;
-          }
-          const sx = wx;
-          const sy = wy - 0.5 * (a + b);
-          if (onCurve(k, sx, sy)) continue;
-          const l = follow(sx, sy, L);
-          if (!done.has(k)) done.set(k, []);
-          done.get(k)!.push(l);
-          lines.push(l);
-        }
-      }
-      prev = cur;
-      r = r2;
-    }
-  }
-  return lines;
-}
-
-/**
- * 자기력선 (자석이 있을 때): 자석 N극 둘레에서 출발 → S극 안으로 들어가면 끝. 화면 밖으로 크게 돌아 나가도 큰 걸음으로 끝까지 따라가
- * S극으로 돌아오게 한다. 도선 씨앗은 고리가 닫히면 끝, 다른 고리가 이미 지나간 칸(cell px 격자)이면 건너뛴다.
- * 도선만 있으면 wireLines가 더 정확하다 (고른 간격 · 닫힌 고리).
+ * 자기력선: 자석 N극 둘레에서 출발 → S극 안으로 들어가면 끝, 도선 둘레는 고리가 닫히면 끝.
+ * 도선 씨앗은 다른 도선 고리가 이미 지나간 칸(cell px 격자)이면 건너뛰어 고리 간격을 고르게 한다.
  */
 export function magneticLines(
   f: FieldFn,
@@ -466,11 +224,12 @@ export function magneticLines(
   const gw = Math.max(1, Math.ceil(W / cell));
   const gh = Math.max(1, Math.ceil(Hh / cell));
   const occ = new Uint8Array(gw * gh);
-  const far = 30 * Math.max(W, Hh);
+  const pad = Math.max(W, Hh) * 4;
+  const maxSteps = Math.ceil((8 * (W + Hh)) / h);
+  // 화면 밖에서는 걸음을 키워 멀리 돌아오는 선도 끝까지 따라간다
   const cxm = (x0 + x1) / 2;
   const cym = (y0 + y1) / 2;
-  const maxSteps = Math.ceil((6 * (W + Hh)) / h) + 4000;
-  const hOf = stepFn(bounds, h, new Float64Array(0), 0);
+  const hOf = (x: number, y: number) => h * Math.max(1, Math.max(Math.abs(x - cxm) - W / 2, Math.abs(y - cym) - Hh / 2, 0) / 40);
   const lines: Line[] = [];
   const mark = (buf: Float64Array, m: number) => {
     for (let i = 0; i < m; i++) {
@@ -484,58 +243,48 @@ export function magneticLines(
     const gy = Math.floor((y - y0) / cell);
     return gx >= 0 && gy >= 0 && gx < gw && gy < gh && occ[gy * gw + gx] === 1;
   };
-  const outside = (x: number, y: number) => Math.abs(x - cxm) > far || Math.abs(y - cym) > far;
-  /** 닫힘 판정: 처음 점을 선분이 스치면 */
-  const closer = (sx: number, sy: number) => {
-    let px = sx;
-    let py = sy;
-    let travel = 0;
-    return (x: number, y: number) => {
-      const sl = Math.hypot(x - px, y - py);
-      travel += sl;
-      let hitStart = false;
-      if (travel > 8 * h) {
-        const t = Math.max(0, Math.min(1, ((sx - px) * (x - px) + (sy - py) * (y - py)) / Math.max(1e-12, sl * sl)));
-        hitStart = Math.hypot(px + t * (x - px) - sx, py + t * (y - py) - sy) < Math.max(1.2 * h, 0.6 * sl);
-      }
-      px = x;
-      py = y;
-      return hitStart;
-    };
-  };
+  const outside = (x: number, y: number) => x < x0 - pad || x > x1 + pad || y < y0 - pad || y > y1 + pad;
   for (const s of nSeeds) {
-    const t = traceLine(f, s.x, s.y, 1, hOf, maxSteps, (x, y, st) => outside(x, y) || (st > 3 && inS(x, y)));
-    lines.push({ pts: t.pts, n: t.n, dir: 1 });
+    const buf = new Float64Array(2 * (maxSteps + 2));
+    const m = traceLine(f, s.x, s.y, 1, h, maxSteps, (x, y, st) => outside(x, y) || (st > 3 && inS(x, y)), buf, hOf);
+    lines.push({ pts: buf, n: m, dir: 1 });
   }
-  const loopFrom = (sx: number, sy: number, stopS: boolean): Line => {
-    const close = closer(sx, sy);
-    let closed = false;
-    const fwd = traceLine(f, sx, sy, 1, hOf, maxSteps, (x, y) => {
-      if (close(x, y)) closed = true;
-      return closed || outside(x, y) || (stopS && inS(x, y));
-    });
-    if (closed) return closeAt(fwd, sx, sy);
-    const back = traceLine(f, sx, sy, -1, hOf, maxSteps, (x, y) => outside(x, y));
-    const pts = new Float64Array(2 * (back.n + fwd.n - 1));
-    for (let i = 0; i < back.n; i++) {
-      pts[2 * i] = back.pts[2 * (back.n - 1 - i)]!;
-      pts[2 * i + 1] = back.pts[2 * (back.n - 1 - i) + 1]!;
-    }
-    pts.set(fwd.pts.subarray(2, 2 * fwd.n), 2 * back.n);
-    return { pts, n: back.n + fwd.n - 1, dir: 1 };
-  };
-  // 자유 씨앗 (솔레노이드 속처럼 도선 둘레 씨앗으로 안 잡히는 곳)
+  // 자유 씨앗 (솔레노이드 속처럼 도선 둘레 씨앗으로 안 잡히는 곳): 앞으로 따라가 닫히지 않으면 뒤로도 따라가 잇는다
   for (const s of free) {
     if (taken(s.x, s.y)) continue;
-    const l = loopFrom(s.x, s.y, true);
-    mark(l.pts, l.n);
-    lines.push(l);
+    const fwd = new Float64Array(2 * (maxSteps + 2));
+    let closed = false;
+    const m = traceLine(f, s.x, s.y, 1, h, maxSteps, (x, y, st) => {
+      if (st > 12 && Math.hypot(x - s.x, y - s.y) < h * 0.8) closed = true;
+      return closed || outside(x, y) || inS(x, y);
+    }, fwd, hOf);
+    let pts = fwd;
+    let n = m;
+    if (!closed) {
+      const back = new Float64Array(2 * (maxSteps + 2));
+      const k = traceLine(f, s.x, s.y, -1, h, maxSteps, (x, y) => outside(x, y), back, hOf);
+      pts = new Float64Array(2 * (k + m));
+      for (let i = 0; i < k; i++) {
+        pts[2 * i] = back[2 * (k - 1 - i)]!;
+        pts[2 * i + 1] = back[2 * (k - 1 - i) + 1]!;
+      }
+      pts.set(fwd.subarray(2, 2 * m), 2 * k);
+      n = k + m - 1;
+    }
+    mark(pts, n);
+    lines.push({ pts, n, dir: 1 });
   }
   for (const s of wireSeeds) {
     if (taken(s.x, s.y)) continue;
-    const l = loopFrom(s.x, s.y, true);
-    mark(l.pts, l.n);
-    lines.push(l);
+    const buf = new Float64Array(2 * (maxSteps + 2));
+    const m = traceLine(f, s.x, s.y, 1, h, maxSteps, (x, y, st) => outside(x, y) || inS(x, y) || (st > 12 && Math.hypot(x - s.x, y - s.y) < h * 0.8), buf, hOf);
+    // 닫힌 고리면 끝점을 처음 점에 맞춘다
+    if (m > 12 && Math.hypot(buf[2 * m - 2]! - s.x, buf[2 * m - 1]! - s.y) < h) {
+      buf[2 * m - 2] = s.x;
+      buf[2 * m - 1] = s.y;
+    }
+    mark(buf, m);
+    lines.push({ pts: buf, n: m, dir: 1 });
   }
   return lines;
 }

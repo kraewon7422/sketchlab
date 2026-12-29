@@ -3,10 +3,10 @@ import { Pause, Play, RotateCcw } from "lucide-react";
 import { Slider } from "../../../render/figureKit";
 import { Note, useNotes } from "../../notes";
 import { tr } from "../../../i18n";
-import { bField, contour, electricLines, magneticLines, magnetPoles, wireLines, type FieldFn } from "../engines/b-em";
+import { bField, contour, electricLines, magneticLines, magnetPoles, type FieldFn } from "../engines/b-em";
 import { arrow, bar, fitCanvas, INK, local, MATH, MUTED, NEG, ORANGE, POS, readout, sci, sliders, stage, uiText, useLoop, useSize } from "../engines/b-kit";
 import { fieldAt, inRect, kinetic, loopFlux, newLive, potentialEnergy, stepWorld, syncLoops, type Item, type Live } from "../engines/em-unified";
-import { Btn, Line, Presets, strokeLines, Toggle, type SubProps } from "./b-em-ui";
+import { Btn, Line, Presets, Toggle, type SubProps } from "./b-em-ui";
 
 /**
  * 자유 실험 — 전자기의 모든 것을 한 공간에서. 전하·자유 입자·도선·자석·B 영역·E 영역(평행판)·도선 고리를 함께 놓고,
@@ -301,17 +301,20 @@ export default function Unified({ interactive, st, set }: SubProps<UState>): Rea
     if (st.eLines && srcs.length) {
       const ch = new Float64Array(srcs.length * 3);
       srcs.forEach((q, i) => ch.set([X(q.x), Y(q.y), q.q], i * 3));
-      strokeLines(ctx, electricLines(ch, srcs.length, 5, 10 * sc, [0, 0, w, h], 3), w, h, "rgba(26,26,26,0.5)", 1, 100);
+      const lines = electricLines(ch, srcs.length, 5, 10 * sc, [0, 0, w, h], 3);
+      ctx.strokeStyle = "rgba(26,26,26,0.5)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (const l of lines) {
+        ctx.moveTo(l.pts[0]!, l.pts[1]!);
+        for (let k = 1; k < l.n; k++) ctx.lineTo(l.pts[2 * k]!, l.pts[2 * k + 1]!);
+      }
+      ctx.stroke();
     }
     // 자기력선 (도선·자석 — 종이면 위의 B)
     const wires = items.filter((it): it is Extract<Item, { t: "w" }> => it.t === "w");
     const mags = items.filter((it): it is Extract<Item, { t: "mag" }> => it.t === "mag");
-    if (st.bLines && wires.length && !mags.length) {
-      // 도선만: 흐름 함수 ψ = Σ I ln r 의 등고선 — 고른 간격의 닫힌 고리
-      const WP = new Float64Array(wires.length * 3);
-      wires.forEach((wr, i) => WP.set([X(wr.x), Y(wr.y), -wr.I], i * 3));
-      strokeLines(ctx, wireLines(WP, wires.length, [0, 0, w, h], 2.5, 4.5, 14 * sc), w, h, "rgba(124,58,237,0.55)", 1.1, 110);
-    } else if (st.bLines && wires.length + mags.length) {
+    if (st.bLines && wires.length + mags.length) {
       const WB = new Float64Array(wires.length * 3 + 3);
       wires.forEach((wr, i) => WB.set([X(wr.x) * 1e-3, Y(wr.y) * 1e-3, -wr.I], i * 3));
       const PB = new Float64Array(mags.length * 18 + 6);
@@ -346,7 +349,15 @@ export default function Unified({ interactive, st, set }: SubProps<UState>): Rea
           const pe = -dx * Math.sin(a) + dy * Math.cos(a);
           return al < -MAG_LEN * 0.25 && al > -MAG_LEN / 2 - 2 && Math.abs(pe) < MAG_WID / 2 + 2;
         });
-      strokeLines(ctx, magneticLines(f, nSeeds, wireSeeds, inS, [0, 0, w, h], 2.5, 13), w, h, "rgba(124,58,237,0.55)", 1.1, 110);
+      const lines = magneticLines(f, nSeeds, wireSeeds, inS, [0, 0, w, h], 2.5, 13);
+      ctx.strokeStyle = "rgba(124,58,237,0.55)";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      for (const l of lines) {
+        ctx.moveTo(l.pts[0]!, l.pts[1]!);
+        for (let k = 1; k < l.n; k++) ctx.lineTo(l.pts[2 * k]!, l.pts[2 * k + 1]!);
+      }
+      ctx.stroke();
     }
 
     // 자석
