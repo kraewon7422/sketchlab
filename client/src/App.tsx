@@ -14,6 +14,7 @@ import { penStore, usePen } from "./store/pen";
 import { useLibrary } from "./store/library";
 import { useLayoutMode } from "./ui/layoutMode";
 import { aiConfigured, modelName } from "./ai/settings";
+import { tr } from "./i18n";
 import { ToolRail, type RailTool } from "./ui/ToolRail";
 import { EraserOptions } from "./ui/EraserOptions";
 import { LaserOptions } from "./ui/LaserOptions";
@@ -42,7 +43,7 @@ const AiSettings = lazy(() => import("./ui/AiSettings"));
 
 const penStoreKind = () => penStore.getState().kind;
 
-const NO_MATCH_MESSAGE = "도형이 아니에요 · 손글씨(글자·수식·화학)를 알아보려면 🤖 AI 설정에서 연결해 주세요";
+const noMatchMessage = () => tr("도형이 아니에요 · 손글씨(글자·수식·화학)를 알아보려면 🤖 AI 설정에서 연결해 주세요", "Not a shape · To read handwriting (text, math, chemistry), connect a model in 🤖 AI settings");
 
 export function App(): ReactElement {
   const [tool, setTool] = useState<RailTool>(() => (penStoreKind() === "highlighter" ? "highlighter" : "pen"));
@@ -93,20 +94,20 @@ export function App(): ReactElement {
       if (!groupId) return;
       const outcome = recognizeGroup(groupId);
       if (!outcome.ok && outcome.reason === "highlight-no-match") {
-        if (useAi) showToast("형광펜 자국은 직선·원·사각형 같은 도형만 정리해요");
+        if (useAi) showToast(tr("형광펜 자국은 직선·원·사각형 같은 도형만 정리해요", "Highlighter marks can only be tidied into shapes such as lines, circles and rectangles"));
         return;
       }
       if (outcome.ok || outcome.reason !== "no-match") return;
       // 도형이 아니면 손글씨 — AI에게 (멈춤 스냅은 도형 전용이라 AI로 넘기지 않는다)
       if (!useAi) return;
       if (!aiConfigured()) {
-        showToast(NO_MATCH_MESSAGE);
+        showToast(noMatchMessage());
         return;
       }
-      showToast(`AI가 읽는 중… (${modelName()})`, 120_000);
+      showToast(tr(`AI가 읽는 중… (${modelName()})`, `AI is reading… (${modelName()})`), 120_000);
       void import("./ai/recognize")
         .then((m) => m.recognizeWithAi(groupId))
-        .then((r) => showToast(r.ok ? `${r.label}(으)로 바꿨어요 · 되돌리기로 손글씨 복구` : r.message));
+        .then((r) => showToast(r.ok ? tr(`${r.label}(으)로 바꿨어요 · 되돌리기로 손글씨 복구`, `Converted to ${r.label} · Undo brings the handwriting back`) : r.message));
     },
     [showToast],
   );
@@ -121,17 +122,17 @@ export function App(): ReactElement {
         try {
           if (m.isPdfFile(f)) {
             const { importPdf } = await import("./ui/importPdf");
-            showToast("PDF를 여는 중…", 120_000);
-            const r = await importPdf(f, (done, total) => showToast(`PDF 쪽 넣는 중… ${done}/${total}`, 120_000));
+            showToast(tr("PDF를 여는 중…", "Opening PDF…"), 120_000);
+            const r = await importPdf(f, (done, total) => showToast(tr(`PDF 쪽 넣는 중… ${done}/${total}`, `Adding PDF pages… ${done}/${total}`), 120_000));
             showToast(r);
           } else if (m.isImageFile(f)) {
             await m.insertImageFile(f, at);
-            showToast("사진을 넣었어요 · 끌어서 옮기고 모서리로 크기를 바꿔요");
+            showToast(tr("사진을 넣었어요 · 끌어서 옮기고 모서리로 크기를 바꿔요", "Photo added · Drag to move, use the corners to resize"));
           } else {
-            showToast(`${f.name}: 사진이나 PDF만 넣을 수 있어요`);
+            showToast(tr(`${f.name}: 사진이나 PDF만 넣을 수 있어요`, `${f.name}: only photos and PDFs can be inserted`));
           }
         } catch (e) {
-          showToast(e instanceof Error ? e.message : "파일을 넣지 못했어요");
+          showToast(e instanceof Error ? e.message : tr("파일을 넣지 못했어요", "Couldn't insert the file"));
         }
       }
     },
@@ -314,9 +315,9 @@ function EmptyHint(): ReactElement {
       }}
     >
       <p style={{ margin: 0, color: theme.color.asymptote, fontSize: 15, lineHeight: 1.6 }}>
-        도형을 그리고 ✨를 누르세요
+        {tr("도형을 그리고 ✨를 누르세요", "Draw a shape and tap ✨")}
         <br />
-        <span style={{ fontSize: 13 }}>획 끝에서 펜을 잠깐 멈추면 바로 반듯해져요 · 그래프는 ƒ 버튼</span>
+        <span style={{ fontSize: 13 }}>{tr("획 끝에서 펜을 잠깐 멈추면 바로 반듯해져요 · 그래프는 ƒ 버튼", "Hold the pen still at the end of a stroke to straighten it · Graphs: the ƒ button")}</span>
       </p>
     </div>
   );
@@ -332,7 +333,7 @@ function ZoomReset(): ReactElement | null {
     <button
       type="button"
       onClick={() => viewportStore.getState().reset()}
-      title="원래 위치·크기로"
+      title={tr("원래 위치·크기로", "Back to original position and size")}
       style={{
         position: "absolute",
         left: "50%",
@@ -349,7 +350,7 @@ function ZoomReset(): ReactElement | null {
         cursor: "pointer",
       }}
     >
-      {pct}% · 원래대로
+      {pct}% · {tr("원래대로", "Reset")}
     </button>
   );
 }
@@ -363,8 +364,8 @@ function RecognizeFab({ onRecognize }: { onRecognize: () => void }): ReactElemen
       type="button"
       disabled={!hasGroup}
       onClick={onRecognize}
-      aria-label="정리하기"
-      title={hasGroup ? "정리하기 (Enter)" : "정리할 그룹이 없습니다"}
+      aria-label={tr("정리하기", "Tidy up")}
+      title={hasGroup ? tr("정리하기 (Enter)", "Tidy up (Enter)") : tr("정리할 그룹이 없습니다", "Nothing to tidy")}
       style={{
         position: "absolute",
         right: `calc(${theme.space[4]}px + env(safe-area-inset-right))`,
@@ -478,8 +479,8 @@ function NoteBar(): ReactElement | null {
     >
       <button
         type="button"
-        aria-label="노트 보관함으로"
-        title="노트 보관함으로"
+        aria-label={tr("노트 보관함으로", "Back to library")}
+        title={tr("노트 보관함으로", "Back to library")}
         onClick={() => void back()}
         style={{ width: 36, height: 36, flex: "0 0 auto", display: "grid", placeItems: "center", border: "none", borderRadius: "50%", background: "transparent", color: theme.color.ink, cursor: "pointer" }}
       >
@@ -489,7 +490,7 @@ function NoteBar(): ReactElement | null {
         <input
           autoFocus
           defaultValue={title}
-          aria-label="노트 이름"
+          aria-label={tr("노트 이름", "Note name")}
           maxLength={80}
           onFocus={(e) => e.currentTarget.select()}
           onBlur={(e) => {
@@ -505,17 +506,17 @@ function NoteBar(): ReactElement | null {
       ) : (
         <button
           type="button"
-          title="톡 하면 이름 바꾸기"
+          title={tr("톡 하면 이름 바꾸기", "Tap to rename")}
           onClick={() => setRenaming(true)}
           style={{ minWidth: 0, padding: "0 6px", border: "none", background: "transparent", fontSize: 14, fontWeight: 600, color: theme.color.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", cursor: "text" }}
         >
-          {leaving ? "저장하는 중…" : title}
+          {leaving ? tr("저장하는 중…", "Saving…") : title}
         </button>
       )}
       <button
         type="button"
-        aria-label="노트에서 찾기"
-        title="노트에서 찾기"
+        aria-label={tr("노트에서 찾기", "Find in note")}
+        title={tr("노트에서 찾기", "Find in note")}
         onClick={() => setSearching((s) => !s)}
         style={{ width: 32, height: 32, flex: "0 0 auto", display: "grid", placeItems: "center", border: "none", borderRadius: "50%", background: searching ? theme.color.selection : "transparent", color: searching ? theme.color.accent : theme.color.ink, cursor: "pointer" }}
       >
