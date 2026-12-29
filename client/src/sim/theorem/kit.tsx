@@ -30,9 +30,17 @@ export function useAutoHeight(ref: RefObject<HTMLDivElement | null>, setHeight: 
     if (!el) return;
     const fit = () => setRef.current(Math.ceil(el.offsetHeight));
     fit();
-    const ro = new ResizeObserver(fit);
+    // 다음 프레임에 맞춘다 — 같은 프레임에 높이를 바꾸면 "ResizeObserver loop" 경고가 난다
+    let raf = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(fit);
+    });
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
   }, [ref]);
 }
 
