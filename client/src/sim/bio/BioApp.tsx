@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { Suspense, useEffect, useRef, useState, type ReactElement } from "react";
 import { tr } from "../../i18n";
 import { SimVisible, useOnScreen } from "../physics/ui";
 import { bare, useAutoHeight } from "../theorem/kit";
 import { readState, type SimAppProps } from "../types";
+import { b2Subject, type B2Subject } from "./b2";
 import { CellView } from "./CellView";
 import { CentralView } from "./CentralView";
 import { CodonView } from "./CodonView";
@@ -43,7 +44,62 @@ function load(data: SimAppProps["data"]): BioState {
 
 type Part = Exclude<keyof BioState, "key">;
 
-export default function BioApp({ data, width, interactive, commit, setHeight }: SimAppProps): ReactElement {
+/** 생명과학 상자: B2 주제(대사·사람 몸·생태·진화·인공 생명)는 B2Box, 나머지는 BioMain */
+export default function BioApp(props: SimAppProps): ReactElement {
+  const sub = b2Subject(props.data.preset);
+  return sub ? <B2Box {...props} sub={sub} /> : <BioMain {...props} />;
+}
+
+/**
+ * B2 주제 하나 — 상태 = { key, st } (st는 주제의 defaults 모양). 바깥(Undo·Redo)에서 바뀌면 다시 읽는다.
+ * View는 lazy라 처음 열 때 잠깐 빈칸.
+ */
+function B2Box({ data, width, interactive, commit, setHeight, sub }: SimAppProps & { sub: B2Subject }): ReactElement {
+  const rootRef = useRef<HTMLDivElement>(null);
+  useAutoHeight(rootRef, setHeight);
+  const onScreen = useOnScreen(rootRef);
+  const W = Math.max(300, Math.round(width));
+  const read = (): unknown => {
+    const d = structuredClone(sub.defaults) as Record<string, unknown>;
+    const s = readState<{ st?: Record<string, unknown> }>(data, {}).st;
+    return s && typeof s === "object" ? { ...d, ...s } : d;
+  };
+  const [st, setSt] = useState<unknown>(read);
+  const stRef = useRef(st);
+  stRef.current = st;
+  const savedJson = useRef(data.state ?? "");
+  useEffect(() => {
+    const s = data.state ?? "";
+    if (s === savedJson.current) return;
+    savedJson.current = s;
+    const n = read();
+    stRef.current = n;
+    setSt(n);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data.state]);
+  const set = (patch: Partial<Record<string, unknown>>, done: boolean, label: string) => {
+    const n = { ...(stRef.current as Record<string, unknown>), ...patch };
+    stRef.current = n;
+    setSt(n);
+    if (!done) return;
+    const json = JSON.stringify({ key: sub.key, st: n });
+    if (json === savedJson.current) return;
+    savedJson.current = json;
+    commit({ state: json }, label);
+  };
+  const View = sub.View;
+  return (
+    <div ref={rootRef} style={{ ...bare(interactive), width: W }}>
+      <SimVisible.Provider value={onScreen}>
+        <Suspense fallback={<div style={{ height: 320 }} />}>
+          <View st={st} set={set} W={W} interactive={interactive} />
+        </Suspense>
+      </SimVisible.Provider>
+    </div>
+  );
+}
+
+function BioMain({ data, width, interactive, commit, setHeight }: SimAppProps): ReactElement {
   const rootRef = useRef<HTMLDivElement>(null);
   useAutoHeight(rootRef, setHeight);
   const onScreen = useOnScreen(rootRef);

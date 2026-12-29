@@ -45,3 +45,33 @@ it("생명과학 별칭", () => {
   expect(m("PZT")?.app).toBe("material");
   expect(m("양자")?.app).toBe("physics");
 });
+
+it("생명과학 B2 — 제목(한·영)마다 그 주제 상자, 시트 단추 입력도 그 주제", async () => {
+  const { B2_SUBJECTS } = await import("./bio/b2");
+  for (const b of B2_SUBJECTS) {
+    for (const t of [b.ko, b.en]) {
+      const p = parseSim(t);
+      expect(p?.app, t).toBe("bio");
+      expect(p?.preset, t).toBe(b.key);
+    }
+  }
+  // 시트의 생명과학 단추는 모두 생명과학 상자를 연다
+  const { GROUPS } = await import("../ui/formulaExamples");
+  for (const g of GROUPS.filter((x) => x.field === "bio")) for (const [, input] of g.examples) expect(parseSim(input)?.app, input).toBe("bio");
+});
+
+it("B2 별칭이 다른 앱 이름을 가로채지 않는다", () => {
+  const keep: Array<[string, string, string]> = [
+    ["튜링 기계", "turing", ""],
+    ["DNA 복제", "bio", "replication"],
+    ["시냅스", "bio", "synapse"],
+    ["태양", "astro", "sun"],
+    ["핵융합", "physics", "nuclear/fusion"],
+    ["유체", "physics", "fluid"],
+  ];
+  for (const [t, app, preset] of keep) {
+    const p = parseSim(t);
+    expect(p?.app, t).toBe(app);
+    if (preset) expect(p?.preset, t).toBe(preset);
+  }
+});

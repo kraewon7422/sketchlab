@@ -416,6 +416,9 @@ const RAW: RawGroup[] = [
     examples: [
       ["멘델 교배기", "Mendel's crosses", "멘델 교배기"],
       ["하디–바인베르크·부동", "Hardy–Weinberg & drift", "하디-바인베르크"],
+      ["자연 선택: 회색가지나방", "Natural selection: peppered moth", "자연 선택: 회색가지나방"],
+      ["계통수", "Phylogenetic tree", "계통수"],
+      ["진화하는 생물", "Evolving creatures", "진화하는 생물"],
     ],
   },
   {
@@ -425,6 +428,44 @@ const RAW: RawGroup[] = [
       ["활동 전위", "Action potential", "활동 전위"],
       ["도약 전도", "Saltatory conduction", "도약 전도"],
       ["시냅스", "Synapse", "시냅스"],
+      ["심장 박동 주기", "Cardiac cycle", "심장 박동 주기"],
+      ["산소 해리 곡선", "Oxygen dissociation curve", "산소 해리 곡선"],
+      ["혈당 조절", "Blood glucose control", "혈당 조절"],
+      ["면역 반응과 백신", "Immune response & vaccines", "면역 반응과 백신"],
+      ["감염병 확산 (SIR)", "Epidemic spread (SIR)", "감염병 확산 (SIR)"],
+    ],
+  },
+  {
+    field: "bio",
+    title: ["대사", "Metabolism"],
+    examples: [
+      ["광합성", "Photosynthesis", "광합성"],
+      ["세포 호흡", "Cellular respiration", "세포 호흡"],
+      ["ATP 합성효소", "ATP synthase", "ATP 합성효소"],
+      ["효소 반응 속도", "Enzyme kinetics", "효소 반응 속도"],
+    ],
+  },
+  {
+    field: "bio",
+    title: ["생태", "Ecology"],
+    examples: [
+      ["포식자–피식자", "Predator–prey", "포식자–피식자"],
+      ["개체군 성장 J·S", "Population growth (J & S)", "개체군 성장 J·S"],
+      ["먹이 그물·에너지 피라미드", "Food web & energy pyramid", "먹이 그물과 에너지 피라미드"],
+      ["탄소 순환", "Carbon cycle", "탄소 순환"],
+      ["질소 순환", "Nitrogen cycle", "질소 순환"],
+      ["생태계 천이", "Ecological succession", "생태계 천이"],
+    ],
+  },
+  {
+    field: "bio",
+    title: ["미생물·인공 생명", "Microbes & artificial life"],
+    examples: [
+      ["바이러스 3D", "Viruses in 3D", "바이러스 3D"],
+      ["세균 배양과 항생제", "Bacteria & antibiotic discs", "세균 배양과 항생제"],
+      ["레니아 인공 생명", "Lenia artificial life", "레니아 인공 생명"],
+      ["점균류 길 찾기", "Slime mould maze", "점균류 길 찾기"],
+      ["튜링 패턴", "Turing patterns", "튜링 패턴"],
     ],
   },
 ];

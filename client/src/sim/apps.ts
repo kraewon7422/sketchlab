@@ -1,3 +1,4 @@
+import { B2_SUBJECTS } from "./bio/b2";
 import type { SimData } from "./types";
 
 /**
@@ -156,7 +157,15 @@ export const SIM_PRESETS: SimPreset[] = [
   { app: "bio", preset: "ap", ko: "활동 전위 (호지킨–헉슬리)", en: "Action potential (Hodgkin–Huxley)", w: 600, h: 720, alias: /^(활동\s*전위|막\s*전위|호지킨[-–\s]*헉슬리|뉴런|신경\s*세포|action\s*potential|hodgkin[-–\s]*huxley|neurons?|nerve\s*impulse)$/i },
   { app: "bio", preset: "myelin", ko: "도약 전도 · 말이집", en: "Saltatory conduction · myelin", w: 600, h: 420, alias: /^(도약\s*전도|말이집|수초|랑비에\s*결절|흥분\s*전도|saltatory\s*conduction|myelin(ated\s*axon)?|nodes?\s*of\s*ranvier|nerve\s*conduction)$/i },
   { app: "bio", preset: "synapse", ko: "시냅스", en: "Synapse", w: 600, h: 700, alias: /^(시냅스|흥분\s*전달|신경\s*전달\s*물질|synapses?|synaptic\s*transmission|neurotransmitters?)$/i },
+  // ── 생명과학 B2 (대사 · 사람 몸 · 생태 · 진화 · 인공 생명) — 목록은 bio/b2/index.ts. 별칭은 글 전체가 맞을 때만
+  ...B2_SUBJECTS.map((b): SimPreset => ({ app: "bio", preset: b.key, ko: b.ko, en: b.en, w: 640, h: 720, alias: wholeAlias(b) })),
 ];
+
+/** B2 별칭(글 속 어디든)을 "글 전체가 그 낱말"로 바꾸고, 제목 두 가지도 받는다 */
+function wholeAlias(b: { ko: string; en: string; alias: RegExp }): RegExp {
+  const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`^(?:${b.alias.source}|${esc(b.ko)}|${esc(b.en)})$`, "i");
+}
 
 export function parseSim(input: string): SimPreset | null {
   const t = input.trim();
