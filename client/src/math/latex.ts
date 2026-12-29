@@ -1,6 +1,5 @@
 import { ComputeEngine, compile } from "@cortex-js/compute-engine";
 import { isTrigOnly } from "./axes";
-import { tr } from "../i18n";
 
 /**
  * LaTeX → 그래프로 쓸 수 있는 것 (마스터스펙 v4 §10).
@@ -148,9 +147,9 @@ function numeric(json: Json): number {
 
 export function analyze(input: string): Analysis {
   const latex = normalizeInput(input);
-  if (!latex) return { kind: "error", message: tr("식이 비어 있어요", "The expression is empty"), latex };
+  if (!latex) return { kind: "error", message: "식이 비어 있어요", latex };
   const expr = ce.parse(latex);
-  if (!expr.isValid) return { kind: "error", message: tr("식을 해석하지 못했어요", "Couldn't read this expression"), latex };
+  if (!expr.isValid) return { kind: "error", message: "식을 해석하지 못했어요", latex };
   const json = expr.json as Json;
 
   const asFormula: Analysis = { kind: "formula", latex };

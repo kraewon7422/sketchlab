@@ -1,4 +1,3 @@
-import { tr } from "../i18n";
 /**
  * 신경망 그림 (6단계) — "신경망 3-4-4-2" → 층마다 뉴런을 세로로 세우고 이웃 층끼리 모두 잇는다.
  * 뉴런이 많은 층(9개 이상)은 위 3개 · ⋮ · 아래 3개만 그리고 개수를 적는다.
@@ -22,9 +21,9 @@ export function shownNeurons(n: number): Array<number | null> {
 }
 
 export function layerName(i: number, count: number): string {
-  if (i === 0) return tr("입력층", "Input layer");
-  if (i === count - 1) return tr("출력층", "Output layer");
-  return count > 3 ? tr(`은닉층 ${i}`, `Hidden layer ${i}`) : tr("은닉층", "Hidden layer");
+  if (i === 0) return "입력층";
+  if (i === count - 1) return "출력층";
+  return count > 3 ? `은닉층 ${i}` : "은닉층";
 }
 
 /** 가중치(연결) 수 + 편향 수 = 학습할 값의 수 */

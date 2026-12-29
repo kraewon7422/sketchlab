@@ -21,7 +21,6 @@ import {
   transpose,
   type Matrix,
 } from "./linear";
-import { tr } from "../i18n";
 
 /**
  * 연립일차방정식·행렬 입력 → 페이지 객체 (ƒ 입력과 손글씨 인식이 같이 쓴다).
@@ -45,9 +44,9 @@ export function buildLinear(input: string): LinearBuild | null {
 /** 미리보기 문구 (해석만, 그리지는 않는다) */
 export function describeLinear(input: string): string | null {
   const m = parseMatrixCommand(input);
-  if (m) return m.op === "show" ? tr("행렬 · 행렬식과 계수(rank)", "Matrix · determinant and rank") : tr(`행렬 계산 · ${opName(m.op)}`, `Matrix · ${opName(m.op)}`);
+  if (m) return m.op === "show" ? "행렬 · 행렬식과 계수(rank)" : `행렬 계산 · ${OP_NAMES[m.op]}`;
   const parts = splitSystem(input);
-  return parts ? tr(`연립방정식 · 식 ${parts.length}개 → 정확한 분수로 풀기`, `System of ${parts.length} equations → exact fractions`) : null;
+  return parts ? `연립방정식 · 식 ${parts.length}개 → 정확한 분수로 풀기` : null;
 }
 
 // ─────────────────────────────────────────────────────────── 연립방정식
@@ -83,7 +82,7 @@ function buildSystem(input: string): LinearBuild | null {
       const cy = sol.kind === "unique" ? Math.round(center[1] as number) : 0;
       const half = Math.min(reach, 50);
       return {
-        note: sol.kind === "unique" ? tr(`교점 ${textPoint(sol.values)}`, `Intersection ${textPoint(sol.values)}`) : sol.kind === "none" ? tr("평행 — 해가 없어요", "Parallel — no solution") : tr("두 직선이 겹쳐요 — 해가 무수히 많아요", "The lines coincide — infinitely many solutions"),
+        note: sol.kind === "unique" ? `교점 ${textPoint(sol.values)}` : sol.kind === "none" ? "평행 — 해가 없어요" : "두 직선이 겹쳐요 — 해가 무수히 많아요",
         ir: {
           ...meta(),
           kind: "plot2d",
@@ -105,14 +104,13 @@ function buildSystem(input: string): LinearBuild | null {
   const aug = A.map((row, i) => [...row, b[i] as Frac]);
   const { R } = rref(aug);
   const latex = `\\begin{gathered} ${system} \\\\[4pt] ${texAugmented(aug)} \\;\\sim\\; ${texAugmented(R)} \\\\[4pt] ${solTex} \\end{gathered}`;
-  return { note: sol.kind === "unique" ? tr("해가 하나", "One solution") : sol.kind === "none" ? tr("해가 없어요", "No solution") : tr("해가 무수히 많아요", "Infinitely many solutions"), ir: { ...meta(), kind: "formula", data: { latex, evaluate: false } } };
+  return { note: sol.kind === "unique" ? "해가 하나" : sol.kind === "none" ? "해가 없어요" : "해가 무수히 많아요", ir: { ...meta(), kind: "formula", data: { latex, evaluate: false } } };
 }
 
 // ─────────────────────────────────────────────────────────── 행렬
 
 type Op = "show" | "det" | "inv" | "rref" | "rank" | "T" | "mul";
-const OP_NAMES: Record<Op, [string, string]> = { show: ["행렬", "Matrix"], det: ["행렬식", "Determinant"], inv: ["역행렬", "Inverse"], rref: ["기약 행 사다리꼴", "Reduced row echelon form"], rank: ["계수(rank)", "Rank"], T: ["전치행렬", "Transpose"], mul: ["행렬의 곱", "Matrix product"] };
-const opName = (op: Op): string => tr(...OP_NAMES[op]);
+const OP_NAMES: Record<Op, string> = { show: "행렬", det: "행렬식", inv: "역행렬", rref: "기약 행 사다리꼴", rank: "계수(rank)", T: "전치행렬", mul: "행렬의 곱" };
 
 function parseMatrixCommand(input: string): { op: Op; A: Matrix; B?: Matrix } | null {
   const s = input.trim().replace(/\\cdot|\\times|·/g, "*");
@@ -156,7 +154,7 @@ function buildMatrix(input: string): LinearBuild | null {
         break;
       case "inv": {
         const inv = inverse(A);
-        latex = inv ? `${M}^{-1} = ${texMatrix(inv)}` : tr(`\\det ${M} = 0 \\;\\Rightarrow\\; \\text{역행렬이 없어요}`, `\\det ${M} = 0 \\;\\Rightarrow\\; \\text{no inverse}`);
+        latex = inv ? `${M}^{-1} = ${texMatrix(inv)}` : `\\det ${M} = 0 \\;\\Rightarrow\\; \\text{역행렬이 없어요}`;
         break;
       }
       case "rref":
@@ -173,7 +171,7 @@ function buildMatrix(input: string): LinearBuild | null {
         break;
     }
   } catch (e) {
-    latex = `${M} \\;\\; \\text{${e instanceof Error ? e.message : tr("계산할 수 없어요", "Can't compute this")}}`;
+    latex = `${M} \\;\\; \\text{${e instanceof Error ? e.message : "계산할 수 없어요"}}`;
   }
-  return { note: opName(c.op), ir: { ...meta(), kind: "formula", data: { latex, evaluate: false } } };
+  return { note: OP_NAMES[c.op], ir: { ...meta(), kind: "formula", data: { latex, evaluate: false } } };
 }

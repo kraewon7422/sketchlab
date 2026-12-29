@@ -3,7 +3,6 @@ import { centerlinePath } from "../ink/smoothOutline";
 import { asPoints, cleanTapePath, tapePath, type TapeData, type TapePattern } from "../ink/tape";
 import type { ObjectItem } from "../ink/types";
 import { penOpts } from "./theme";
-import { tr } from "../i18n";
 
 /**
  * 마스킹 테이프 — 객체 층(HTML) 맨 위에 그려서 손글씨·도형·그래프·구조식을 모두 가린다.
@@ -19,7 +18,7 @@ export function TapeObject({ item }: { item: ObjectItem }): ReactElement | null 
   return (
     <div
       data-overlay-id={item.id}
-      aria-label={d.revealed ? tr("벗긴 테이프", "Peeled tape") : tr("테이프", "Tape")}
+      aria-label={d.revealed ? "벗긴 테이프" : "테이프"}
       style={{
         position: "absolute",
         left: x,
@@ -68,7 +67,7 @@ function FreeTape({ item, data: d }: { item: ObjectItem; data: TapeData }): Reac
   return (
     <svg
       data-overlay-id={item.id}
-      aria-label={d.revealed ? tr("벗긴 테이프", "Peeled tape") : tr("테이프", "Tape")}
+      aria-label={d.revealed ? "벗긴 테이프" : "테이프"}
       width={b.maxX - b.minX}
       height={b.maxY - b.minY}
       style={{ position: "absolute", left: b.minX, top: b.minY, overflow: "visible", pointerEvents: "none" }}

@@ -1,4 +1,3 @@
-import { tr } from "../i18n";
 import JSZip from "jszip";
 import { createStore } from "zustand/vanilla";
 import { useStore } from "zustand";
@@ -63,7 +62,7 @@ async function toShape(blob: Blob, invertIfOpaque: "auto" | "white-paints"): Pro
   c.width = S;
   c.height = S;
   const ctx = c.getContext("2d");
-  if (!ctx) throw new Error(tr("그림을 읽지 못했어요", "Couldn't read the image"));
+  if (!ctx) throw new Error("그림을 읽지 못했어요");
   // 가운데에 맞춰 정사각으로
   const k = Math.min(S / bmp.width, S / bmp.height);
   ctx.drawImage(bmp, (S - bmp.width * k) / 2, (S - bmp.height * k) / 2, bmp.width * k, bmp.height * k);
@@ -150,11 +149,11 @@ export async function importBrushFile(file: File): Promise<number> {
       const label = dir.replace(/\/$/, "").split("/").pop() || (folders.size > 1 ? `${base} ${k}` : base);
       found.push(fromShape(folders.size > 1 && label.length > 20 ? `${base} ${k}` : label, shape, grain));
     }
-    if (found.length === 0) throw new Error(tr("이 파일에서 브러시 모양(Shape.png)을 찾지 못했어요", "No brush shape (Shape.png) found in this file"));
+    if (found.length === 0) throw new Error("이 파일에서 브러시 모양(Shape.png)을 찾지 못했어요");
   } else if (lower.endsWith(".abr")) {
-    throw new Error(tr("포토샵 브러시(.abr)는 아직 못 읽어요 — 브러시 모양 PNG나 Procreate 브러시(.brush)를 넣어 주세요", "Photoshop brushes (.abr) aren't supported yet — add a brush shape PNG or a Procreate brush (.brush)"));
+    throw new Error("포토샵 브러시(.abr)는 아직 못 읽어요 — 브러시 모양 PNG나 Procreate 브러시(.brush)를 넣어 주세요");
   } else {
-    throw new Error(tr("PNG·JPG 그림이나 Procreate 브러시(.brush · .brushset)를 넣어 주세요", "Add a PNG or JPG image, or a Procreate brush (.brush · .brushset)"));
+    throw new Error("PNG·JPG 그림이나 Procreate 브러시(.brush · .brushset)를 넣어 주세요");
   }
   save([...brushStore.getState().custom, ...found].slice(-MAX));
   return found.length;

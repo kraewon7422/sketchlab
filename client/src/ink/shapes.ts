@@ -1,4 +1,3 @@
-import { tr } from "../i18n";
 import type { Shape2DData } from "@sketchlab/shared";
 
 /**
@@ -9,13 +8,13 @@ import type { Shape2DData } from "@sketchlab/shared";
  */
 export type ShapeKind = "line" | "arrow" | "rect" | "ellipse" | "triangle" | "axes";
 
-export const shapeKinds = (): Array<[ShapeKind, string]> => [
-  ["line", tr("직선", "Line")],
-  ["arrow", tr("화살표", "Arrow")],
-  ["rect", tr("사각형", "Rectangle")],
-  ["ellipse", tr("원·타원", "Ellipse")],
-  ["triangle", tr("삼각형", "Triangle")],
-  ["axes", tr("좌표축", "Axes")],
+export const SHAPE_KINDS: Array<[ShapeKind, string]> = [
+  ["line", "직선"],
+  ["arrow", "화살표"],
+  ["rect", "사각형"],
+  ["ellipse", "원·타원"],
+  ["triangle", "삼각형"],
+  ["axes", "좌표축"],
 ];
 
 type V = [number, number];

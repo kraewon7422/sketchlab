@@ -1,4 +1,3 @@
-import { tr } from "../i18n";
 /**
  * 위상수학 (6단계) — 도넛 ↔ 머그잔 연속 변형. "구멍이 하나"라는 성질은 그대로인 채 모양만 바뀐다.
  *
@@ -158,7 +157,7 @@ export function renderSdf(sdf: (p: V) => number, view: View3, w: number, h: numb
 
 /** 이 단계의 이름 (그림 아래 글) */
 export function stageName(t: number): string {
-  if (t < 0.08) return tr("도넛 (구멍 1개)", "Donut (1 hole)");
-  if (t > 0.92) return tr("머그잔 (손잡이 구멍 1개)", "Mug (1 hole in the handle)");
-  return tr("늘이고 구부리는 중 — 찢거나 붙이지 않는다", "Stretching and bending — no tearing or gluing");
+  if (t < 0.08) return "도넛 (구멍 1개)";
+  if (t > 0.92) return "머그잔 (손잡이 구멍 1개)";
+  return "늘이고 구부리는 중 — 찢거나 붙이지 않는다";
 }

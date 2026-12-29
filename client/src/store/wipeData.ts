@@ -1,6 +1,5 @@
 import { disconnectDrive, validToken, wipeDriveAppFolder } from "../sync/drive";
 import { deleteDatabase } from "./db";
-import { tr } from "../i18n";
 
 /**
  * "내 데이터 모두 지우기" — 앱 마켓(구글 플레이·앱 스토어)이 요구하는 데이터 삭제.
@@ -19,7 +18,7 @@ export async function deleteAllData(opts: { drive: boolean }, store: Storage | n
   let driveFiles = 0;
   if (opts.drive) {
     const token = validToken();
-    if (!token) throw new Error(tr("Drive 연결이 만료됐어요 · 다시 연결한 뒤 지워 주세요", "Your Drive connection expired · Reconnect, then try again"));
+    if (!token) throw new Error("Drive 연결이 만료됐어요 · 다시 연결한 뒤 지워 주세요");
     driveFiles = await wipeDriveAppFolder(token);
   }
   // 출입증을 Google에 돌려주고 연결 정보도 지운다

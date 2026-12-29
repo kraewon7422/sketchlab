@@ -1,7 +1,6 @@
 import katex from "katex";
 import { Pause, Play, RotateCcw, StepForward } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type ReactElement, type ReactNode } from "react";
-import { tr } from "../i18n";
 import type { ObjectItem } from "../ink/types";
 import { det2, det3, det3Expansion, euclidFigure, GD_FUNCTIONS, gdPath, ORBITALS, orbitalMesh } from "../math/science";
 import { rotate, type View3 } from "../solid/project";
@@ -84,7 +83,7 @@ function GradientDescent({ item, ir, interactive, W }: Props) {
   const stop = () => {
     if (timer.current) clearInterval(timer.current);
     timer.current = null;
-    if (live !== null) setP({ steps: live }, tr("경사하강 재생", "Run gradient descent"));
+    if (live !== null) setP({ steps: live }, "경사하강 재생");
     setLive(null);
   };
   const play = () => {
@@ -98,7 +97,7 @@ function GradientDescent({ item, ir, interactive, W }: Props) {
       if (k >= saved + 150 || r.status === "converged" || r.status === "diverged") {
         if (timer.current) clearInterval(timer.current);
         timer.current = null;
-        setP({ steps: k }, tr("경사하강 재생", "Run gradient descent"));
+        setP({ steps: k }, "경사하강 재생");
         setLive(null);
       }
     }, 120);
@@ -144,21 +143,21 @@ function GradientDescent({ item, ir, interactive, W }: Props) {
     const p = ptr(e, W, H);
     const x = Math.round(Math.min(vx1, Math.max(vx0, toX(p.x))) * 20) / 20;
     const y = fn.dim === 2 ? Math.round(Math.min(vy1, Math.max(vy0, toY(p.y))) * 20) / 20 : 0;
-    slide((x0) => ({ p: { ...x0.p, x0: x, y0: y, steps: 0 } }), done, tr("시작점", "Start point"));
+    slide((x0) => ({ p: { ...x0.p, x0: x, y0: y, steps: 0 } }), done, "시작점");
   };
   const climbing = steps > 0 && res.status !== "diverged" && fn.f(last[0], last[1]) > fn.f(start[0], start[1]) * 1.5 + 1e-9;
   const status =
     climbing
-      ? tr("↗ 값이 오히려 커지고 있어요 — 학습률이 너무 커요", "↗ The value is going up — the learning rate is too high")
+      ? "↗ 값이 오히려 커지고 있어요 — 학습률이 너무 커요"
       : res.status === "converged"
-      ? tr("✓ 최솟값에 도착 (기울기 ≈ 0)", "✓ Reached a minimum (gradient ≈ 0)")
+      ? "✓ 최솟값에 도착 (기울기 ≈ 0)"
       : res.status === "oscillating"
-        ? tr("↔ 골짜기를 넘나들며 튕겨요 — 학습률을 줄여 보세요", "↔ Bouncing across the valley — try a lower learning rate")
+        ? "↔ 골짜기를 넘나들며 튕겨요 — 학습률을 줄여 보세요"
         : res.status === "diverged"
-          ? tr("✗ 발산 — 학습률이 너무 커서 값이 터졌어요", "✗ Diverged — the learning rate is too high and the value blew up")
+          ? "✗ 발산 — 학습률이 너무 커서 값이 터졌어요"
           : steps === 0
-            ? tr("▶ 한 걸음 / 재생을 눌러 보세요", "▶ Press Step or Play")
-            : tr("↘ 내려가는 중", "↘ Descending");
+            ? "▶ 한 걸음 / 재생을 눌러 보세요"
+            : "↘ 내려가는 중";
   const g = fn.grad(last[0], last[1]);
 
   return (
@@ -189,7 +188,7 @@ function GradientDescent({ item, ir, interactive, W }: Props) {
         )}
         {fn.minima.map(([mx, my], i) => (
           <text key={i} x={X(mx)} y={(fn.dim === 1 ? Y(fn.f(mx, 0)) : Y(my)) + 16} textAnchor="middle" fontSize={11} fill="#3E9B6B">
-            {tr("최소", "min")}
+            최소
           </text>
         ))}
         <polyline points={pathPts.map((p) => p.map((v) => v.toFixed(1)).join(",")).join(" ")} fill="none" stroke="#E2733F" strokeWidth={1.8} strokeDasharray={fn.dim === 1 ? "4 3" : undefined} />
@@ -203,7 +202,7 @@ function GradientDescent({ item, ir, interactive, W }: Props) {
       </svg>
       <div style={info}>
         <div>
-          {tr("걸음", "Step")} {steps} · x = {num(last[0], 3)}
+          걸음 {steps} · x = {num(last[0], 3)}
           {fn.dim === 2 && <> · y = {num(last[1], 3)}</>} · f = {num(fn.f(last[0], last[1]), 4)} · |∇f| = {num(Math.hypot(g[0], g[1]), 3)}
         </div>
         <div style={{ color: res.status === "diverged" || climbing ? "#C0392B" : res.status === "converged" ? "#2E7D4F" : theme.color.asymptote }}>{status}</div>
@@ -212,25 +211,25 @@ function GradientDescent({ item, ir, interactive, W }: Props) {
         <div data-export-skip style={{ ...row, display: "grid", gap: 6 }}>
           <div style={row}>
             {GD_FUNCTIONS.map((f, i) => (
-              <button key={f.name} type="button" style={chip(i === fnIdx)} onClick={() => setP({ fn: i, x0: f.start[0], y0: f.start[1], steps: 0, lr: GD_LR[i] ?? 0.05, mom: 0 }, tr("함수", "Function"))}>
-                {["x²", tr("두 골짜기", "Two valleys"), tr("길쭉한 그릇", "Narrow bowl"), tr("로젠브록", "Rosenbrock")][i]}
+              <button key={f.name} type="button" style={chip(i === fnIdx)} onClick={() => setP({ fn: i, x0: f.start[0], y0: f.start[1], steps: 0, lr: GD_LR[i] ?? 0.05, mom: 0 }, "함수")}>
+                {["x²", "두 골짜기", "길쭉한 그릇", "로젠브록"][i]}
               </button>
             ))}
           </div>
-          <Slider label="η" name={tr("학습률 η", "Learning rate η")} value={lr} min={0.001} max={1.2} step={0.001} show={lr.toFixed(3)} onSlide={(v, done) => slide((x) => ({ p: { ...x.p, lr: v, steps: x.p?.steps ?? 0 } }), done, tr("학습률", "Learning rate"))} />
-          <Slider label="μ" name={tr("모멘텀 μ", "Momentum μ")} value={mom} min={0} max={0.95} step={0.05} show={mom.toFixed(2)} onSlide={(v, done) => slide((x) => ({ p: { ...x.p, mom: v } }), done, tr("모멘텀", "Momentum"))} />
+          <Slider label="η" name="학습률 η" value={lr} min={0.001} max={1.2} step={0.001} show={lr.toFixed(3)} onSlide={(v, done) => slide((x) => ({ p: { ...x.p, lr: v, steps: x.p?.steps ?? 0 } }), done, "학습률")} />
+          <Slider label="μ" name="모멘텀 μ" value={mom} min={0} max={0.95} step={0.05} show={mom.toFixed(2)} onSlide={(v, done) => slide((x) => ({ p: { ...x.p, mom: v } }), done, "모멘텀")} />
           <div style={row}>
-            <button type="button" style={btn} onClick={() => setP({ steps: steps + 1 }, tr("한 걸음", "Step"))}>
-              <StepForward size={14} /> {tr("한 걸음", "Step")}
+            <button type="button" style={btn} onClick={() => setP({ steps: steps + 1 }, "한 걸음")}>
+              <StepForward size={14} /> 한 걸음
             </button>
             <button type="button" style={onBtn} onClick={play}>
-              {live !== null ? <Pause size={14} /> : <Play size={14} />} {live !== null ? tr("멈추기", "Pause") : tr("재생", "Play")}
+              {live !== null ? <Pause size={14} /> : <Play size={14} />} {live !== null ? "멈추기" : "재생"}
             </button>
-            <button type="button" style={btn} onClick={() => setP({ steps: 0 }, tr("처음으로", "Reset"))}>
-              <RotateCcw size={14} /> {tr("처음으로", "Reset")}
+            <button type="button" style={btn} onClick={() => setP({ steps: 0 }, "처음으로")}>
+              <RotateCcw size={14} /> 처음으로
             </button>
           </div>
-          <div style={{ textAlign: "center", fontSize: 12, color: theme.color.asymptote }}>{tr("그림을 눌러 끌면 시작점이 바뀌어요", "Drag on the plot to move the start point")}</div>
+          <div style={{ textAlign: "center", fontSize: 12, color: theme.color.asymptote }}>그림을 눌러 끌면 시작점이 바뀌어요</div>
         </div>
       )}
     </>
@@ -306,13 +305,13 @@ function OrbitalView({ item, ir, interactive, W }: Props) {
         </text>
       </Turn>
       <div style={info}>
-        {tr(`l = ${l} (${LETTERS[l]}) · 같은 l에 ${group.length}개 · 마디면(Y = 0) ${l}개 · 파랑 + / 주황 −`, `l = ${l} (${LETTERS[l]}) · ${group.length} with this l · ${l} nodal plane${l === 1 ? "" : "s"} (Y = 0) · blue + / orange −`)}
+        l = {l} ({LETTERS[l]}) · 같은 l에 {group.length}개 · 마디면(Y = 0) {l}개 · 파랑 + / 주황 −
       </div>
       {interactive && (
         <div data-export-skip style={{ ...row, display: "grid", gap: 6 }}>
           <div style={row}>
             {LETTERS.map((ch, i) => (
-              <button key={ch} type="button" style={chip(i === l)} onClick={() => commit({ p: { ...d.p, l: i, m: 0 } }, tr("오비탈", "Orbital"))}>
+              <button key={ch} type="button" style={chip(i === l)} onClick={() => commit({ p: { ...d.p, l: i, m: 0 } }, "오비탈")}>
                 {ch}
               </button>
             ))}
@@ -320,13 +319,13 @@ function OrbitalView({ item, ir, interactive, W }: Props) {
           {group.length > 1 && (
             <div style={row}>
               {group.map((g, i) => (
-                <button key={g.name} type="button" style={chip(i === m)} onClick={() => commit({ p: { ...d.p, l, m: i } }, tr("오비탈", "Orbital"))}>
+                <button key={g.name} type="button" style={chip(i === m)} onClick={() => commit({ p: { ...d.p, l, m: i } }, "오비탈")}>
                   {g.name}
                 </button>
               ))}
             </div>
           )}
-          <div style={{ textAlign: "center", fontSize: 12, color: theme.color.asymptote }}>{tr("드래그해서 돌리기", "Drag to rotate")}</div>
+          <div style={{ textAlign: "center", fontSize: 12, color: theme.color.asymptote }}>드래그해서 돌리기</div>
         </div>
       )}
     </>
@@ -342,14 +341,14 @@ const norm = (a: V3): V3 => {
 
 // ─────────────────────────────────────────────────────────── 전자기파
 
-/** 대표 파장 (실제 값) — 이름(한·영) · 단추용 짧은 이름(한·영) · λ(m) */
-const BANDS: Array<[string, string, string, string, number]> = [
-  ["전파 (라디오)", "Radio waves", "전파", "Radio", 1],
-  ["마이크로파", "Microwaves", "마이크로파", "Microwave", 0.01],
-  ["적외선", "Infrared", "적외선", "Infrared", 1e-5],
-  ["가시광선 (초록)", "Visible light (green)", "가시광선", "Visible", 5.2e-7],
-  ["자외선", "Ultraviolet", "자외선", "UV", 1e-7],
-  ["X선", "X-rays", "X선", "X-ray", 1e-9],
+/** 대표 파장 (실제 값) — 이름 · λ(m) */
+const BANDS: Array<[string, number]> = [
+  ["전파 (라디오)", 1],
+  ["마이크로파", 0.01],
+  ["적외선", 1e-5],
+  ["가시광선 (초록)", 5.2e-7],
+  ["자외선", 1e-7],
+  ["X선", 1e-9],
 ];
 const sci = (v: number) => {
   const e = Math.floor(Math.log10(v));
@@ -393,8 +392,7 @@ function EmWave({ item, ir, interactive, W }: Props) {
   const b = xs.map((x) => [x, 0, amp * Math.sin(k * x - phase)] as V3);
   const line = (pts: V3[]) => `M${pts.map((p) => P(p).map((v) => v.toFixed(1)).join(",")).join("L")}`;
   const stems = (pts: V3[]) => pts.filter((_, i) => i % 5 === 0).map((p) => `M${P([p[0], 0, 0]).join(",")}L${P(p).join(",")}`).join("");
-  const [bko, ben, , , blam] = BANDS[band] as (typeof BANDS)[number];
-  const bname = tr(bko, ben);
+  const [bname, blam] = BANDS[band] as [string, number];
   const c = 2.998e8;
   const a0 = P([-1.75, 0, 0]);
   const a1 = P([1.85, 0, 0]);
@@ -423,25 +421,25 @@ function EmWave({ item, ir, interactive, W }: Props) {
         <div>
           {bname}: λ = {sci(blam)} m → f = c/λ = {sci(c / blam)} Hz
         </div>
-        <div style={{ color: theme.color.asymptote }}>{tr("E ⊥ B ⊥ 진행 방향 · E와 B는 같은 위상 · 진공에서 c ≈ 3.0×10⁸ m/s", "E ⊥ B ⊥ direction of travel · E and B in phase · c ≈ 3.0×10⁸ m/s in vacuum")}</div>
+        <div style={{ color: theme.color.asymptote }}>E ⊥ B ⊥ 진행 방향 · E와 B는 같은 위상 · 진공에서 c ≈ 3.0×10⁸ m/s</div>
       </div>
       {interactive && (
         <div data-export-skip style={{ ...row, display: "grid", gap: 6 }}>
-          <Slider label="λ" name={tr("파장 λ", "Wavelength λ")} value={lam} min={0.6} max={3.2} step={0.05} show={lam.toFixed(2)} onSlide={(v, done) => slide((x) => ({ p: { ...x.p, lam: v } }), done, tr("파장", "Wavelength"))} />
-          <Slider label="A" name={tr("진폭", "Amplitude")} value={amp} min={0.2} max={1} step={0.05} show={amp.toFixed(2)} onSlide={(v, done) => slide((x) => ({ p: { ...x.p, amp: v } }), done, tr("진폭", "Amplitude"))} />
+          <Slider label="λ" name="파장 λ" value={lam} min={0.6} max={3.2} step={0.05} show={lam.toFixed(2)} onSlide={(v, done) => slide((x) => ({ p: { ...x.p, lam: v } }), done, "파장")} />
+          <Slider label="A" name="진폭" value={amp} min={0.2} max={1} step={0.05} show={amp.toFixed(2)} onSlide={(v, done) => slide((x) => ({ p: { ...x.p, amp: v } }), done, "진폭")} />
           <div style={row}>
             <button type="button" style={onBtn} onClick={() => setPlaying((p) => !p)}>
-              {playing ? <Pause size={14} /> : <Play size={14} />} {playing ? tr("멈추기", "Pause") : tr("진행", "Play")}
+              {playing ? <Pause size={14} /> : <Play size={14} />} {playing ? "멈추기" : "진행"}
             </button>
           </div>
           <div style={row}>
-            {BANDS.map(([key, , sko, sen], i) => (
-              <button key={key} type="button" style={chip(i === band)} onClick={() => commit({ p: { ...d.p, band: i, lam: [3, 2.6, 2.1, 1.6, 1.2, 0.7][i] as number } }, tr("전자기파 종류", "EM band"))}>
-                {tr(sko, sen)}
+            {BANDS.map(([name], i) => (
+              <button key={name} type="button" style={chip(i === band)} onClick={() => commit({ p: { ...d.p, band: i, lam: [3, 2.6, 2.1, 1.6, 1.2, 0.7][i] as number } }, "전자기파 종류")}>
+                {name.replace(/ \(.+\)/, "")}
               </button>
             ))}
           </div>
-          <div style={{ textAlign: "center", fontSize: 12, color: theme.color.asymptote }}>{tr("드래그해서 돌리기 · 그림의 파장은 보기 좋게 줄인 것", "Drag to rotate · wavelength in the picture is not to scale")}</div>
+          <div style={{ textAlign: "center", fontSize: 12, color: theme.color.asymptote }}>드래그해서 돌리기 · 그림의 파장은 보기 좋게 줄인 것</div>
         </div>
       )}
     </>
@@ -472,7 +470,7 @@ function Determinant({ item, ir, interactive, W }: Props) {
       step={1}
       onChange={(ev) => {
         const v = Number(ev.target.value);
-        if (Number.isFinite(v)) commit({ p: { ...d.p, [key]: v } }, tr("행렬 값", "Matrix entry"));
+        if (Number.isFinite(v)) commit({ p: { ...d.p, [key]: v } }, "행렬 값");
       }}
       style={{ width: 46, height: 30, textAlign: "center", border: `1px solid ${theme.color.sub}`, borderRadius: 6, fontSize: 14, fontFamily: MONO, pointerEvents: interactive ? "auto" : "none", background: theme.color.bg, color: theme.color.ink }}
     />
@@ -489,14 +487,14 @@ function Determinant({ item, ir, interactive, W }: Props) {
         <Parallelepiped item={item} ir={ir} interactive={interactive} W={W} m={m3} />
         <div style={info}>
           <div dangerouslySetInnerHTML={{ __html: tex }} />
-          <div style={{ color: theme.color.asymptote }}>{tr("세 열벡터가 만드는 평행육면체의 부피 = |det A| = ", "Volume of the parallelepiped spanned by the three columns = |det A| = ")}{Math.abs(det)}{det < 0 ? tr(" (방향이 뒤집힘)", " (orientation flipped)") : det === 0 ? tr(" — 납작해져 부피 0 (역행렬 없음)", " — flattened to zero volume (no inverse)") : ""}</div>
+          <div style={{ color: theme.color.asymptote }}>세 열벡터가 만드는 평행육면체의 부피 = |det A| = {Math.abs(det)}{det < 0 ? " (방향이 뒤집힘)" : det === 0 ? " — 납작해져 부피 0 (역행렬 없음)" : ""}</div>
         </div>
         {interactive && (
           <div data-export-skip style={{ ...row, display: "grid", gap: 8, justifyItems: "center" }}>
-            {bracket(m3.map((v, i) => cell(`m${i}`, v, tr(`${Math.floor(i / 3) + 1}행 ${(i % 3) + 1}열`, `Row ${Math.floor(i / 3) + 1}, column ${(i % 3) + 1}`))), 3)}
+            {bracket(m3.map((v, i) => cell(`m${i}`, v, `${Math.floor(i / 3) + 1}행 ${(i % 3) + 1}열`)), 3)}
             <div style={row}>
               <button type="button" style={btn} onClick={() => commit({ p: { ...d.p, n: 2 } }, "2×2")}>
-                {tr("2×2로", "To 2×2")}
+                2×2로
               </button>
             </div>
           </div>
@@ -528,7 +526,7 @@ function Determinant({ item, ir, interactive, W }: Props) {
     const sx2 = Math.round(w.x * 2) / 2;
     const sy2 = Math.round(w.y * 2) / 2;
     const which = drag.current;
-    slide((x) => ({ p: { ...x.p, ...(which === "u" ? { a: sx2, c: sy2 } : { b: sx2, d: sy2 }) } }), done, tr("열벡터 끌기", "Drag column vector"));
+    slide((x) => ({ p: { ...x.p, ...(which === "u" ? { a: sx2, c: sy2 } : { b: sx2, d: sy2 }) } }), done, "열벡터 끌기");
     if (done) drag.current = null;
   };
   const ticks: number[] = [];
@@ -596,21 +594,21 @@ function Determinant({ item, ir, interactive, W }: Props) {
       <div style={info}>
         <div dangerouslySetInnerHTML={{ __html: tex }} />
         <div style={{ color: theme.color.asymptote }}>
-          {det === 0 ? tr("납작해져 넓이 0 — 역행렬이 없어요", "Flattened to zero area — no inverse") : tr(`넓이 1인 정사각형 → 넓이 ${Math.abs(det)}${det < 0 ? " (뒤집힘: 방향이 반대)" : ""}`, `Unit square → area ${Math.abs(det)}${det < 0 ? " (flipped: orientation reversed)" : ""}`)}
+          {det === 0 ? "납작해져 넓이 0 — 역행렬이 없어요" : `넓이 1인 정사각형 → 넓이 ${Math.abs(det)}${det < 0 ? " (뒤집힘: 방향이 반대)" : ""}`}
         </div>
       </div>
       {interactive && (
         <div data-export-skip style={{ ...row, display: "grid", gap: 8, justifyItems: "center" }}>
           {bracket(
-            [cell("a", a, tr("1행 1열", "Row 1, column 1")), cell("b", b, tr("1행 2열", "Row 1, column 2")), cell("c", c, tr("2행 1열", "Row 2, column 1")), cell("d", e, tr("2행 2열", "Row 2, column 2"))],
+            [cell("a", a, "1행 1열"), cell("b", b, "1행 2열"), cell("c", c, "2행 1열"), cell("d", e, "2행 2열")],
             2,
           )}
           <div style={row}>
             <button type="button" style={btn} onClick={() => commit({ p: { ...d.p, n: 3 } }, "3×3")}>
-              {tr("3×3으로", "To 3×3")}
+              3×3으로
             </button>
           </div>
-          <div style={{ textAlign: "center", fontSize: 12, color: theme.color.asymptote }}>{tr("파랑·주황 점을 끌면 열벡터가 바뀌어요", "Drag the blue and orange dots to change the columns")}</div>
+          <div style={{ textAlign: "center", fontSize: 12, color: theme.color.asymptote }}>파랑·주황 점을 끌면 열벡터가 바뀌어요</div>
         </div>
       )}
     </>
@@ -667,14 +665,13 @@ function Parallelepiped({ item, ir, interactive, W, m }: Props & { m: number[] }
 
 // ─────────────────────────────────────────────────────────── 유클리드의 증명
 
-/** 단계 설명 (한·영) — 그릴 때 tr로 고른다 */
-const EUCLID_STEPS: Array<[string, string]> = [
-  ["직각삼각형의 세 변 위에 정사각형을 그려요. 넓이가 a², b², c²", "Draw a square on each side of the right triangle. Their areas are a², b², c²"],
-  ["직각 꼭짓점 C에서 빗변에 수선을 내려 큰 정사각형을 두 직사각형으로 나눠요", "Drop a perpendicular from the right-angle vertex C to the hypotenuse, splitting the big square into two rectangles"],
-  ["삼각형 ABF와 CBE는 합동 (BA = BE, BF = BC, 끼인각 ∠ABF = ∠CBE = 90° + ∠B) — SAS", "Triangles ABF and CBE are congruent (BA = BE, BF = BC, included angle ∠ABF = ∠CBE = 90° + ∠B) — SAS"],
-  ["삼각형 ABF = 정사각형 BCGF의 절반, 삼각형 CBE = 오른쪽 직사각형의 절반 → 정사각형 a² = 오른쪽 직사각형", "Triangle ABF is half of square BCGF, and triangle CBE is half of the right rectangle → square a² = right rectangle"],
-  ["같은 방법으로 왼쪽: 정사각형 b² = 왼쪽 직사각형", "Same on the left: square b² = left rectangle"],
-  ["두 직사각형을 합치면 큰 정사각형 → a² + b² = c²", "Together the two rectangles make the big square → a² + b² = c²"],
+const EUCLID_STEPS = [
+  "직각삼각형의 세 변 위에 정사각형을 그려요. 넓이가 a², b², c²",
+  "직각 꼭짓점 C에서 빗변에 수선을 내려 큰 정사각형을 두 직사각형으로 나눠요",
+  "삼각형 ABF와 CBE는 합동 (BA = BE, BF = BC, 끼인각 ∠ABF = ∠CBE = 90° + ∠B) — SAS",
+  "삼각형 ABF = 정사각형 BCGF의 절반, 삼각형 CBE = 오른쪽 직사각형의 절반 → 정사각형 a² = 오른쪽 직사각형",
+  "같은 방법으로 왼쪽: 정사각형 b² = 왼쪽 직사각형",
+  "두 직사각형을 합치면 큰 정사각형 → a² + b² = c²",
 ];
 
 function Euclid({ item, ir, interactive, W }: Props) {
@@ -696,7 +693,7 @@ function Euclid({ item, ir, interactive, W }: Props) {
     const mx = (p.x - W / 2) / s;
     const my = (H * 0.56 - p.y) / s;
     const ang = Math.min(Math.PI - 0.3, Math.max(0.3, Math.atan2(Math.max(0.05, my), mx)));
-    slide(() => ({ t: ang }), done, tr("직각 꼭짓점", "Right-angle vertex"));
+    slide(() => ({ t: ang }), done, "직각 꼭짓점");
   };
   const label = (p: [number, number], text: string, dx = 0, dy = 0) => (
     <text x={X(p[0]) + dx} y={Y(p[1]) + dy} fontSize={13} fontFamily={MONO} fontStyle="italic" fill={theme.color.ink} textAnchor="middle" dominantBaseline="central">
@@ -788,7 +785,7 @@ function Euclid({ item, ir, interactive, W }: Props) {
       </svg>
       <div style={info}>
         <div>
-          <b>{step + 1}/6</b> {tr(...(EUCLID_STEPS[step] as [string, string]))}
+          <b>{step + 1}/6</b> {EUCLID_STEPS[step]}
         </div>
         {step === 5 && (
           <div style={{ color: "#2E7D4F" }}>
@@ -798,13 +795,13 @@ function Euclid({ item, ir, interactive, W }: Props) {
       </div>
       {interactive && (
         <div data-export-skip style={row}>
-          <button type="button" style={btn} disabled={step === 0} onClick={() => commit({ n: step - 1 }, tr("이전 단계", "Previous step"))}>
-            {tr("◀ 이전", "◀ Back")}
+          <button type="button" style={btn} disabled={step === 0} onClick={() => commit({ n: step - 1 }, "이전 단계")}>
+            ◀ 이전
           </button>
-          <button type="button" style={onBtn} disabled={step === EUCLID_STEPS.length - 1} onClick={() => commit({ n: step + 1 }, tr("다음 단계", "Next step"))}>
-            {tr("다음 ▶", "Next ▶")}
+          <button type="button" style={onBtn} disabled={step === EUCLID_STEPS.length - 1} onClick={() => commit({ n: step + 1 }, "다음 단계")}>
+            다음 ▶
           </button>
-          <span style={{ fontSize: 12, color: theme.color.asymptote }}>{tr("C를 끌어 모양을 바꿔도 늘 성립", "Drag C — it holds for any shape")}</span>
+          <span style={{ fontSize: 12, color: theme.color.asymptote }}>C를 끌어 모양을 바꿔도 늘 성립</span>
         </div>
       )}
     </>

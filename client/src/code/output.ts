@@ -9,16 +9,6 @@ import type { CodeOutput } from "@sketchlab/shared";
 const TEXT_MAX = 19_900;
 const ITEMS_MAX = 60;
 
-/**
- * 작업자(Worker) 안에는 localStorage가 없어 i18n이 언어를 모른다 — 화면 쪽(kernel.ts)이 보낸 언어로 고른다.
- * 화면 쪽에서 쓸 때는 i18n의 tr()을 쓴다.
- */
-let workerLang: "ko" | "en" = "ko";
-export function setWorkerLang(lang: unknown): void {
-  if (lang === "ko" || lang === "en") workerLang = lang;
-}
-export const wtr = (ko: string, en: string): string => (workerLang === "en" ? en : ko);
-
 export class Collector {
   readonly items: CodeOutput[] = [];
   private textLen = 0;
@@ -26,7 +16,7 @@ export class Collector {
 
   text(s: string, error = false): void {
     if (this.textLen >= TEXT_MAX) {
-      if (!this.cut) this.push({ t: "text", text: wtr("… (결과가 너무 길어 생략했어요)", "… (output too long, cut off)") });
+      if (!this.cut) this.push({ t: "text", text: "… (결과가 너무 길어 생략했어요)" });
       this.cut = true;
       return;
     }
@@ -42,7 +32,7 @@ export class Collector {
   table(raw: unknown): void {
     const rows = normalizeTable(raw);
     if (!rows) {
-      this.text(wtr("table(): 2차원 배열(행들의 배열)이나 객체들의 배열을 넣어 주세요", "table(): pass a 2D array (an array of rows) or an array of objects"), true);
+      this.text("table(): 2차원 배열(행들의 배열)이나 객체들의 배열을 넣어 주세요", true);
       return;
     }
     this.push({ t: "table", rows });
@@ -58,7 +48,7 @@ export class Collector {
       xv = X.map((_, i) => i);
     }
     if (!xv || !Y || xv.length === 0 || xv.length !== Y.length) {
-      this.text(wtr("plot(): x와 y가 같은 길이의 숫자 목록이어야 해요", "plot(): x and y must be number lists of the same length"), true);
+      this.text("plot(): x와 y가 같은 길이의 숫자 목록이어야 해요", true);
       return;
     }
     this.push({ t: "chart", kind, xs: xv.slice(0, 5000), ys: Y.slice(0, 5000), ...(typeof label === "string" && label ? { label: label.slice(0, 80) } : {}) });
@@ -101,13 +91,13 @@ export function formatValue(v: unknown, depth = 0): string {
   if (typeof v === "bigint") return `${v}n`;
   if (v === undefined) return "undefined";
   if (v === null) return "null";
-  if (typeof v === "function") return `ƒ ${v.name || wtr("(익명)", "(anonymous)")}()`;
+  if (typeof v === "function") return `ƒ ${v.name || "(익명)"}()`;
   if (typeof v !== "object") return String(v);
   if (depth > 3) return Array.isArray(v) ? "[…]" : "{…}";
   if (v instanceof Error) return `${v.name}: ${v.message}`;
   if (Array.isArray(v)) {
     const head = v.slice(0, 100).map((x) => formatValue(x, depth + 1));
-    return `[${head.join(", ")}${v.length > 100 ? wtr(`, … (${v.length}개)`, `, … (${v.length} items)`) : ""}]`;
+    return `[${head.join(", ")}${v.length > 100 ? `, … (${v.length}개)` : ""}]`;
   }
   if (v instanceof Map) return `Map(${v.size}) {${[...v].slice(0, 50).map(([k, x]) => `${formatValue(k, depth + 1)} => ${formatValue(x, depth + 1)}`).join(", ")}}`;
   if (v instanceof Set) return `Set(${v.size}) {${[...v].slice(0, 50).map((x) => formatValue(x, depth + 1)).join(", ")}}`;

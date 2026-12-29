@@ -1,7 +1,6 @@
 import { IR_VERSION, type SceneIR } from "@sketchlab/shared";
 import { equationResidual } from "./latex";
 import { parallelepipedCaption } from "../solid/space";
-import { tr } from "../i18n";
 
 export { parallelepipedCaption, planeLatex, sphereLatex, spaceCaption, triple } from "../solid/space";
 
@@ -95,7 +94,7 @@ function classify(eq: string, needZ: boolean): Piece | { error: string } | null 
   if (!r) return null;
   if (needZ && !r.vars.includes("z")) return null;
   const params = r.vars.filter((v) => !["x", "y", "z"].includes(v)).sort();
-  if (params.length > 4) return { error: tr("계수 글자는 4개까지예요", "Up to 4 parameters") };
+  if (params.length > 4) return { error: "계수 글자는 4개까지예요" };
   // 계수는 처음엔 1 (슬라이더로 바꾼다)
   const Fp = r.F(["x", "y", "z", ...params]);
   const F = (x: number, y: number, z: number) => Fp(x, y, z, ...params.map(() => 1));
@@ -105,7 +104,7 @@ function classify(eq: string, needZ: boolean): Piece | { error: string } | null 
     const a = (i: number, j: number) => (A[i] as number[])[j] as number;
     const quad = [0, 1, 2].some((i) => [0, 1, 2].some((j) => !near(a(i, j), 0)));
     if (!quad) {
-      if (B.every((b) => near(b, 0))) return { error: tr("x, y, z가 모두 지워졌어요", "x, y and z all cancel out") };
+      if (B.every((b) => near(b, 0))) return { error: "x, y, z가 모두 지워졌어요" };
       return { kind: "plane", normal: [B[0], B[1], B[2]], d: -c, latex: r.latex };
     }
     const cross = !near(a(0, 1), 0) || !near(a(0, 2), 0) || !near(a(1, 2), 0);
@@ -116,7 +115,7 @@ function classify(eq: string, needZ: boolean): Piece | { error: string } | null 
         const k = diag[0] as number;
         const center = B.map((b) => -b / (2 * k)) as V3;
         const r2 = center.reduce((s, v) => s + v * v, 0) - c / k;
-        if (r2 <= 1e-12) return { error: tr("반지름이 0 이하인 구예요 (그릴 점이 없어요)", "This sphere has radius ≤ 0 (nothing to draw)") };
+        if (r2 <= 1e-12) return { error: "반지름이 0 이하인 구예요 (그릴 점이 없어요)" };
         return { kind: "shape", shape: { t: "sphere", c: center.map((v) => +fmt(v)) as V3, r: Math.sqrt(r2) }, latex: r.latex };
       }
       // 원기둥: 한 변수가 아예 없고 나머지 두 제곱 계수가 같다
@@ -127,7 +126,7 @@ function classify(eq: string, needZ: boolean): Piece | { error: string } | null 
           const center: V3 = [0, 0, 0];
           for (const i of o) center[i] = -B[i]! / (2 * k);
           const r2 = center.reduce((s, v) => s + v * v, 0) - c / k;
-          if (r2 <= 1e-12) return { error: tr("반지름이 0 이하인 원기둥이에요", "This cylinder has radius ≤ 0") };
+          if (r2 <= 1e-12) return { error: "반지름이 0 이하인 원기둥이에요" };
           return { kind: "shape", shape: { t: "cylinder", axis: (["x", "y", "z"] as const)[ax]!, c: center.map((v) => +fmt(v)) as V3, r: Math.sqrt(r2) }, latex: r.latex };
         }
       }
@@ -154,7 +153,7 @@ function classify(eq: string, needZ: boolean): Piece | { error: string } | null 
       }
     return { kind: "surface", latex: r.latex, zmax, params };
   }
-  return { error: params.length ? tr("계수 글자는 z = f(x, y) 꼴 곡면에서만 쓸 수 있어요", "Parameters only work in surfaces of the form z = f(x, y)") : tr("공간 곡면은 z = f(x, y) 꼴, 평면, 구, 원기둥만 그릴 수 있어요", "3D supports surfaces z = f(x, y), planes, spheres and cylinders") };
+  return { error: params.length ? "계수 글자는 z = f(x, y) 꼴 곡면에서만 쓸 수 있어요" : "공간 곡면은 z = f(x, y) 꼴, 평면, 구, 원기둥만 그릴 수 있어요" };
 }
 
 const VEC = String.raw`\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)`;
@@ -236,9 +235,9 @@ export function buildSpace(input: string): SceneIR | { error: string } | null {
 export function describeSpace(ir: Extract<SceneIR, { kind: "space3d" }>): string {
   const d = ir.data;
   const names = [
-    ...(d.shapes ?? []).map((s) => (s.t === "sphere" ? tr(`구 (중심 (${s.c.map(fmt).join(", ")}), 반지름 ${fmt(s.r)})`, `Sphere (center (${s.c.map(fmt).join(", ")}), radius ${fmt(s.r)})`) : s.t === "cylinder" ? tr(`${s.axis}축 방향 원기둥 (반지름 ${fmt(s.r)})`, `Cylinder along the ${s.axis}-axis (radius ${fmt(s.r)})`) : tr("평행육면체 · 부피 |a·(b×c)|", "Parallelepiped · volume |a·(b×c)|"))),
-    ...(d.surfaces ?? []).map(() => tr("곡면 z = f(x, y)", "Surface z = f(x, y)")),
-    ...(d.planes ?? []).map(() => tr("평면", "Plane")),
+    ...(d.shapes ?? []).map((s) => (s.t === "sphere" ? `구 (중심 (${s.c.map(fmt).join(", ")}), 반지름 ${fmt(s.r)})` : s.t === "cylinder" ? `${s.axis}축 방향 원기둥 (반지름 ${fmt(s.r)})` : "평행육면체 · 부피 |a·(b×c)|")),
+    ...(d.surfaces ?? []).map(() => "곡면 z = f(x, y)"),
+    ...(d.planes ?? []).map(() => "평면"),
   ];
-  return tr(`공간좌표 · ${names.join(" + ")} · 드래그해서 돌려 보기`, `3D coordinates · ${names.join(" + ")} · drag to rotate`);
+  return `공간좌표 · ${names.join(" + ")} · 드래그해서 돌려 보기`;
 }

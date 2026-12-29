@@ -1,5 +1,4 @@
 import type { SolidKind } from "@sketchlab/shared";
-import { tr } from "../i18n";
 
 /**
  * 입체 카탈로그 → 다면체 메시 (마스터스펙 v4 §12, 카탈로그 매칭 원칙).
@@ -226,22 +225,19 @@ export function solidMesh(kind: SolidKind, params: Record<string, number> = {}):
 }
 
 /** 화면 표시용 이름 */
-const SOLID_NAME_PAIRS: Record<SolidKind, [string, string]> = {
-  cube: ["정육면체", "Cube"],
-  box: ["직육면체", "Rectangular prism"],
-  tetrahedron: ["정사면체", "Tetrahedron"],
-  octahedron: ["정팔면체", "Octahedron"],
-  dodecahedron: ["정십이면체", "Dodecahedron"],
-  icosahedron: ["정이십면체", "Icosahedron"],
-  prism: ["삼각기둥", "Triangular prism"],
-  pyramid: ["사각뿔", "Square pyramid"],
-  frustum: ["사각뿔대", "Square frustum"],
-  cylinder: ["원기둥", "Cylinder"],
-  cone: ["원뿔", "Cone"],
-  conicalFrustum: ["원뿔대", "Conical frustum"],
-  sphere: ["구", "Sphere"],
-  hemisphere: ["반구", "Hemisphere"],
+export const SOLID_NAMES: Record<SolidKind, string> = {
+  cube: "정육면체",
+  box: "직육면체",
+  tetrahedron: "정사면체",
+  octahedron: "정팔면체",
+  dodecahedron: "정십이면체",
+  icosahedron: "정이십면체",
+  prism: "삼각기둥",
+  pyramid: "사각뿔",
+  frustum: "사각뿔대",
+  cylinder: "원기둥",
+  cone: "원뿔",
+  conicalFrustum: "원뿔대",
+  sphere: "구",
+  hemisphere: "반구",
 };
-/** 읽을 때마다 지금 언어로 (getter) */
-export const SOLID_NAMES = {} as Record<SolidKind, string>;
-for (const [k, pair] of Object.entries(SOLID_NAME_PAIRS)) Object.defineProperty(SOLID_NAMES, k, { get: () => tr(...pair), enumerable: true });

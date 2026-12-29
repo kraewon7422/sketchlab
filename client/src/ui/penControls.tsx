@@ -1,4 +1,3 @@
-import { tr } from "../i18n";
 import { Pipette } from "lucide-react";
 import { useState, type ReactElement } from "react";
 import type { PenBrush } from "../ink/brushes";
@@ -22,7 +21,7 @@ export function LevelSlider({ label, value, onChange, min = 1, max = 100, track 
   const pct = ((value - min) / (max - min)) * 100;
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-      <button type="button" aria-label={tr(`${label} 줄이기`, `Decrease ${label}`)} onClick={() => onChange(Math.max(min, value - 1))} style={round}>
+      <button type="button" aria-label={`${label} 줄이기`} onClick={() => onChange(Math.max(min, value - 1))} style={round}>
         −
       </button>
       <div style={{ position: "relative", flex: 1, height: 30 }}>
@@ -80,7 +79,7 @@ export function LevelSlider({ label, value, onChange, min = 1, max = 100, track 
           {value}
         </span>
       </div>
-      <button type="button" aria-label={tr(`${label} 늘리기`, `Increase ${label}`)} onClick={() => onChange(Math.min(max, value + 1))} style={round}>
+      <button type="button" aria-label={`${label} 늘리기`} onClick={() => onChange(Math.min(max, value + 1))} style={round}>
         +
       </button>
     </div>
@@ -90,7 +89,7 @@ export function LevelSlider({ label, value, onChange, min = 1, max = 100, track 
 /** 투명도 막대: 바둑판(투명) → 고른 색 */
 export function OpacitySlider({ value, color, onChange }: { value: number; color: string; onChange: (v: number) => void }): ReactElement {
   const checker = `repeating-conic-gradient(#BFC4CB 0% 25%, #fff 0% 50%) 0 0 / 8px 8px`;
-  return <LevelSlider label={tr("투명도", "Opacity")} value={value} onChange={onChange} min={10} max={100} track={`linear-gradient(90deg, transparent, ${color}), ${checker}`} />;
+  return <LevelSlider label="투명도" value={value} onChange={onChange} min={10} max={100} track={`linear-gradient(90deg, transparent, ${color}), ${checker}`} />;
 }
 
 /** 4줄 × 8 색 판 + 최근 색 줄(+ 스포이트 · 직접 고르기) */
@@ -134,14 +133,14 @@ export function ColorGrid({ value, recent, onPick, translucent = false }: { valu
     <div style={{ display: "grid", gap: 8 }}>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(8, 26px)", justifyContent: "space-between", rowGap: 10 }}>
         {penOpts.palette.map((c, i) => dot(c, `p${i}`, c))}
-        {lastRow.map((c, i) => dot(c, `r${i}`, tr(`최근 ${c}`, `Recent ${c}`)))}
+        {lastRow.map((c, i) => dot(c, `r${i}`, `최근 ${c}`))}
         {Array.from({ length: 5 - lastRow.length }, (_, i) => (
           <span key={`e${i}`} aria-hidden style={{ width: 26, height: 26, borderRadius: "50%", background: "repeating-linear-gradient(135deg, #F1F2F4 0 3px, #fff 3px 6px)", boxShadow: "inset 0 0 0 1px #E4E6EA" }} />
         ))}
-        <button type="button" aria-label={tr("스포이트 — 노트에서 색 집기", "Eyedropper — pick a color from the note")} title={tr("스포이트", "Eyedropper")} onClick={() => void startEyedropper(onPick)} style={tool}>
+        <button type="button" aria-label="스포이트 — 노트에서 색 집기" title="스포이트" onClick={() => void startEyedropper(onPick)} style={tool}>
           <Pipette size={13} />
         </button>
-        <button type="button" aria-label={tr("직접 고르기", "Custom color")} aria-expanded={custom} title={tr("직접 고르기", "Custom color")} onClick={() => setCustom((o) => !o)} style={{ ...tool, background: "conic-gradient(#F00, #FF0, #0F0, #0FF, #00F, #F0F, #F00)", border: "none" }} />
+        <button type="button" aria-label="직접 고르기" aria-expanded={custom} title="직접 고르기" onClick={() => setCustom((o) => !o)} style={{ ...tool, background: "conic-gradient(#F00, #FF0, #0F0, #0FF, #00F, #F0F, #F00)", border: "none" }} />
         <span aria-hidden />
       </div>
       {custom && <ColorPicker value={value} onChange={onPick} onCommit={onPick} />}

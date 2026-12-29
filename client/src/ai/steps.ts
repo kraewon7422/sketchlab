@@ -1,4 +1,3 @@
-import { tr } from "../i18n";
 import { IR_VERSION, type SceneIR } from "@sketchlab/shared";
 import { z } from "zod";
 import type { BBox, CanvasItem, Stroke } from "../ink/types";
@@ -136,7 +135,7 @@ export function marksFor(lines: readonly Line[], results: readonly StepResult[],
     if (!line || r.status === "start") return;
     const fs = 17;
     const text = r.status === "ok" ? "✓" : r.status === "bad" ? `✗ ${r.note}` : `? ${r.note}`;
-    const full = wrapText(line.read && r.status !== "ok" ? tr(`${text}\n(읽은 식: ${line.latex || "—"})`, `${text}\n(read as: ${line.latex || "—"})`) : text, maxW, fs);
+    const full = wrapText(line.read && r.status !== "ok" ? `${text}\n(읽은 식: ${line.latex || "—"})` : text, maxW, fs);
     const rows = full.split("\n");
     const width = Math.min(maxW, Math.max(24, ...rows.map((l) => textWidth(l, fs))));
     const h = rows.length * fs * 1.45;
@@ -151,22 +150,22 @@ export function marksFor(lines: readonly Line[], results: readonly StepResult[],
 /** 고른 항목들을 검산하고 표시를 붙인다 */
 export async function checkSelection(ids: readonly string[], signal?: AbortSignal): Promise<CheckOutcome> {
   const items = sessionStore.getState().items.filter((i) => ids.includes(i.id));
-  if (items.length === 0) return { ok: false, message: tr("검산할 풀이를 올가미로 골라 주세요", "Lasso the working you want checked") };
+  if (items.length === 0) return { ok: false, message: "검산할 풀이를 올가미로 골라 주세요" };
   const { lines, strokes } = collectLines(items);
   if (strokes.length > 0) {
     if (!aiConfigured()) {
-      if (lines.length === 0) return { ok: false, message: tr("손글씨 풀이는 AI 설정이 있어야 읽을 수 있어요 · 수식·글 상자는 바로 검산돼요", "Handwritten working needs AI settings to be read · Formulas and text boxes are checked right away") };
+      if (lines.length === 0) return { ok: false, message: "손글씨 풀이는 AI 설정이 있어야 읽을 수 있어요 · 수식·글 상자는 바로 검산돼요" };
     } else {
       try {
         lines.push(...(await readInk(strokes, signal)));
       } catch (e) {
         if (e instanceof DOMException && e.name === "AbortError") throw e;
-        return { ok: false, message: e instanceof Error ? e.message : tr("손글씨를 읽지 못했어요", "Couldn't read the handwriting") };
+        return { ok: false, message: e instanceof Error ? e.message : "손글씨를 읽지 못했어요" };
       }
     }
   }
   const usable = lines.filter((l) => l.latex).sort((a, b) => a.y - b.y);
-  if (usable.length < 2) return { ok: false, message: usable.length ? tr("검산하려면 두 줄 이상이 필요해요 (앞 줄과 비교해요)", "Checking needs at least two lines (each is compared with the one before)") : tr("식을 찾지 못했어요", "No equations found") };
+  if (usable.length < 2) return { ok: false, message: usable.length ? "검산하려면 두 줄 이상이 필요해요 (앞 줄과 비교해요)" : "식을 찾지 못했어요" };
   const results = checkSteps(usable.map((l) => l.latex));
   const right = Math.max(...items.map((i) => i.bbox.maxX));
   // 지금 화면의 오른쪽 끝 (월드 좌표) — 오른쪽 도구 막대만큼 비우고
@@ -174,8 +173,8 @@ export async function checkSelection(ids: readonly string[], signal?: AbortSigna
   const v = viewportStore.getState();
   const screenRight = typeof window === "undefined" ? Infinity : (window.innerWidth - (window.innerWidth > 700 ? 64 : 0) - v.tx) / v.k;
   const marks = marksFor(usable, results, right, screenRight);
-  if (marks.length) sessionStore.getState().addObjects(marks, tr("검산", "Check work"));
+  if (marks.length) sessionStore.getState().addObjects(marks, "검산");
   const n = (s: StepResult["status"]) => results.filter((r) => r.status === s).length;
   const parts = [`✓ ${n("ok")}`, n("bad") ? `✗ ${n("bad")}` : "", n("unknown") ? `? ${n("unknown")}` : ""].filter(Boolean);
-  return { ok: true, summary: tr(`검산: ${parts.join(" · ")}`, `Check: ${parts.join(" · ")}`), results };
+  return { ok: true, summary: `검산: ${parts.join(" · ")}`, results };
 }
