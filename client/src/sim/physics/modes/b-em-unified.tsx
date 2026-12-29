@@ -139,10 +139,12 @@ export default function Unified({ interactive, st, set }: SubProps<UState>): Rea
   const live = useRef<Live>(newLive());
   const [, force] = useState(0);
   const redraw = () => force((n) => n + 1);
-  const drag = useRef<{ id: number; part: "body" | "corner" | "vel"; dx: number; dy: number; lastX: number; lastY: number; lastT: number } | null>(null);
+  const drag = useRef<{ id: number; part: "body" | "corner" | "vel"; dx: number; dy: number; lastX: number; lastY: number; lastT: number; moved?: boolean } | null>(null);
 
   // 저장 상태가 바뀌면(되돌리기·예시) 실행 상태를 다시 맞춘다
   useEffect(() => {
+    // 다시 연 저장 상태의 번호와 겹치지 않게
+    for (const it of st.items) nextId = Math.max(nextId, it.id);
     world.current = structuredClone(st.items);
     live.current = newLive();
     syncLoops(world.current, live.current);
@@ -151,9 +153,12 @@ export default function Unified({ interactive, st, set }: SubProps<UState>): Rea
 
   const save = (items: Item[], label: string) => set({ items: structuredClone(items) }, label);
 
+  const frames = useRef(0);
   useLoop(playing, (dt) => {
     stepWorld(world.current, live.current, dt * 10 ** st.slow, st.walls ? { w: w / sc, h: h / sc } : null, st.trails, st.mutual);
     draw();
+    // 숫자 판(K·U·ε·I …)도 따라가게 — 매 프레임은 무거우니 6프레임마다
+    if (++frames.current % 6 === 0) redraw();
   });
 
   // ───── 그리기
@@ -580,14 +585,15 @@ export default function Unified({ interactive, st, set }: SubProps<UState>): Rea
       const dx = x - it.x;
       const dy = y - it.y;
       const L = Math.hypot(dx, dy);
-      const sp = Math.max(0, 10 ** ((L - 22) / 14) - 1);
+      const sp = Math.min(1e5, Math.max(0, 10 ** ((L - 22) / 14) - 1)); // 속력 슬라이더 끝(10⁵ m/s)까지
       it.vx = (dx / (L || 1)) * sp;
       it.vy = (dy / (L || 1)) * sp;
     } else {
       it.x = x - d.dx;
       it.y = y - d.dy;
       // 끌고 있는 고리는 손의 속도로 움직이는 것 → 기전력이 생긴다
-      if (it.t === "loop") {
+      if (it.t === "loop" && !playing) {
+        // 재생 중에는 stepWorld가 자속 변화를 잰다 (여기서 덮으면 ε가 0이 된다)
         const dts = Math.max(1, now - d.lastT) / 1000;
         const s = live.current.loops.get(it.id);
         const phi = loopFlux(world.current, it);
@@ -598,6 +604,7 @@ export default function Unified({ interactive, st, set }: SubProps<UState>): Rea
     d.lastX = x;
     d.lastY = y;
     d.lastT = now;
+    d.moved = true;
     if (!playing) draw();
     redraw();
   };
@@ -606,10 +613,18 @@ export default function Unified({ interactive, st, set }: SubProps<UState>): Rea
     drag.current = null;
     if (!d) return;
     // 놓은 자리를 저장 (실행 중 다른 입자의 위치까지 시작점이 되지 않게, 끈 물체만 저장 상태에 옮긴다)
+    // 톡 누르기만 했으면(움직임 없음) 저장하지 않는다 — 날아가는 입자를 골라 읽어도 시작점이 바뀌지 않게
+    if (!d.moved) return;
     const moved = world.current.find((q) => q.id === d.id);
     if (!moved) return;
-    const next = st.items.map((q) => (q.id === d.id ? structuredClone(moved) : q));
-    save(next, tr("옮기기", "Move"));
+    const next = st.items.map((q) => {
+      if (q.id !== d.id) return q;
+      // 끈 부분만 저장 상태에 옮긴다 (몸통: 자리 · 모서리: 자리+크기 · 화살표: 속도). 실행 중의 속도는 시작값으로 쓰지 않는다
+      if (d.part === "vel" && moved.t === "q" && q.t === "q") return { ...q, vx: moved.vx, vy: moved.vy };
+      if (d.part === "corner" && isRect(moved) && isRect(q)) return { ...q, x: moved.x, y: moved.y, w: moved.w, h: moved.h } as Item;
+      return { ...q, x: moved.x, y: moved.y } as Item;
+    });
+    save(next, d.part === "vel" ? tr("속도 바꾸기", "Set velocity") : d.part === "corner" ? tr("크기 바꾸기", "Resize") : tr("옮기기", "Move"));
   };
 
   const add = (kind: string) => {

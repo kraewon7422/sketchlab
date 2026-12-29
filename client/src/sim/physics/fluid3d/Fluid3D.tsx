@@ -194,6 +194,9 @@ export default function Fluid3D({
   }, []);
   const W = Math.max(260, width);
   const H = Math.max(200, height - ctrlH);
+  const sizeRef = useRef({ W, H });
+  const [gen, setGen] = useState(0);
+  sizeRef.current = { W, H };
 
   const commit = (patch: Partial<F3State>, label: string) => {
     const next = { ...cur.current, ...patch };
@@ -238,11 +241,26 @@ export default function Fluid3D({
     if (!el) return;
     const cv = document.createElement("canvas");
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    cv.width = Math.round(W * dpr);
-    cv.height = Math.round(H * dpr);
-    cv.style.cssText = `width:${W}px;height:${H}px;display:block;border-radius:10px`;
+    // 크기가 바뀌면 캔버스만 다시 맞춘다 (높이 손잡이를 끄는 동안 셰이더를 매번 새로 만들지 않게)
+    const fit = () => {
+      const { W, H } = sizeRef.current;
+      const pw = Math.round(W * dpr);
+      const ph = Math.round(H * dpr);
+      if (cv.width !== pw || cv.height !== ph) {
+        cv.width = pw;
+        cv.height = ph;
+        cv.style.cssText = `width:${W}px;height:${H}px;display:block;border-radius:10px`;
+      }
+    };
+    fit();
     el.appendChild(cv);
     const gl = cv.getContext("webgl2", { antialias: true });
+    // 컨텍스트를 잃으면(휴대폰·상자가 많을 때) 새 캔버스로 다시 만든다
+    const onLost = (e: Event) => {
+      e.preventDefault();
+      setTimeout(() => setGen((g) => g + 1), 300);
+    };
+    cv.addEventListener("webglcontextlost", onLost);
     if (!gl) {
       setErr(
         tr(
@@ -285,6 +303,7 @@ export default function Fluid3D({
     const spd = new Float32Array(12000);
     let raf = 0;
     let last = performance.now();
+    let acc = 0;
     let frames = 0;
     let fpsT = last;
     const loop = (now: number) => {
@@ -293,6 +312,7 @@ export default function Fluid3D({
       if (!f) return;
       const dt = Math.max(0, Math.min(0.033, (now - last) / 1000));
       last = now;
+      fit();
       if (playRef.current) {
         // 출렁이는 그릇 장면: 그릇이 저절로 좌우로 흔들린다
         if (cur.current.scene === "slosh") {
@@ -302,7 +322,12 @@ export default function Fluid3D({
         f.az = shake.current.az;
         shake.current.ax *= 0.9;
         shake.current.az *= 0.9;
-        f.step(1 / 60, 2);
+        // 화면 주사율과 상관없이 실제 시간으로 (120 Hz 화면에서 두 배 빨라지지 않게) — 프레임당 최대 2번
+        acc = Math.min(acc + dt, 2 / 60);
+        while (acc >= 1 / 60 - 1e-6) {
+          f.step(1 / 60, 2);
+          acc -= 1 / 60;
+        }
       }
       for (let a = 0; a < f.n; a++)
         spd[a] = Math.hypot(f.v[a * 3]!, f.v[a * 3 + 1]!, f.v[a * 3 + 2]!);
@@ -310,7 +335,7 @@ export default function Fluid3D({
       const asp = cv.width / cv.height;
       const proj = persp(0.75, asp, 0.05, 10);
       const { view } = orbit(camRef.current.yaw, camRef.current.pitch, 1.75);
-      geomRef.current = { proj, view, W, H };
+      geomRef.current = { proj, view, W: sizeRef.current.W, H: sizeRef.current.H };
       const fl = FLUIDS.find((q) => q.key === cur.current.fluid) ?? FLUIDS[0]!;
       R.render(
         {
@@ -348,11 +373,12 @@ export default function Fluid3D({
     raf = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(raf);
-      R.dispose();
+      cv.removeEventListener("webglcontextlost", onLost);
+      if (!gl.isContextLost()) R.dispose();
       gl.getExtension("WEBGL_lose_context")?.loseContext();
       el.removeChild(cv);
     };
-  }, [W, H]);
+  }, [gen]);
 
   // ───── 끌기
   const drag = useRef<{ x: number; y: number; t: number } | null>(null);
@@ -384,8 +410,10 @@ export default function Fluid3D({
     if (!interactive) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     const r = e.currentTarget.getBoundingClientRect();
+    // 노트 확대(zoom)가 있으면 화면 px ≠ CSS px
+    const kz = r.width > 0 ? r.width / sizeRef.current.W : 1;
     if (mode === "ball") {
-      const hit = floorHit(e.clientX - r.left, e.clientY - r.top, 0.04);
+      const hit = floorHit((e.clientX - r.left) / kz, (e.clientY - r.top) / kz, 0.04);
       if (
         hit &&
         hit[0] > 0.05 &&
@@ -576,6 +604,7 @@ export default function Fluid3D({
               value={st.tilt}
               onChange={(e) => setSt({ ...cur.current, tilt: +e.target.value })}
               onPointerUp={() => save(cur.current, tr("기울기", "Tilt"))}
+              onKeyUp={() => save(cur.current, tr("기울기", "Tilt"))}
               style={{ width: 90 }}
             />
             <span style={{ fontFamily: "KaTeX_Main, serif", minWidth: 34 }}>

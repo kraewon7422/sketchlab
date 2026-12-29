@@ -5,7 +5,7 @@ import { nameMolecule, parseSmiles } from "../chem/iupac";
 import { nameRing } from "../chem/ringName";
 import { layoutMolecule, type AtomLabel, type ChemDrawing } from "../chem/layout";
 import { depict, loadRDKit, smilesFromMolblock } from "../chem/rdkit";
-import { nameByStructure } from "../chem/names";
+import { localName, nameByStructure } from "../chem/names";
 import { moleculeProps, type MolProps } from "../chem/props";
 import type { ObjectItem } from "../ink/types";
 import { sessionStore } from "../store/session";
@@ -154,7 +154,8 @@ function ChemBox({ item, ir, interactive }: { item: ObjectItem; ir: ChemIR; inte
   const size = bond * chem.fontScale;
   // 관용명 캡션에 이미 IUPAC 이름이 들어 있으면 다시 쓰지 않는다
   // 캡션: 넣을 때 붙은 이름, 없으면 구조로 찾은 목록 이름 (직접 고친 분자가 아는 물질이 되면 이름이 뜬다)
-  const caption = ir.data.commonName ?? d?.knownName;
+  const rawCaption = ir.data.commonName ?? d?.knownName;
+  const caption = rawCaption ? localName(rawCaption) : rawCaption;
   const showName = !!naming && !(caption ?? "").includes(naming.en) && !(caption ?? "").includes(naming.ko);
   const [props, setProps] = useState<MolProps | null>(null);
   useEffect(() => {

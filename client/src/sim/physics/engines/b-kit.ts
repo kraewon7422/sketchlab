@@ -136,7 +136,10 @@ export function useLoop(playing: boolean, step: (dt: number) => void): void {
 /** 포인터 → 요소 안 CSS 좌표 */
 export function local(e: { clientX: number; clientY: number; currentTarget: Element }): { x: number; y: number } {
   const r = e.currentTarget.getBoundingClientRect();
-  return { x: e.clientX - r.left, y: e.clientY - r.top };
+  // 화면 확대(캔버스 zoom)가 있으면 화면 px ≠ CSS px → 요소의 CSS 폭으로 나눈다
+  const cssW = (e.currentTarget as HTMLElement).offsetWidth;
+  const k = cssW > 0 && r.width > 0 ? r.width / cssW : 1;
+  return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k };
 }
 
 /** 저장된 상태 읽기 — 모양이 다르면 기본값과 섞는다 */

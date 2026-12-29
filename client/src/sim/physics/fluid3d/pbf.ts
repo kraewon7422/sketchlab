@@ -310,12 +310,6 @@ export class PBF {
     const P = this.p;
     const r = this.pr;
     const i = a * 3;
-    if (P[i]! < r) P[i] = r;
-    if (P[i]! > this.bx - r) P[i] = this.bx - r;
-    if (P[i + 1]! < r) P[i + 1] = r;
-    if (P[i + 1]! > this.by * 3 - r) P[i + 1] = this.by * 3 - r;
-    if (P[i + 2]! < r) P[i + 2] = r;
-    if (P[i + 2]! > this.bz - r) P[i + 2] = this.bz - r;
     for (const s of this.spheres) {
       const dx = P[i]! - s.x;
       const dy = P[i + 1]! - s.y;
@@ -330,6 +324,13 @@ export class PBF {
         P[i + 2] = s.z + dz * k;
       }
     }
+    // 벽은 맨 나중에 — 구가 바닥·벽 밖으로 밀어낸 입자도 상자 안으로 돌아오게
+    if (P[i]! < r) P[i] = r;
+    if (P[i]! > this.bx - r) P[i] = this.bx - r;
+    if (P[i + 1]! < r) P[i + 1] = r;
+    if (P[i + 1]! > this.by * 3 - r) P[i + 1] = this.by * 3 - r;
+    if (P[i + 2]! < r) P[i + 2] = r;
+    if (P[i + 2]! > this.bz - r) P[i + 2] = this.bz - r;
   }
 
   /** dt 초 진행 (안에서 쪼갠다) */

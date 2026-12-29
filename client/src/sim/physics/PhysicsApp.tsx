@@ -45,7 +45,21 @@ const MAX_H = 2400;
 
 const isMode = (k: unknown): k is ModeKey => typeof k === "string" && MODES.some((m) => m.key === k);
 
+/**
+ * 되돌리기(Undo)·다시하기가 data.state를 바꾸면, 안의 탭들은 처음 읽은 상태를 들고 있으므로
+ * 우리가 쓴 값이 아닐 때 통째로 다시 연다 (key 바꾸기).
+ */
 export default function PhysicsApp(sim: SimAppProps): ReactElement {
+  const last = useRef(sim.data.state);
+  const gen = useRef(0);
+  if (sim.data.state !== last.current) {
+    last.current = sim.data.state;
+    gen.current++;
+  }
+  return <PhysicsInner key={gen.current} sim={sim} onWrote={(st) => (last.current = st)} />;
+}
+
+function PhysicsInner({ sim, onWrote }: { sim: SimAppProps; onWrote: (state: string) => void }): ReactElement {
   const { width, data, interactive } = sim;
   const [first] = useState(() => readState<Saved>(data, { mode: isMode(data.preset) ? data.preset : "mechanics", modes: {} }));
   const [mode, setMode] = useState<ModeKey>(isMode(first.mode) ? first.mode : "mechanics");
@@ -54,7 +68,11 @@ export default function PhysicsApp(sim: SimAppProps): ReactElement {
   const H = Math.round(liveH ?? data.h ?? 520);
   const innerH = H - TAB_H - GRIP_H;
 
-  const write = (m: ModeKey, label: string) => sim.commit({ state: JSON.stringify({ mode: m, modes: modesRef.current }) }, label);
+  const write = (m: ModeKey, label: string) => {
+    const state = JSON.stringify({ mode: m, modes: modesRef.current });
+    onWrote(state);
+    sim.commit({ state }, label);
+  };
 
   const pick = (m: ModeKey) => {
     if (m === mode) return;

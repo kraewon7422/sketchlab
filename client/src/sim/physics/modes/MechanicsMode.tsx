@@ -304,7 +304,10 @@ export default function MechanicsMode({ width, height, interactive, saved, save 
     worldRef.current.H = Hm;
     setPlay("pause");
     restart();
-    if (compare) startGhost();
+    if (compare) {
+      startGhost();
+      setCompare(true); // restart()가 끈 비교를 다시 켠다
+    }
     persist(tr("저장한 상태로", "Back to saved state"));
     redraw();
   };

@@ -12,8 +12,19 @@ export { MOLECULES, CATEGORIES } from "./catalog";
 
 const key = (s: string) => s.toLowerCase().replace(/\s+/g, "");
 const BY_NAME = new Map<string, { smiles: string; name: string }>();
+/** 한국어 대표 이름 → 영어 이름 (별칭 중 첫 영어) */
+const EN_NAME = new Map<string, string>();
 for (const [smiles, name, ...aliases] of MOLECULES) {
   for (const n of [name, ...aliases]) BY_NAME.set(key(n), { smiles, name });
+  const en = aliases.find((a) => /[a-z]/i.test(a) && !/[가-힣]/.test(a));
+  if (en && !EN_NAME.has(name)) EN_NAME.set(name, en);
+}
+
+/** 목록에 있는 물질 이름을 지금 언어로 (영어 화면에서 "에탄올" → "ethanol"). 모르는 이름은 그대로 */
+export function localName(name: string): string {
+  const hit = BY_NAME.get(key(name));
+  const en = hit ? EN_NAME.get(hit.name) : undefined;
+  return en ? tr(name, en) : name;
 }
 
 /**

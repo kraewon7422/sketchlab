@@ -46,7 +46,8 @@ function rng(seed: number) {
 }
 
 export function embed3d(m: EMol, iterations = 700): Mol3 {
-  const atoms: Atom3[] = m.atoms.map((a, i) => ({ el: a.el, x: a.x, y: a.y, z: 0, heavy: i, isH: false }));
+  // molblock y는 위(+), 3D 좌표는 화면처럼 y 아래(+) · z 앞(+) → y를 뒤집어야 쐐기의 손대칭(R/S)이 거울상이 되지 않는다
+  const atoms: Atom3[] = m.atoms.map((a, i) => ({ el: a.el, x: a.x, y: -a.y, z: 0, heavy: i, isH: false }));
   const bonds: Bond3[] = m.bonds.map((b) => ({ a: b.a, b: b.b, order: b.order }));
   const nH = m.atoms.length;
   const rand = rng(m.atoms.length * 7919 + m.bonds.length * 104729);
