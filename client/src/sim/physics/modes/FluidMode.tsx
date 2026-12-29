@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type PointerEvent as RPointerEvent, type R
 import { tr } from "../../../i18n";
 import { FlipFluid, splat, SPLASH, type Obstacle } from "../engines/fluid";
 import { SmokeFluid } from "../engines/smoke";
+import Fluid3D, { type F3State } from "../fluid3d/Fluid3D";
 import type { ModeProps } from "../modeTypes";
 import { C, fitCanvas, fmt, localPoint, Panel, Pick, Pill, Range, Row, Seg, SERIF, Tex, useElementSize, useLoop } from "../ui";
 
@@ -102,7 +103,7 @@ function sloshTilt(g: number, L: number, d: number, t: number): number {
   return 5 * Math.sin(Math.sqrt(g * k * Math.tanh(k * d)) * t);
 }
 
-export default function FluidMode({ width, height, interactive, saved, save }: ModeProps): ReactElement {
+function Fluid2D({ width, height, interactive, saved, save }: ModeProps): ReactElement {
   const [o, setO] = useState<Opts>(() => ({ ...DEF, ...((saved ?? {}) as Partial<Opts>) }));
   const oRef = useRef(o);
   oRef.current = o;
@@ -850,4 +851,44 @@ function hsl(h: number, s: number, l: number): [number, number, number] {
 function muText(mu: number): string {
   if (mu < 0.1) return `${fmt(mu * 1000, mu < 0.01 ? 1 : 0)} mPa·s`;
   return `${fmt(mu, mu < 10 ? 1 : 0)} Pa·s`;
+}
+
+/**
+ * 유체 모드 — 2D(평면: FLIP 물 · 안정 유체 연기)와 3D(입체: 위치 기반 유체) 중 고른다.
+ * 저장: { dim, ...2D 옵션, d3 } — 예전 저장(dim 없음)은 2D로 연다.
+ */
+type Saved = Partial<Opts> & { dim?: "2d" | "3d"; d3?: F3State };
+export default function FluidMode(props: ModeProps): ReactElement {
+  const all = useRef<Saved>((props.saved ?? {}) as Saved);
+  const [dim, setDim] = useState<"2d" | "3d">(all.current.dim ?? "2d");
+  const put = (patch: Saved, label: string) => {
+    all.current = { ...all.current, ...patch };
+    props.save(all.current, label);
+  };
+  const ROW = 40;
+  return (
+    <div style={{ width: props.width, height: props.height, display: "flex", flexDirection: "column" }}>
+      <Row style={{ padding: "6px 8px 0" }}>
+        <Seg
+          value={dim}
+          options={[
+            { key: "2d", label: tr("2D 평면", "2D") },
+            { key: "3d", label: tr("3D 입체", "3D") },
+          ]}
+          onChange={(k) => {
+            setDim(k);
+            put({ dim: k }, tr("2D/3D 바꾸기", "Switch 2D/3D"));
+          }}
+        />
+        <span style={{ fontSize: 11.5, color: C.muted }}>{dim === "2d" ? tr("단면을 자세히 · 연기·염료까지", "Detailed cross-section · smoke and dye too") : tr("상자 속 물 전체 · 돌려 보고 흔들기", "The whole tank · rotate and shake")}</span>
+      </Row>
+      {dim === "2d" ? (
+        <Fluid2D {...props} height={props.height - ROW} saved={all.current} save={(st, label) => put(st as Saved, label)} />
+      ) : (
+        <div style={{ padding: "6px 8px 0" }}>
+          <Fluid3D width={props.width - 16} height={props.height - ROW - 8} interactive={props.interactive} saved={all.current.d3} save={(st, label) => put({ d3: st }, label)} />
+        </div>
+      )}
+    </div>
+  );
 }
