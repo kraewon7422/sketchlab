@@ -110,11 +110,11 @@ export const penOpts = {
   highlightNames: ["노랑", "연두", "분홍", "하늘"],
   /**
    * 굵기 px (필압 0.5 기준) — 화면에는 삼성노트처럼 1~100 단계로 보인다 (store/pen.ts widthToLevel).
-   *   펜: 단계 L → 0.25 + 0.5·L px (1 → 0.75, 5 → 2.75, 100 → 50.25)
-   *   형광펜: 단계 L → 1 + 0.9·L px (1 → 1.9, 20 → 19, 100 → 91)
+   *   비율 눈금: 펜 1 → 0.2 px (1000 % 확대에서 손글씨 굵기), 100 → 40 px
+   *   형광펜 1 → 0.6 px, 100 → 90 px
    */
-  penWidth: { min: 0.75, max: 50.25, default: 2.75 },
-  highlightWidth: { min: 1.9, max: 91, default: 19 },
+  penWidth: { min: 0.2, max: 40, default: 2.75 },
+  highlightWidth: { min: 0.6, max: 90, default: 19 },
   /** 삼성노트 색 판 (4줄 × 8) — 마지막 줄은 최근 색 */
   palette: [
     "#E8212E", "#F5C12E", "#F3EE16", "#3EF2CF", "#3E9BF0", "#1F3FF5", "#9122F0", "#262626",

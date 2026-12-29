@@ -83,7 +83,7 @@ export function createStabilizer(
     finish(raw) {
       if (!raw || !out || R0 === 0) return [];
       const gap = Math.hypot(raw.x - out.x, raw.y - out.y);
-      if (gap < 0.5) return [];
+      if (gap < 0.05) return [];
       const n = Math.min(8, Math.ceil(gap / 2));
       const from = out;
       return Array.from({ length: n }, (_, i) => {
