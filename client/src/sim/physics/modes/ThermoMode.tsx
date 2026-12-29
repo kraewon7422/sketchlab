@@ -4,6 +4,7 @@ import { tr } from "../../../i18n";
 import { GasBox, kTm, mb2d } from "../engines/gas";
 import { cycle, exchange, lnOmega, rng, shareTable, steamDome, type Cycle, type EngineKey, type Step, type TState } from "../engines/thermo";
 import type { ModeProps } from "../modeTypes";
+import { Note, useNotes } from "../../notes";
 import { C, fitCanvas, fmt, localPoint, Pick, Pill, Range, Row, Seg, SERIF, Tex, Toggle, useElementSize, useLoop } from "../ui";
 
 /**
@@ -78,7 +79,7 @@ export default function ThermoMode(props: ModeProps): ReactElement {
         />
         {o.sub === "engine" && <Pick name={tr("기관", "Engine")} value={o.engine} options={ENGINES.map((e) => ({ key: e.key, label: tr(e.ko, e.en) }))} onChange={(k) => set({ engine: k, ...ENGINE_DEF[k] }, true, tr("기관 바꾸기", "Switch engine"))} />}
       </Row>
-      <div style={{ flex: 1, minHeight: 0, position: "relative", borderTop: `1px solid ${C.grid}` }}>
+      <div style={{ flex: 1, minHeight: 0, position: "relative" }}>
         {o.sub === "engine" && <Engines o={o} set={set} width={width} />}
         {o.sub === "gas" && <GasView o={o} set={set} width={width} interactive={props.interactive} />}
         {o.sub === "stat" && <StatView o={o} set={set} width={width} height={height - 90} />}
@@ -190,10 +191,10 @@ function Engines({ o, set, width }: { o: Opts; set: SetFn; width: number }) {
           </div>
           {c.warn && (
             <div style={{ marginTop: 3, color: C.orange, fontSize: 11.5 }}>
-              {c.warn === "thLow" ? tr("T_H가 압축 끝 온도보다 낮아 조금 올려 계산했어요", "T_H is below the end-of-compression temperature, so it was raised slightly") : isRankine ? tr("보일러 100~350 °C, 응축기 20~80 °C 범위로 맞췄어요 (간이 증기표)", "Clamped to a 100–350 °C boiler and 20–80 °C condenser (simplified steam table)") : tr("차단비가 압축비를 넘지 않게 맞췄어요", "Cut-off ratio limited to stay below the compression ratio")}
+              {c.warn === "thLow" ? tr("T_H를 압축 끝 온도까지 올렸어요", "T_H raised to the end-of-compression temperature") : isRankine ? tr("보일러 100~350 °C · 응축기 20~80 °C로 맞춤", "Clamped to 100–350 °C boiler · 20–80 °C condenser") : tr("차단비를 압축비 아래로 맞춤", "Cut-off ratio kept below the compression ratio")}
             </div>
           )}
-          {isRankine && <div style={{ marginTop: 3, color: C.muted, fontSize: 11 }}>{tr("물 1 kg 기준 · 포화 증기, 과열 없음 (간이 모형)", "Per 1 kg of water · saturated steam, no superheat (simplified)")}</div>}
+          {isRankine && <Note style={{ textAlign: "left", margin: "3px 0 0" }}>{tr("물 1 kg 기준 · 포화 증기 (간이 모형)", "Per 1 kg of water · saturated steam (simplified)")}</Note>}
         </div>
       </div>
       <Row style={{ flex: "none" }}>
@@ -441,6 +442,7 @@ const GAS_H = 30; // nm
 const BINS = 26;
 
 function GasView({ o, set, width, interactive }: { o: Opts; set: SetFn; width: number; interactive: boolean }) {
+  const notes = useNotes();
   const stageRef = useRef<HTMLDivElement>(null);
   const size = useElementSize(stageRef);
   const wide = width >= 560;
@@ -565,7 +567,7 @@ function GasView({ o, set, width, interactive }: { o: Opts; set: SetFn; width: n
   return (
     <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column" }}>
       <div ref={stageRef} style={{ flex: 1, minHeight: 0, display: "flex", gap: 10, padding: "6px 8px 0", flexWrap: wide ? "nowrap" : "wrap", position: "relative", overflow: "hidden" }}>
-        {interactive && <span style={{ position: "absolute", left: 30, top: 10, fontSize: 11.5, color: C.muted, pointerEvents: "none", background: "rgba(248,250,253,0.85)", padding: "0 4px", borderRadius: 4 }}>{tr("상자 안을 끌어 피스톤 밀고 당기기", "Drag inside the box to move the piston")}</span>}
+        {interactive && notes && <span style={{ position: "absolute", left: 30, top: 10, fontSize: 12, color: C.muted, pointerEvents: "none", background: "rgba(248,250,253,0.85)", padding: "0 4px", borderRadius: 4 }}>{tr("상자 안을 끌어 피스톤 밀기", "Drag in the box to move the piston")}</span>}
         <canvas ref={canvasRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} style={{ width: cw, height: ch, display: "block", touchAction: "none", cursor: interactive ? "ew-resize" : undefined, flex: "none" }} />
         <div style={{ width: hw, flex: "none", fontSize: 12, lineHeight: 1.45 }}>
           <svg width={hw} height={hh} style={{ display: "block" }}>
@@ -737,7 +739,7 @@ function StatView({ o, set, width, height }: { o: Opts; set: SetFn; width: numbe
         <div style={{ flex: 1, minWidth: 180, fontSize: 12 }}>
           <svg width={cw} height={ch} style={{ display: "block" }}>
             <text x={0} y={11} fontSize={11.5} fontWeight={600} fill={C.ink}>
-              {tr("A가 가진 에너지에 따른 전체 미시 상태 수 Ω", "Total microstates Ω vs. the energy held by A")}
+              {tr("미시 상태 수 Ω (A의 에너지별)", "Microstates Ω vs. A's energy")}
             </text>
             <path d={table.map((_, q) => `${q ? "L" : "M"}${4 + (q / o.q) * (cw - 8)},${ch - 14 - P(q) * (ch - 34)}`).join("") + `L${cw - 4},${ch - 14}L4,${ch - 14}Z`} fill={C.accent} fillOpacity={0.12} stroke={C.accent} strokeWidth={1.5} />
             <line x1={4} x2={cw - 4} y1={ch - 14} y2={ch - 14} stroke={C.ink} />
@@ -763,7 +765,7 @@ function StatView({ o, set, width, height }: { o: Opts; set: SetFn; width: numbe
           </div>
           <svg width={cw} height={bh} style={{ display: "block", marginTop: 4 }}>
             <text x={0} y={11} fontSize={11.5} fontWeight={600} fill={C.ink}>
-              {tr("볼츠만 분포 — B의 진동자 하나가 가진 양자 수", "Boltzmann distribution — quanta per oscillator in B")}
+              {tr("B 진동자의 양자 수", "Quanta per oscillator in B")}
             </text>
             {cnt.map((c, n) => {
               const bw = (cw - 8) / (nmax + 1);
@@ -782,9 +784,9 @@ function StatView({ o, set, width, height }: { o: Opts; set: SetFn; width: numbe
               );
             })}
           </svg>
-          <div style={{ marginTop: 2 }}>
+          <Note style={{ textAlign: "left", margin: "2px 0 0", color: C.ink }}>
             <Tex tex={`\\Omega(N,q)=\\binom{q+N-1}{q},\\quad S=k\\ln\\Omega,\\quad P(n)\\propto e^{-n\\varepsilon/kT}`} size={12} />
-          </div>
+          </Note>
         </div>
       </div>
       <Row style={{ flex: "none" }}>

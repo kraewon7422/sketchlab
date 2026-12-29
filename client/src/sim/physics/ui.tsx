@@ -42,9 +42,11 @@ export function sci(v: number, d = 2): string {
   return `${fmt(m, d)}×10${sup}`;
 }
 
+/** figureKit btn과 같은 알약 */
 export const pill: CSSProperties = {
-  minHeight: 28,
-  padding: "2px 10px",
+  minWidth: 30,
+  minHeight: 30,
+  padding: "3px 10px",
   border: `1px solid ${C.sub}`,
   borderRadius: 999,
   background: theme.color.bg,
@@ -69,36 +71,14 @@ export function Pill({ on, onClick, children, title, disabled, style }: { on?: b
   );
 }
 
-/** 여러 개 중 하나 — 붙어 있는 알약 묶음 */
+/** 여러 개 중 하나 — 따로 떨어진 알약들 (고른 것만 파랑) */
 export function Seg<K extends string>({ value, options, onChange, size = "m" }: { value: K; options: Array<{ key: K; label: ReactNode; title?: string }>; onChange: (k: K) => void; size?: "s" | "m" }) {
   return (
-    <span role="radiogroup" style={{ display: "inline-flex", border: `1px solid ${C.sub}`, borderRadius: 999, padding: 2, gap: 2, background: "#fff", flexWrap: "wrap" }}>
+    <span role="radiogroup" style={{ display: "inline-flex", flexWrap: "wrap", justifyContent: "center", gap: size === "s" ? 4 : 6 }}>
       {options.map((o) => {
         const on = o.key === value;
         return (
-          <button
-            key={o.key}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            title={o.title}
-            onClick={() => onChange(o.key)}
-            style={{
-              border: "none",
-              borderRadius: 999,
-              padding: size === "s" ? "2px 8px" : "3px 10px",
-              minHeight: size === "s" ? 22 : 24,
-              fontSize: size === "s" ? 12 : 12.5,
-              fontFamily: "inherit",
-              background: on ? C.accent : "transparent",
-              color: on ? "#fff" : C.ink,
-              cursor: "pointer",
-              whiteSpace: "nowrap",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 4,
-            }}
-          >
+          <button key={o.key} type="button" role="radio" aria-checked={on} title={o.title} onClick={() => onChange(o.key)} style={{ ...(on ? pillOn : pill), ...(size === "s" ? { minHeight: 26, padding: "2px 9px" } : null) }}>
             {o.label}
           </button>
         );
@@ -111,8 +91,8 @@ export function Seg<K extends string>({ value, options, onChange, size = "m" }: 
 export function Range({ label, name, value, min, max, step, show, onChange, width = 190 }: { label: ReactNode; name: string; value: number; min: number; max: number; step: number; show: string; onChange: (v: number, done: boolean) => void; width?: number }) {
   const end = (e: { currentTarget: HTMLInputElement }) => onChange(Number(e.currentTarget.value), true);
   return (
-    <label style={{ display: "inline-grid", gridTemplateColumns: "auto 1fr auto", gap: 6, alignItems: "center", width, fontSize: 12.5, color: C.ink, marginRight: 8 }}>
-      <span style={{ fontFamily: SERIF, fontStyle: "italic", whiteSpace: "nowrap" }}>{label}</span>
+    <label style={{ display: "inline-grid", gridTemplateColumns: "auto 1fr auto", gap: 8, alignItems: "center", width, maxWidth: "100%", fontSize: 13, color: C.ink }}>
+      <i style={{ fontFamily: SERIF, textAlign: "center", whiteSpace: "nowrap", minWidth: 14 }}>{label}</i>
       <input
         type="range"
         aria-label={name}
@@ -126,7 +106,7 @@ export function Range({ label, name, value, min, max, step, show, onChange, widt
         onKeyUp={end}
         style={{ width: "100%", minWidth: 50, accentColor: C.accent, touchAction: "pan-x" }}
       />
-      <span style={{ fontFamily: SERIF, textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", minWidth: 44 }}>{show}</span>
+      <span style={{ fontFamily: SERIF, textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", minWidth: 40 }}>{show}</span>
     </label>
   );
 }
@@ -161,24 +141,24 @@ export function Num({ label, name, value, unit, step = 0.1, min, max, digits = 2
           if (e.key === "Enter") commit();
           else if (e.key === "Escape") setText(null);
         }}
-        style={{ width, height: 24, boxSizing: "border-box", padding: "0 5px", border: `1px solid ${C.sub}`, borderRadius: 6, fontFamily: SERIF, fontSize: 12.5, color: C.ink, background: "#fff", fontVariantNumeric: "tabular-nums" }}
+        style={{ width, height: 28, boxSizing: "border-box", padding: "0 8px", border: `1px solid ${C.sub}`, borderRadius: 999, textAlign: "center", fontFamily: SERIF, fontSize: 12.5, color: C.ink, background: "#fff", fontVariantNumeric: "tabular-nums" }}
       />
       {unit && <span style={{ fontFamily: SERIF, color: C.muted }}>{unit}</span>}
     </label>
   );
 }
 
-/** 켜고 끄는 작은 스위치 */
+/** 켜고 끄는 알약 (켜면 파랑) */
 export function Toggle({ on, onChange, children, title }: { on: boolean; onChange: (v: boolean) => void; children: ReactNode; title?: string }) {
   return (
-    <button type="button" role="switch" aria-checked={on} title={title} onClick={() => onChange(!on)} style={{ ...pill, gap: 6, paddingLeft: 6 }}>
-      <span style={{ width: 22, height: 13, borderRadius: 7, background: on ? C.accent : C.sub, position: "relative", transition: `background ${theme.motion.fast}ms` }}>
-        <span style={{ position: "absolute", top: 2, left: on ? 11 : 2, width: 9, height: 9, borderRadius: 5, background: "#fff", transition: `left ${theme.motion.fast}ms ${theme.motion.easeOut}` }} />
-      </span>
+    <button type="button" role="switch" aria-checked={on} title={title} onClick={() => onChange(!on)} style={on ? pillOn : pill}>
       {children}
     </button>
   );
 }
+
+/** 알약 모양 고르기 상자의 겉모양 (작은 ⌄ 표시) — 다른 고르기도 같이 쓴다 */
+export const selectPill: CSSProperties = { ...pill, appearance: "none", paddingRight: 24, backgroundImage: `linear-gradient(45deg, transparent 50%, ${C.muted} 50%), linear-gradient(135deg, ${C.muted} 50%, transparent 50%)`, backgroundPosition: "calc(100% - 13px) 55%, calc(100% - 8px) 55%", backgroundSize: "5px 5px", backgroundRepeat: "no-repeat" };
 
 /** 고르기 상자 (프리셋) */
 export function Pick<K extends string>({ value, options, onChange, name }: { value: K | ""; options: Array<{ key: K; label: string }>; onChange: (k: K) => void; name: string }) {
@@ -188,7 +168,7 @@ export function Pick<K extends string>({ value, options, onChange, name }: { val
       title={name}
       value={value}
       onChange={(e) => onChange(e.target.value as K)}
-      style={{ ...pill, appearance: "none", paddingRight: 24, backgroundImage: `linear-gradient(45deg, transparent 50%, ${C.muted} 50%), linear-gradient(135deg, ${C.muted} 50%, transparent 50%)`, backgroundPosition: "calc(100% - 13px) 55%, calc(100% - 8px) 55%", backgroundSize: "5px 5px", backgroundRepeat: "no-repeat" }}
+      style={selectPill}
     >
       {value === "" && <option value="">{name}</option>}
       {options.map((o) => (
@@ -206,10 +186,10 @@ export function Tex({ tex, size = 13, display = false }: { tex: string; size?: n
   return <span style={{ fontSize: size }} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
-/** 줄 — 단추 묶음 한 줄 */
+/** 줄 — 단추 묶음 한 줄 (가운데) */
 export function Row({ children, style }: { children: ReactNode; style?: CSSProperties }) {
   return (
-    <div data-export-skip style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, ...style }}>
+    <div data-export-skip style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: 8, ...style }}>
       {children}
     </div>
   );
@@ -277,10 +257,10 @@ export function fitCanvas(c: HTMLCanvasElement, w: number, h: number, extra = 1)
   return ctx;
 }
 
-/** 작은 정보 판 (그림 위 모서리) */
+/** 그림 위 모서리의 작은 읽기 — 상자 없이 옅은 흰 바탕만 */
 export function Panel({ children, style }: { children: ReactNode; style?: CSSProperties }) {
   return (
-    <div style={{ position: "absolute", background: "rgba(255,255,255,0.9)", border: `1px solid ${C.line}`, borderRadius: 8, padding: "5px 8px", fontSize: 11.5, lineHeight: 1.45, color: C.ink, pointerEvents: "none", fontVariantNumeric: "tabular-nums", ...style }}>
+    <div style={{ position: "absolute", background: "rgba(255,255,255,0.78)", borderRadius: 4, padding: "2px 5px", fontSize: 12, lineHeight: 1.45, color: C.ink, pointerEvents: "none", fontVariantNumeric: "tabular-nums", ...style }}>
       {children}
     </div>
   );

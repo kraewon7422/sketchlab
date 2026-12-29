@@ -1,8 +1,9 @@
 import { Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactElement } from "react";
 import { tr } from "../../../i18n";
+import { Note } from "../../notes";
 import { Slider } from "../../../render/figureKit";
-import { ACCENT, arrow, bar, fitCanvas, fix, GRID, hint, INK, local, mathText, MUTED, NEG, ORANGE, plotFrame, readout, sliders, uiText, useLoop } from "../engines/b-kit";
+import { ACCENT, arrow, bar, fitCanvas, fix, GRID, INK, local, mathText, MUTED, NEG, ORANGE, plotFrame, readout, sliders, uiText, useLoop } from "../engines/b-kit";
 import { compton, comptonShift, HC_EVNM } from "../engines/b-quantum";
 import { chip, controls, Stage, useStage, type SubProps } from "./b-quantum-kit";
 
@@ -254,7 +255,7 @@ export default function Compton({ p, set, interactive }: SubProps<ComptonP>): Re
             <Slider label="θ" name={tr("산란각", "Scattering angle")} value={p.theta} min={0} max={180} step={1} show={`${p.theta}°`} onSlide={(v, d) => set({ theta: v }, d, tr("산란각", "Scattering angle"))} />
           </div>
         )}
-        <div style={hint}>{tr("그림에서 끌어도 각이 바뀝니다 · 에너지가 큰 광자일수록 Δλ가 상대적으로 크게 보입니다", "Drag in the picture to change the angle · the shift matters more for high-energy photons")}</div>
+        <Note style={{ margin: 0 }}>{tr("그림을 끌어도 각이 바뀌어요 · 센 광자일수록 Δλ가 두드러져요", "Drag the picture to change the angle · Δλ stands out for high-energy photons")}</Note>
       </div>
     </>
   );

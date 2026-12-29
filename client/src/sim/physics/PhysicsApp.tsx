@@ -3,7 +3,7 @@ import { tr } from "../../i18n";
 import { readState, type SimAppProps } from "../types";
 import type { ModeProps } from "./modeTypes";
 import { btn, onBtn } from "../../render/figureKit";
-import { C } from "./ui";
+import { C, useElementSize } from "./ui";
 
 /**
  * 물리 샌드박스 — 한 상자 안에서 위쪽 탭으로 역학·유체·열역학·전자기·광학·양자·고체를 갈아탄다.
@@ -38,7 +38,6 @@ interface Saved {
   modes: Partial<Record<ModeKey, unknown>>;
 }
 
-const TAB_H = 38;
 const GRIP_H = 12;
 const MIN_H = 360;
 const MAX_H = 2400;
@@ -66,7 +65,10 @@ function PhysicsInner({ sim, onWrote }: { sim: SimAppProps; onWrote: (state: str
   const modesRef = useRef<Partial<Record<ModeKey, unknown>>>(first.modes ?? {});
   const [liveH, setLiveH] = useState<number | null>(null);
   const H = Math.round(liveH ?? data.h ?? 520);
-  const innerH = H - TAB_H - GRIP_H;
+  // 위 탭 줄은 좁은 상자에서 두 줄로 접힌다 → 실제 높이를 재서 뺀다
+  const tabRef = useRef<HTMLDivElement | null>(null);
+  const tabH = useElementSize(tabRef).h || 38;
+  const innerH = Math.max(120, H - tabH - GRIP_H);
 
   const write = (m: ModeKey, label: string) => {
     const state = JSON.stringify({ mode: m, modes: modesRef.current });
@@ -107,28 +109,15 @@ function PhysicsInner({ sim, onWrote }: { sim: SimAppProps; onWrote: (state: str
   };
 
   const View = VIEWS[mode];
+  const narrow = width < 420; // 휴대폰 폭: 탭 일곱 개가 한 줄에 들어가게 조금 촘촘히
+  // 기존 그림처럼 바깥 틀 없이: 위 가운데 탭 알약 · 그림 · 아래 높이 손잡이 (제목은 SimObject가 아래에 그린다)
   return (
-    <div
-      style={{
-        width,
-        height: H,
-        position: "relative",
-        background: "#fff",
-        border: `1px solid ${C.line}`,
-        borderRadius: 12,
-        overflow: "hidden",
-        pointerEvents: interactive ? "auto" : "none",
-        boxSizing: "border-box",
-        display: "flex",
-        flexDirection: "column",
-      }}
-    >
-      <div role="tablist" aria-label={tr("물리 분야", "Physics topic")} data-export-skip style={{ height: TAB_H, flex: "none", display: "flex", alignItems: "center", gap: 5, padding: "0 8px", borderBottom: `1px solid ${C.grid}`, overflowX: "auto", scrollbarWidth: "none" }}>
-        <span style={{ fontSize: 12.5, fontWeight: 600, color: C.ink, marginRight: 4, whiteSpace: "nowrap" }}>{tr("물리 샌드박스", "Physics Sandbox")}</span>
+    <div style={{ width, height: H, position: "relative", overflow: "hidden", pointerEvents: interactive ? "auto" : "none", boxSizing: "border-box", display: "flex", flexDirection: "column" }}>
+      <div ref={tabRef} role="tablist" aria-label={tr("물리 분야", "Physics topic")} data-export-skip style={{ flex: "none", display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: narrow ? 4 : 6, padding: "4px 0 8px" }}>
         {MODES.map((m) => {
           const on = m.key === mode;
           return (
-            <button key={m.key} type="button" role="tab" aria-selected={on} onClick={() => pick(m.key)} style={{ ...(on ? onBtn : btn), minHeight: 26, minWidth: 0, padding: "2px 10px", flex: "none" }}>
+            <button key={m.key} type="button" role="tab" aria-selected={on} onClick={() => pick(m.key)} style={{ ...(on ? onBtn : btn), flex: "none", ...(narrow ? { padding: "3px 7px" } : null) }}>
               {tr(m.ko, m.en)}
             </button>
           );
@@ -136,7 +125,7 @@ function PhysicsInner({ sim, onWrote }: { sim: SimAppProps; onWrote: (state: str
       </div>
       <div style={{ position: "relative", height: innerH, flex: "none", overflow: "hidden" }}>
         <Suspense fallback={<div style={{ height: "100%", display: "grid", placeItems: "center", fontSize: 13, color: C.muted }}>{tr("불러오는 중…", "Loading…")}</div>}>
-          <View key={mode} width={width - 2} height={innerH} interactive={interactive} saved={modesRef.current[mode]} save={save(mode)} sim={sim} />
+          <View key={mode} width={width} height={innerH} interactive={interactive} saved={modesRef.current[mode]} save={save(mode)} sim={sim} />
         </Suspense>
       </div>
       <div
@@ -149,9 +138,9 @@ function PhysicsInner({ sim, onWrote }: { sim: SimAppProps; onWrote: (state: str
         onPointerMove={onGripMove}
         onPointerUp={onGripUp}
         onPointerCancel={onGripUp}
-        style={{ height: GRIP_H, flex: "none", cursor: interactive ? "ns-resize" : undefined, touchAction: "none", display: "grid", placeItems: "center", borderTop: `1px solid ${C.grid}` }}
+        style={{ height: GRIP_H, flex: "none", cursor: interactive ? "ns-resize" : undefined, touchAction: "none", display: "grid", placeItems: "center" }}
       >
-        <span style={{ width: 36, height: 4, borderRadius: 2, background: liveH !== null ? C.accent : C.sub }} />
+        <span style={{ width: 36, height: 4, borderRadius: 2, background: liveH !== null ? C.accent : C.sub, opacity: interactive ? 1 : 0 }} />
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactElement } from "react";
 import { tr } from "../../../i18n";
-import { bar, readSaved, shell, subTab } from "../engines/b-kit";
+import { readSaved, shell, subTab, tabRow } from "../engines/b-kit";
 import type { ModeProps } from "../modeTypes";
 import Compton, { COMPTON0, type ComptonP } from "./b-quantum-compton";
 import Photo, { PHOTO0, type PhotoP } from "./b-quantum-photo";
@@ -68,7 +68,7 @@ export default function QuantumMode({ width, height, interactive, saved, save }:
 
   return (
     <div style={shell(width, height)}>
-      <div role="tablist" style={{ ...bar, flexWrap: "nowrap", overflowX: "auto", scrollbarWidth: "none" }}>
+      <div role="tablist" style={tabRow}>
         {TABS.map((t) => (
           <button key={t} type="button" role="tab" aria-selected={st.tab === t} disabled={!interactive && st.tab !== t} style={subTab(st.tab === t)} onClick={() => go(t)}>
             {names[t]}

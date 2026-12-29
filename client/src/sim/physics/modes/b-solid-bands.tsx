@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, type PointerEvent as RPointerEvent } from "react";
 import { tr } from "../../../i18n";
+import { useNotes } from "../../notes";
 import { Slider } from "../../../render/figureKit";
 import { ACCENT, arrow, bar, fitCanvas, fix, GRID, INK, local, mathText, MUTED, NEG, ORANGE, plotFrame, POS, sci, sliders, stage, uiText, useLoop, useSize } from "../engines/b-kit";
 import { braggAngles, braggIntensity } from "../engines/b-solid";
@@ -33,13 +34,11 @@ const RP = new Float64Array(NDOT);
 const dots = (n: number) => Math.max(0, Math.min(NDOT - 10, Math.round(5 * (Math.log10(Math.max(1, n)) - 7))));
 
 function box(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
-  ctx.fillStyle = "rgba(255,255,255,0.92)";
-  ctx.strokeStyle = GRID;
-  ctx.lineWidth = 1;
+  // 읽기 바탕 — 테두리 없이 옅은 흰 바탕만
+  ctx.fillStyle = "rgba(255,255,255,0.8)";
   ctx.beginPath();
-  ctx.roundRect(x, y, w, h, 8);
+  ctx.roundRect(x, y, w, h, 4);
   ctx.fill();
-  ctx.stroke();
 }
 
 /** 기울임 글자 + 아래 첨자 (예: E_F) — 끝 x를 돌려준다 */
@@ -70,6 +69,7 @@ export interface BandState {
 const CU_EF = 7.0;
 
 export function BandView({ st, set, playing }: ViewProps<BandState>) {
+  const notes = useNotes();
   const wrap = useRef<HTMLDivElement>(null);
   const { w, h } = useSize(wrap);
   const cv = useRef<HTMLCanvasElement>(null);
@@ -313,7 +313,7 @@ export function BandView({ st, set, playing }: ViewProps<BandState>) {
     const ly = h - foot + 8;
     if (metal) {
       rich(ctx, [{ t: "E", sub: "F" }, ` = ${fix(CU_EF, 1)} eV  ≫  `, { t: "kT" }, ` = ${fix(kT * 1000, 1)} meV`], 12, ly, 12.5, INK);
-      uiText(ctx, tr("페르미 준위 바로 위에 빈 상태가 있어 작은 전기장에도 전자가 움직인다 (도체)", "Empty states sit right above the Fermi level, so even a tiny field moves electrons (conductor)"), 12, ly + 18, 11.5, MUTED);
+      if (notes) uiText(ctx, tr("E_F 바로 위가 비어 있어 전자가 쉽게 움직여요 (도체)", "Empty states just above E_F let electrons move (conductor)"), 12, ly + 18, 11.5, MUTED);
     } else {
       const ni = car.ni;
       rich(ctx, [{ t: "n" }, ` = ${sci(car.n)}    `, { t: "p" }, ` = ${sci(car.p)}    `, { t: "n", sub: "i" }, ` = ${sci(ni)}  cm⁻³`], 12, ly, 12.5, INK);
@@ -407,6 +407,7 @@ export interface PNState {
 const NP = 56;
 
 export function PNView({ st, set, playing }: ViewProps<PNState>) {
+  const notes = useNotes();
   const wrap = useRef<HTMLDivElement>(null);
   const { w, h } = useSize(wrap);
   const cv = useRef<HTMLCanvasElement>(null);
@@ -659,11 +660,11 @@ export function PNView({ st, set, playing }: ViewProps<PNState>) {
     if (wide || ry < h - 30) {
       rich(ctx, [{ t: "V", sub: "bi" }, ` = ${fix(J.vbi, 3)} V    `, { t: "V" }, ` = ${fix(st.bias, 2)} V`], rx, ry, 12.5, INK);
       rich(ctx, [{ t: "I" }, ` = ${sci(ib)} A    `, { t: "W" }, ` = ${fix(J.w * 1e6, 3)} μm`], rx, ry + 18, 12.5, INK);
-      if (wide) {
+      if (wide && notes) {
         uiText(ctx, lines[2] as string, rx, ry + 38, 11.5, MUTED);
       }
     }
-    if (!wide) uiText(ctx, lines[2] as string, 12, h - 10, 11.5, MUTED);
+    if (!wide && notes) uiText(ctx, lines[2] as string, 12, h - 10, 11.5, MUTED);
   };
 
   useLoop(playing, (dt) => {
@@ -689,7 +690,7 @@ export function PNView({ st, set, playing }: ViewProps<PNState>) {
         <Chip on={Math.abs(st.bias + 3) < 0.01} onClick={() => set({ ...st, bias: -3 }, tr("전압", "Bias"))}>
           {tr("역방향 −3 V", "Reverse −3 V")}
         </Chip>
-        <span style={{ fontSize: 11.5, color: MUTED, marginLeft: 4 }}>Si · {tr("계단 접합", "abrupt junction")}</span>
+        {notes && <span style={{ fontSize: 12, color: MUTED }}>Si · {tr("계단 접합", "abrupt junction")}</span>}
       </div>
       <div style={sliders(2)}>
         <Slider label="V" name={tr("전압", "Bias voltage")} value={st.bias} min={-5} max={0.7} step={0.01} show={`${fix(st.bias, 2)} V`} onSlide={(v, done) => set({ ...st, bias: v }, done ? tr("전압", "Bias") : undefined)} />
@@ -741,6 +742,7 @@ export interface BraggState {
 }
 
 export function BraggView({ st, set, playing, interactive }: ViewProps<BraggState>) {
+  const notes = useNotes();
   const wrap = useRef<HTMLDivElement>(null);
   const { w, h } = useSize(wrap);
   const cv = useRef<HTMLCanvasElement>(null);
@@ -860,9 +862,9 @@ export function BraggView({ st, set, playing, interactive }: ViewProps<BraggStat
     // 판정
     const m = (2 * st.d * si) / st.lam;
     const near = Math.abs(m - Math.round(m)) < 0.04 && Math.round(m) >= 1;
-    box(ctx, 8, 8, Math.min(cw - 16, 232), 52);
+    box(ctx, 8, 8, Math.min(cw - 16, 232), near || notes ? 52 : 32);
     mathText(ctx, `2d sinθ = ${fix(2 * st.d * si, 3)} Å = ${fix(m, 2)} λ`, 18, 24, 13, INK);
-    uiText(ctx, near ? tr(`보강 간섭 (n = ${Math.round(m)}) — 강한 반사!`, `Constructive (n = ${Math.round(m)}) — strong reflection!`) : tr("위상이 어긋나 반사가 약하다", "Out of phase — weak reflection"), 18, 44, 12, near ? OK : MUTED);
+    if (near || notes) uiText(ctx, near ? tr(`보강 간섭 (n = ${Math.round(m)}) — 강한 반사!`, `Constructive (n = ${Math.round(m)}) — strong reflection!`) : tr("위상이 어긋나 반사가 약하다", "Out of phase — weak reflection"), 18, 44, 12, near ? OK : MUTED);
 
     // 세기 그래프
     const gx = split + 12;

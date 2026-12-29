@@ -1,8 +1,9 @@
 import { Pause, Play, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useReducer, useRef, useState, type ReactElement } from "react";
 import { tr } from "../../../i18n";
+import { Note, useNotes } from "../../notes";
 import { Slider } from "../../../render/figureKit";
-import { ACCENT, bar, fitCanvas, fix, GRID, hint, INK, mathText, MUTED, ORANGE, readout, sliders, uiText, useLoop } from "../engines/b-kit";
+import { ACCENT, bar, fitCanvas, fix, GRID, INK, mathText, MUTED, ORANGE, readout, sliders, uiText, useLoop } from "../engines/b-kit";
 import { barrierT, EU_EV, packetT, TU_S, Tunnel, wellStates } from "../engines/b-quantum";
 import { chip, controls, Stage, useStage, type SubProps } from "./b-quantum-kit";
 
@@ -46,6 +47,7 @@ function ViewChips({ p, set, interactive }: SubProps<TunnelP>) {
 }
 
 function Scatter({ p, set, interactive }: SubProps<TunnelP>): ReactElement {
+  const notes = useNotes();
   const s = useStage();
   const [playing, setPlaying] = useState(false);
   const [, tick] = useReducer((x: number) => x + 1, 0);
@@ -200,7 +202,7 @@ function Scatter({ p, set, interactive }: SubProps<TunnelP>): ReactElement {
             <span style={{ color: MUTED }}> · {tr("파속 평균", "packet avg")} {fix(Tp, 3)}</span>
           </div>
           <div style={{ color: MUTED, fontSize: 11.5 }}>
-            t = {fix((t.t * TU_S) / 1e-15, 1)} fs · {p.E < p.V0 ? tr("E < V₀ : 고전적으로는 못 지나감", "E < V₀: classically forbidden") : tr("E > V₀ : 그래도 일부는 반사", "E > V₀: some still reflects")}
+            t = {fix((t.t * TU_S) / 1e-15, 1)} fs{notes && <> · {p.E < p.V0 ? tr("E < V₀ : 고전적으로는 못 지나감", "E < V₀: classically forbidden") : tr("E > V₀ : 그래도 일부는 반사", "E > V₀: some still reflects")}</>}
           </div>
         </div>
       </Stage>
@@ -212,10 +214,9 @@ function Scatter({ p, set, interactive }: SubProps<TunnelP>): ReactElement {
           <button type="button" style={chip(false)} disabled={!interactive} onClick={reset} aria-label={tr("처음으로", "Reset")}>
             <RotateCcw size={14} />
           </button>
-          <span style={{ width: 4 }} />
           <ViewChips p={p} set={set} interactive={interactive} />
-          <span style={{ ...hint, marginLeft: "auto" }}>{tr("전자, 처음 파속 폭 1.5 nm", "Electron, initial packet width 1.5 nm")}</span>
         </div>
+        <Note style={{ margin: 0 }}>{tr("전자 · 처음 파속 폭 1.5 nm", "Electron · initial packet width 1.5 nm")}</Note>
         {interactive && (
           <div style={sliders(narrow ? 2 : 3)}>
             <Slider label="E" name={tr("전자 에너지", "Electron energy")} value={p.E} min={0.5} max={10} step={0.1} show={`${fix(p.E, 1)} eV`} onSlide={(v, d) => set({ E: v }, d, tr("전자 에너지", "Electron energy"))} />
@@ -229,6 +230,7 @@ function Scatter({ p, set, interactive }: SubProps<TunnelP>): ReactElement {
 }
 
 function Bound({ p, set, interactive }: SubProps<TunnelP>): ReactElement {
+  const notes = useNotes();
   const s = useStage();
   const well = useMemo(() => wellStates(p.wV0, p.wa), [p.wV0, p.wa]);
   const st = well.states;
@@ -320,7 +322,7 @@ function Bound({ p, set, interactive }: SubProps<TunnelP>): ReactElement {
               {tr("바닥 위 E₁", "E₁ above floor")} = {fix(e1.E + p.wV0, 3)} eV
             </div>
           )}
-          <div style={{ color: MUTED, fontSize: 11.5 }}>
+          <div style={{ color: MUTED, fontSize: 11.5, display: notes ? undefined : "none" }}>
             {tr("무한 우물이면", "Infinite well:")} π²ħ²/2ma² = {fix(einf, 3)} eV
           </div>
         </div>
@@ -328,8 +330,8 @@ function Bound({ p, set, interactive }: SubProps<TunnelP>): ReactElement {
       <div style={controls}>
         <div style={bar}>
           <ViewChips p={p} set={set} interactive={interactive} />
-          <span style={{ ...hint, marginLeft: "auto" }}>{tr("우물 밖으로 스며 나간 꼬리 = 터널링이 일어나는 이유", "The tails leaking outside the well are why tunnelling happens")}</span>
         </div>
+        <Note style={{ margin: 0 }}>{tr("우물 밖으로 스민 꼬리 = 터널링의 이유", "The tails outside the well are why tunnelling happens")}</Note>
         {interactive && (
           <div style={sliders(narrow ? 1 : 2)}>
             <Slider label="V₀" name={tr("우물 깊이", "Well depth")} value={p.wV0} min={1} max={30} step={0.5} show={`${fix(p.wV0, 1)} eV`} onSlide={(v, d) => set({ wV0: v }, d, tr("우물 깊이", "Well depth"))} />

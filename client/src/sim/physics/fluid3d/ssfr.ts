@@ -367,7 +367,7 @@ export class FluidRenderer {
     // 화면: 배경 · 선 · 장애물 구
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, W, H);
-    gl.clearColor(0.975, 0.98, 0.99, 1);
+    gl.clearColor(1, 1, 1, 1); // 종이와 같은 흰 바탕 (기존 그림처럼 틀 없이)
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);

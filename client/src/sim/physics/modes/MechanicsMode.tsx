@@ -28,6 +28,7 @@ import {
   type World,
 } from "../engines/mechanics";
 import type { ModeProps } from "../modeTypes";
+import { Note } from "../../notes";
 import { Arrow, C, fmt, localPoint, Num, Panel, Pick, Pill, Range, Row, Seg, SERIF, Toggle, useElementSize, useLoop } from "../ui";
 
 /**
@@ -595,7 +596,7 @@ export default function MechanicsMode({ width, height, interactive, saved, save 
     tool === "hand"
       ? play === "play"
         ? tr("물체를 잡아 던져 보세요", "Grab an object and throw it")
-        : tr("끌어 옮기기 · 파란 점: 처음 속도 · 주황 네모: 일정한 힘", "Drag to move · blue dot: initial velocity · orange square: constant force")
+        : tr("끌어 옮기기 · 파란 점 = 처음 속도 · 주황 네모 = 힘", "Drag to move · blue dot = velocity · orange square = force")
       : tool === "spring" || tool === "rod" || tool === "rope"
         ? tr("물체(또는 빈 곳)에서 물체로 끌어 잇기", "Drag from an object (or empty space) to another object")
         : tool === "ramp" || tool === "wall"
@@ -608,15 +609,14 @@ export default function MechanicsMode({ width, height, interactive, saved, save 
     <div style={{ width, height, display: "flex", flexDirection: "column" }}>
       <Row style={{ padding: "6px 8px 4px" }}>
         <Pick name={tr("장면", "Scene")} value={ui.preset} options={PRESETS.map((p) => ({ key: p.key, label: tr(p.ko, p.en) }))} onChange={loadPreset} />
-        <span style={{ width: 1, height: 18, background: C.line }} />
         {tools.map((t) => (
           <Pill key={t.k} on={tool === t.k} title={tr(t.ko, t.en)} onClick={() => setTool(t.k)} style={{ padding: "2px 8px" }}>
             {t.icon}
-            {width >= 760 && <span>{tr(t.ko, t.en)}</span>}
+            {width >= 900 && <span>{tr(t.ko, t.en)}</span>}
           </Pill>
         ))}
       </Row>
-      <div ref={stageRef} style={{ position: "relative", flex: 1, minHeight: 0, borderTop: `1px solid ${C.grid}`, borderBottom: `1px solid ${C.grid}` }}>
+      <div ref={stageRef} style={{ position: "relative", flex: 1, minHeight: 0 }}>
         <svg
           width={cw}
           height={ch}
@@ -775,10 +775,10 @@ export default function MechanicsMode({ width, height, interactive, saved, save 
         <div style={{ position: "absolute", left: 12, bottom: FLOOR_PAD + 26, fontFamily: SERIF, fontSize: 13, color: C.ink, pointerEvents: "none" }}>
           <i>t</i> = {fmt(world.t, 2)} s
         </div>
-        {interactive && cw >= 520 && <div style={{ position: "absolute", right: 10, bottom: FLOOR_PAD + 4, fontSize: 11.5, color: C.muted, pointerEvents: "none", textAlign: "right" }}>{hint}</div>}
       </div>
+      {interactive && <Note style={{ margin: "2px 6px 0" }}>{hint}</Note>}
       {/* 시간 */}
-      <Row style={{ padding: "5px 8px 2px", flexWrap: "nowrap" }}>
+      <Row style={{ padding: "5px 6px 2px", gap: 6 }}>
         <Pill title={tr("처음으로", "Back to start")} onClick={() => scrub(0, true)}>
           <SkipBack size={13} />
         </Pill>
@@ -801,7 +801,7 @@ export default function MechanicsMode({ width, height, interactive, saved, save 
           value={Math.min(cursorRef.current, Math.max(1, hist.count - 1))}
           onChange={(e) => scrub(Number(e.target.value), false)}
           onPointerUp={(e) => scrub(Number(e.currentTarget.value), true)}
-          style={{ flex: 1, minWidth: 60, accentColor: C.accent, touchAction: "pan-x" }}
+          style={{ flex: "1 1 120px", minWidth: 120, accentColor: C.accent, touchAction: "pan-x" }}
         />
         <Pick name={tr("재생 속도", "Playback speed")} value={String(ui.speed)} options={SPEEDS.map((s) => ({ key: String(s), label: `${s}×` }))} onChange={(v) => setOpt({ speed: Number(v) }, tr("재생 속도", "Playback speed"))} />
         <Pill title={tr("지금 상태 저장 (비교용)", "Save this state (to compare)")} onClick={snapshot} on={false}>
@@ -862,10 +862,10 @@ export default function MechanicsMode({ width, height, interactive, saved, save 
             <Seg size="s" value={world.params.air ? "air" : "vac"} options={[{ key: "air", label: tr("공기", "Air") }, { key: "vac", label: tr("진공", "Vacuum") }]} onChange={(k) => editWorld((w) => (w.params.air = k === "air"), true, tr("공기 저항", "Air resistance"))} />
             {world.params.air && <Range label="ρ" name={tr("공기 밀도", "Air density")} value={world.params.rho} min={0.1} max={6} step={0.05} show={`${fmt(world.params.rho, 2)}`} width={130} onChange={(v, done) => editWorld((w) => (w.params.rho = v), done, tr("공기 밀도", "Air density"))} />}
             <Toggle on={ui.showV} onChange={(v) => setOpt({ showV: v }, tr("속도 화살표", "Velocity arrows"))}>
-              <span style={{ color: C.accent }}>v</span>
+              <i style={{ fontFamily: SERIF, color: ui.showV ? undefined : C.accent }}>v</i>
             </Toggle>
             <Toggle on={ui.showA} onChange={(v) => setOpt({ showA: v }, tr("가속도 화살표", "Acceleration arrows"))}>
-              <span style={{ color: C.orange }}>a</span>
+              <i style={{ fontFamily: SERIF, color: ui.showA ? undefined : C.orange }}>a</i>
             </Toggle>
             <Toggle on={ui.trails} onChange={(v) => setOpt({ trails: v }, tr("자취", "Trails"))}>
               {tr("자취", "Trails")}

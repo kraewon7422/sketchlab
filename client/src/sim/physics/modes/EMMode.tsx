@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactElement } from "react";
 import { tr } from "../../../i18n";
-import { bar, readSaved, shell, subTab } from "../engines/b-kit";
+import { readSaved, shell, subTab, tabRow } from "../engines/b-kit";
 import type { ModeProps } from "../modeTypes";
 import Electric, { type EState, E_DEFAULT } from "./b-em-electric";
 import Faraday, { type FState, F_DEFAULT } from "./b-em-faraday";
@@ -56,7 +56,7 @@ export default function EMMode({ width, height, interactive, saved, save }: Mode
   const sub = { interactive };
   return (
     <div style={shell(width, height)}>
-      <div role="tablist" style={{ ...bar, gap: 0 }}>
+      <div role="tablist" style={tabRow}>
         {tabs.map(([k, name]) => (
           <button key={k} type="button" role="tab" aria-selected={st.tab === k} onClick={() => pick(k)} style={subTab(st.tab === k)}>
             {name}

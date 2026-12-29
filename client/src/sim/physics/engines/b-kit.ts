@@ -202,13 +202,9 @@ export function uiText(ctx: CanvasRenderingContext2D, s: string, x: number, y: n
 
 /** 작은 그래프 틀: 축 + 이름. 안쪽 영역 {x,y,w,h}를 돌려준다 */
 export function plotFrame(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, xl: string, yl: string): { x: number; y: number; w: number; h: number } {
-  ctx.fillStyle = "rgba(255,255,255,0.92)";
-  ctx.strokeStyle = GRID;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, 8);
-  ctx.fill();
-  ctx.stroke();
+  // 틀 상자는 그리지 않는다 (기존 그림처럼 종이 위에 바로) — 뒤 그림만 옅게 가린다
+  ctx.fillStyle = "rgba(255,255,255,0.88)";
+  ctx.fillRect(x, y, w, h);
   const p = { x: x + 30, y: y + 10, w: w - 42, h: h - 34 };
   ctx.strokeStyle = INK;
   ctx.fillStyle = INK;
@@ -220,32 +216,24 @@ export function plotFrame(ctx: CanvasRenderingContext2D, x: number, y: number, w
   return p;
 }
 
-// ── 공통 모양 (figureKit의 btn·onBtn·Slider와 함께)
+// ── 공통 모양 (figureKit의 btn·onBtn·Slider와 같은 말투: 바깥 틀 없음 · 가운데 줄 · 알약 단추)
 
-/** 모드 전체 틀: 위 조작 줄 · 캔버스 · 아래 조작 칸 */
+/** 모드 전체 틀: 위 조작 줄 · 그림 · 아래 조작 칸 */
 export const shell = (w: number, h: number) => ({ width: w, height: h, display: "flex", flexDirection: "column", gap: 6, color: INK, fontFamily: UI, userSelect: "none" }) as const;
-/** 조작 줄 */
-export const bar = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, minHeight: 30 } as const;
-/** 슬라이더 칸 (2열) */
-export const sliders = (cols: number) => ({ display: "grid", gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, columnGap: 14, rowGap: 2 }) as const;
-/** 캔버스 상자 */
-export const stage = { position: "relative", flex: 1, minHeight: 120, border: `1px solid ${GRID}`, borderRadius: 12, overflow: "hidden", background: "#fff" } as const;
-/** 하위 탭 (밑줄형) */
-export const subTab = (on: boolean) =>
-  ({
-    border: "none",
-    background: "none",
-    padding: "4px 2px",
-    margin: "0 6px",
-    fontSize: 12.5,
-    color: on ? INK : MUTED,
-    fontWeight: on ? 600 : 400,
-    borderBottom: `2px solid ${on ? ACCENT : "transparent"}`,
-    cursor: "pointer",
-    pointerEvents: "auto",
-    whiteSpace: "nowrap",
-  }) as const;
-/** 캔버스 위에 띄우는 읽기 칸 */
-export const readout = { position: "absolute", left: 8, top: 8, padding: "5px 9px", borderRadius: 8, background: "rgba(255,255,255,0.9)", border: `1px solid ${GRID}`, fontFamily: MATH, fontSize: 13, lineHeight: 1.45, color: INK, pointerEvents: "none", maxWidth: "62%" } as const;
-/** 작은 안내 글 */
-export const hint = { fontSize: 11.5, color: MUTED, wordBreak: "keep-all" } as const;
+/** 조작 줄 (가운데, 줄바꿈) */
+export const bar = { display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 30 } as const;
+/** 슬라이더 칸 — 많아야 cols열, 한 칸이 160px보다 좁아지면 줄을 줄인다 (휴대폰 폭에서 막대가 뭉개지지 않게) */
+export const sliders = (cols: number) => ({ display: "grid", gridTemplateColumns: `repeat(auto-fit, minmax(max(160px, calc((100% - ${(cols - 1) * 14}px) / ${cols})), 1fr))`, columnGap: 14, rowGap: 2 }) as const;
+/** 그림 칸 — 테두리·바탕 없이 종이 위에 바로 */
+export const stage = { position: "relative", flex: 1, minHeight: 120, overflow: "hidden" } as const;
+/** figureKit의 btn·onBtn과 같은 알약 (엔진·시험이 화면 꾸러미를 끌어오지 않게 여기 따로 적는다) */
+const pillBase = { minWidth: 30, minHeight: 30, padding: "3px 10px", border: `1px solid ${theme.color.sub}`, borderRadius: 999, background: theme.color.bg, color: theme.color.ink, fontSize: 12.5, cursor: "pointer", whiteSpace: "nowrap", pointerEvents: "auto", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 4 } as const;
+const pillOnBase = { ...pillBase, background: theme.color.accent, color: "#fff", border: `1px solid ${theme.color.accent}` } as const;
+/** 하위 탭 = 알약 단추 (고른 것만 파랑) */
+export const subTab = (on: boolean) => ({ ...(on ? pillOnBase : pillBase), minHeight: 28, padding: "2px 11px" }) as const;
+/** 하위 탭 줄 */
+export const tabRow = { display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: 6 } as const;
+/** 그림 위에 띄우는 읽기 — 상자 없이 옅은 흰 바탕만 */
+export const readout = { position: "absolute", left: 6, top: 6, padding: "2px 5px", borderRadius: 4, background: "rgba(255,255,255,0.78)", fontFamily: MATH, fontSize: 12.5, lineHeight: 1.4, color: INK, pointerEvents: "none", maxWidth: "62%" } as const;
+/** 작은 안내 글 (보통 <Note> 안에 둔다) */
+export const hint = { fontSize: 12, color: MUTED, wordBreak: "keep-all", textAlign: "center" } as const;

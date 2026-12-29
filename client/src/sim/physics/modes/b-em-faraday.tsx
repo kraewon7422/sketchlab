@@ -2,9 +2,10 @@ import { Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type ReactElement } from "react";
 import { btn, onBtn, Slider } from "../../../render/figureKit";
 import { tr } from "../../../i18n";
+import { Note } from "../../notes";
 import { coilLinkage } from "../engines/b-em";
-import { ACCENT, bar, fitCanvas, hint, INK, local, mathText, MUTED, NEG, ORANGE, plotFrame, POS, readout, fix, sliders, stage, uiText, useLoop, useSize } from "../engines/b-kit";
-import { Btn, Line, Sep, type SubProps } from "./b-em-ui";
+import { ACCENT, bar, fitCanvas, INK, local, mathText, MUTED, NEG, ORANGE, plotFrame, POS, readout, fix, sliders, stage, uiText, useLoop, useSize } from "../engines/b-kit";
+import { Btn, Line, type SubProps } from "./b-em-ui";
 
 /**
  * 전자기 유도 — 막대자석을 코일 속으로 넣었다 빼면 검류계 바늘이 흔들린다.
@@ -347,9 +348,8 @@ export default function Faraday({ interactive, st, set }: SubProps<FState>): Rea
           {auto ? <Pause size={14} /> : <Play size={14} />} {auto ? tr("멈추기", "Pause") : tr("자동 왕복", "Auto in & out")}
         </button>
         <Btn onClick={() => set({ flip: !st.flip }, tr("자석 뒤집기", "Flip magnet"))}>{tr("N↔S 뒤집기", "Flip N↔S")}</Btn>
-        <Sep />
-        <span style={hint}>{tr("자석을 끌어 코일에 넣었다 빼 보세요 · 렌츠 법칙: 유도 전류는 자속 변화를 방해한다", "Drag the magnet through the coil · Lenz’s law: the induced current opposes the change")}</span>
       </div>
+      <Note style={{ margin: 0 }}>{tr("자석을 끌어 코일에 넣고 빼기 · 유도 전류는 자속 변화를 막는다", "Drag the magnet through the coil · the induced current opposes the change")}</Note>
       <div style={sliders(3)}>
         <Slider label="N" name={tr("감은 수", "Turns")} value={st.N} min={10} max={500} step={10} show={`${st.N}`} onSlide={(v, done) => set({ N: v }, done ? tr("감은 수", "Turns") : undefined)} />
         <Slider label="m" name={tr("자석 세기", "Magnet strength")} value={st.m} min={0.2} max={3} step={0.1} show={`×${st.m.toFixed(1)}`} onSlide={(v, done) => set({ m: v }, done ? tr("자석 세기", "Magnet strength") : undefined)} />

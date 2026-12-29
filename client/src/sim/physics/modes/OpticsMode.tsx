@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactElement } from "react";
 import { tr } from "../../../i18n";
 import { btn, onBtn, Slider } from "../../../render/figureKit";
-import { ACCENT, arrow, bar, fitCanvas, fix, GRID, gridLines, hint, INK, local, mathText, NEG, ORANGE, readout, readSaved, shell, sliders, stage, uiText, useSize, wavelengthRGB } from "../engines/b-kit";
+import { ACCENT, arrow, bar, fitCanvas, fix, gridLines, INK, local, mathText, NEG, ORANGE, readout, readSaved, shell, sliders, stage, uiText, useSize, wavelengthRGB } from "../engines/b-kit";
 import { buildScene, cauchy, criticalAngle, GLASS, GLASSES, imageOf, inPoly, makeEl, mirrorR, NM_D, Tracer, type El, type Glass, type Kind, type Scene, type Src } from "../engines/b-optics";
 import type { ModeProps } from "../modeTypes";
+import { selectPill } from "../ui";
+import { Note } from "../../notes";
 
 /**
  * 광학 샌드박스 — 광원·렌즈·거울·유리·프리즘·광섬유를 끌어 놓고 광선이 어떻게 꺾이는지 본다.
@@ -471,7 +473,7 @@ function drawSnell(ctx: CanvasRenderingContext2D, tracer: Tracer) {
 
 // ─────────────────────────────────────────────── 화면
 
-const selectStyle: CSSProperties = { ...btn, padding: "3px 8px", fontFamily: "inherit" };
+const selectStyle: CSSProperties = selectPill;
 
 export default function OpticsMode({ width, height, interactive, saved, save }: ModeProps): ReactElement {
   const [st, setSt] = useState<St>(() => {
@@ -614,7 +616,6 @@ export default function OpticsMode({ width, height, interactive, saved, save }: 
             </option>
           ))}
         </select>
-        <span style={{ width: 1, height: 18, background: GRID, margin: "0 2px" }} />
         {tools.map(([k, name]) => (
           <button key={k} type="button" disabled={!interactive} style={btn} onClick={() => add(k)}>
             + {name}
@@ -637,18 +638,21 @@ export default function OpticsMode({ width, height, interactive, saved, save }: 
       </div>
 
       {/* 아래: 고른 요소의 값 */}
-      <div style={{ minHeight: 92, display: "flex", flexDirection: "column", gap: 4 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
         {S ? (
           <Panel e={S} edit={edit} remove={remove} interactive={interactive} />
         ) : (
           <>
             <div style={{ ...bar, pointerEvents: interactive ? "auto" : "none", opacity: interactive ? 1 : 0.55 }}>
-              <span style={{ ...hint, flex: 1, minWidth: 200 }}>{tr("요소를 눌러 고르고 끌어서 옮기세요. 위의 작은 동그라미를 끌면 돌아갑니다 (Shift: 15°씩).", "Tap an element to select it, then drag to move it. Drag the small circle above it to rotate (hold Shift to snap to 15°).")}</span>
               <button type="button" disabled={!interactive} style={st.partial ? onBtn : btn} onClick={() => commit({ ...st, partial: !st.partial }, tr("약한 반사 보기", "Show weak reflections"))}>
                 {tr("약한 반사", "Weak reflections")}
               </button>
             </div>
-            <div style={hint}>{tr("백색광은 유리 속에서 파장마다 다르게 꺾여 무지개 색으로 갈라집니다(분산). 10 px = 1 cm.", "Inside glass each wavelength bends by a different amount, so white light fans out into a spectrum (dispersion). 10 px = 1 cm.")}</div>
+            <Note style={{ margin: 0 }}>
+              {tr("눌러 고르고 끌어 옮기기 · 작은 동그라미로 돌리기", "Tap to select, drag to move · turn with the small circle")}
+              <br />
+              {tr("유리 속에서 색마다 다르게 꺾여 갈라져요 (분산) · 10 px = 1 cm", "Each colour bends differently in glass (dispersion) · 10 px = 1 cm")}
+            </Note>
           </>
         )}
       </div>
@@ -732,7 +736,6 @@ function Panel({ e, edit, remove, interactive }: { e: El; edit: (p: Partial<El>,
             {n}
           </button>
         ))}
-        <span style={{ width: 1, height: 18, background: GRID }} />
         <button type="button" style={chip(e.nm === 0)} onClick={() => edit({ nm: 0 }, true, tr("백색광", "White light"))}>
           {tr("백색", "White")}
         </button>
@@ -816,7 +819,6 @@ function Panel({ e, edit, remove, interactive }: { e: El; edit: (p: Partial<El>,
     <>
       <div style={{ ...bar, pointerEvents: interactive ? "auto" : "none", opacity: interactive ? 1 : 0.6 }}>
         {chips}
-        <span style={{ flex: 1 }} />
         <button type="button" style={{ ...btn, color: "#B91C1C", borderColor: "#FCA5A5" }} onClick={remove}>
           {tr("지우기", "Delete")}
         </button>

@@ -5,6 +5,7 @@ import { FlipFluid, splat, SPLASH, type Obstacle } from "../engines/fluid";
 import { SmokeFluid } from "../engines/smoke";
 import Fluid3D, { type F3State } from "../fluid3d/Fluid3D";
 import type { ModeProps } from "../modeTypes";
+import { Note, useNotes } from "../../notes";
 import { C, fitCanvas, fmt, localPoint, Panel, Pick, Pill, Range, Row, Seg, SERIF, Tex, useElementSize, useLoop } from "../ui";
 
 /**
@@ -611,6 +612,7 @@ function Fluid2D({ width, height, interactive, saved, save }: ModeProps): ReactE
   const f = water.current;
   const s = smoke.current;
   const cyl = s?.obstacles[0];
+  const notes = useNotes();
   const Re = s && cyl && s.inflow > 0 ? (s.inflow * 2 * cyl.r) / Math.max(1e-6, s.nu0) : null;
   let depth = 0;
   if (f) {
@@ -649,14 +651,6 @@ function Fluid2D({ width, height, interactive, saved, save }: ModeProps): ReactE
   return (
     <div style={{ width, height, display: "flex", flexDirection: "column" }}>
       <Row style={{ padding: "6px 8px 4px" }}>
-        <Seg
-          value={o.sub}
-          options={[
-            { key: "water", label: tr("물", "Water") },
-            { key: "smoke", label: tr("연기·염료", "Smoke & dye") },
-          ]}
-          onChange={(k) => set({ sub: k }, true, tr("유체 종류", "Fluid type"))}
-        />
         {o.sub === "water" ? (
           <Pick
             name={tr("장면", "Scene")}
@@ -710,7 +704,6 @@ function Fluid2D({ width, height, interactive, saved, save }: ModeProps): ReactE
             onChange={(k) => set({ liquid: k, mu: LIQUIDS[k].mu, rho: LIQUIDS[k].rho, flip: k === "water" ? 0.92 : oRef.current.flip }, true, tr("액체 바꾸기", "Change liquid"))}
           />
         )}
-        <span style={{ flex: 1 }} />
         {selected && (
           <Pill title={tr("고른 것 지우기 (Delete 키)", "Delete selected (Delete key)")} onClick={removeSelected}>
             <Trash2 size={13} /> {tr("지우기", "Delete")}
@@ -738,7 +731,7 @@ function Fluid2D({ width, height, interactive, saved, save }: ModeProps): ReactE
           <RotateCcw size={13} />
         </Pill>
       </Row>
-      <div ref={stageRef} style={{ position: "relative", flex: 1, minHeight: 0, borderTop: `1px solid ${C.grid}`, borderBottom: `1px solid ${C.grid}`, background: "#fff" }}>
+      <div ref={stageRef} style={{ position: "relative", flex: 1, minHeight: 0 }}>
         <canvas
           ref={canvasRef}
           tabIndex={interactive ? 0 : -1}
@@ -779,28 +772,27 @@ function Fluid2D({ width, height, interactive, saved, save }: ModeProps): ReactE
                   <i>Re</i> = <i>UD</i>/<i>ν</i> ≈ <b>{fmt(Re, 0)}</b>
                 </div>
               )}
-              {Re !== null && <div style={{ color: C.muted, fontSize: 11 }}>{Re < 47 ? tr("층흐름 — 소용돌이가 떨어지지 않음", "Laminar — no shedding") : Re < 200 ? tr("주기적인 소용돌이 떨어짐", "Periodic vortex shedding") : tr("흐트러진 소용돌이 길", "Irregular wake")}</div>}
+              {notes && Re !== null && <div style={{ color: C.muted, fontSize: 11 }}>{Re < 47 ? tr("층흐름 — 소용돌이가 떨어지지 않음", "Laminar — no shedding") : Re < 200 ? tr("주기적인 소용돌이 떨어짐", "Periodic vortex shedding") : tr("흐트러진 소용돌이 길", "Irregular wake")}</div>}
             </>
           ) : null}
         </Panel>
-        {interactive && (
-          <div style={{ position: "absolute", left: 14, top: 2, fontSize: 11.5, color: C.muted, pointerEvents: "none" }}>
-            {o.sub === "water"
-              ? o.tool === "push"
-                ? tr("끌어서 물을 밀어 보세요 · 공·장애물은 끌어 옮기기", "Drag to push the water · drag balls and obstacles to move them")
-                : o.tool === "pour"
-                  ? tr("누르고 있으면 물이 나와요", "Hold to pour water")
-                  : tr("누르면 놓기 · 끌어 옮기기", "Tap to place · drag to move")
-              : tr("끌어서 염료 붓기 · 원기둥은 끌어 옮기기", "Drag to inject dye · drag the cylinder to move it")}
+      </div>
+      <Note>
+        {o.sub === "water"
+          ? o.tool === "push"
+            ? tr("끌어서 물 밀기 · 공·장애물은 끌어 옮기기", "Drag to push water · drag balls and obstacles")
+            : o.tool === "pour"
+              ? tr("누르고 있으면 물이 나와요", "Hold to pour")
+              : tr("누르면 놓기 · 끌어 옮기기", "Tap to place · drag to move")
+          : tr("끌어서 염료 붓기 · 원기둥은 끌어 옮기기", "Drag to add dye · drag the cylinder")}
+        {" · "}
+        {o.sub === "water" ? tr("FLIP 입자-격자", "FLIP particle‑in‑cell") : tr("안정 유체 (Stam)", "Stable fluids (Stam)")}
+        {width >= 560 && (
+          <div style={{ color: C.ink, whiteSpace: "nowrap", overflow: "hidden" }}>
+            <Tex tex={"\\rho\\Big(\\frac{\\partial \\mathbf u}{\\partial t}+(\\mathbf u\\cdot\\nabla)\\mathbf u\\Big)=-\\nabla p+\\mu\\nabla^2\\mathbf u+\\rho\\mathbf g,\\quad \\nabla\\cdot\\mathbf u=0"} size={12} />
           </div>
         )}
-      </div>
-      <Row style={{ padding: "4px 8px 0", justifyContent: "space-between", flexWrap: "nowrap" }}>
-        <span style={{ color: C.ink, whiteSpace: "nowrap", overflow: "hidden", minWidth: 0 }}>
-          <Tex tex={"\\rho\\Big(\\frac{\\partial \\mathbf u}{\\partial t}+(\\mathbf u\\cdot\\nabla)\\mathbf u\\Big)=-\\nabla p+\\mu\\nabla^2\\mathbf u+\\rho\\mathbf g,\\quad \\nabla\\cdot\\mathbf u=0"} size={12} />
-        </span>
-        {width >= 620 && <span style={{ fontSize: 11.5, color: C.muted, whiteSpace: "nowrap" }}>{o.sub === "water" ? tr("FLIP/PIC 입자-격자", "FLIP/PIC particle-in-cell") : tr("안정 유체 (Stam)", "Stable fluids (Stam)")}</span>}
-      </Row>
+      </Note>
       <Row style={{ padding: "4px 8px 6px" }}>
         {o.sub === "water" ? (
           <>
@@ -865,28 +857,39 @@ export default function FluidMode(props: ModeProps): ReactElement {
     all.current = { ...all.current, ...patch };
     props.save(all.current, label);
   };
+  const notes = useNotes();
+  // 물(2D) · 연기·염료(2D) · 3D 물 — 한 줄 알약으로 (저장 모양은 그대로: dim + sub)
+  const [sub, setSub] = useState<Sub>(all.current.sub === "smoke" ? "smoke" : "water");
+  const tab: Sub | "3d" = dim === "3d" ? "3d" : sub;
   const ROW = 40;
   return (
     <div style={{ width: props.width, height: props.height, display: "flex", flexDirection: "column" }}>
-      <Row style={{ padding: "6px 8px 0" }}>
+      <Row style={{ padding: "0 8px", height: ROW - 4, flex: "none" }}>
         <Seg
-          value={dim}
+          value={tab}
           options={[
-            { key: "2d", label: tr("2D 평면", "2D") },
-            { key: "3d", label: tr("3D 입체", "3D") },
+            { key: "water", label: tr("물", "Water") },
+            { key: "smoke", label: tr("연기·염료", "Smoke & dye") },
+            { key: "3d", label: tr("3D 물", "3D water") },
           ]}
           onChange={(k) => {
-            setDim(k);
-            put({ dim: k }, tr("2D/3D 바꾸기", "Switch 2D/3D"));
+            if (k === "3d") {
+              setDim("3d");
+              put({ dim: "3d" }, tr("2D/3D 바꾸기", "Switch 2D/3D"));
+            } else {
+              setDim("2d");
+              setSub(k);
+              put({ dim: "2d", sub: k }, tr("유체 종류", "Fluid type"));
+            }
           }}
         />
-        <span style={{ fontSize: 11.5, color: C.muted }}>{dim === "2d" ? tr("단면을 자세히 · 연기·염료까지", "Detailed cross-section · smoke and dye too") : tr("상자 속 물 전체 · 돌려 보고 흔들기", "The whole tank · rotate and shake")}</span>
+        {notes && <span style={{ fontSize: 12, color: C.muted }}>{dim === "2d" ? tr("단면", "Cross-section") : tr("돌리고 흔들기", "Rotate and shake")}</span>}
       </Row>
       {dim === "2d" ? (
-        <Fluid2D {...props} height={props.height - ROW} saved={all.current} save={(st, label) => put(st as Saved, label)} />
+        <Fluid2D key={sub} {...props} height={props.height - ROW} saved={all.current} save={(st, label) => put(st as Saved, label)} />
       ) : (
-        <div style={{ padding: "6px 8px 0" }}>
-          <Fluid3D width={props.width - 16} height={props.height - ROW - 8} interactive={props.interactive} saved={all.current.d3} save={(st, label) => put({ d3: st }, label)} />
+        <div style={{ paddingTop: 2 }}>
+          <Fluid3D width={props.width} height={props.height - ROW - 4} interactive={props.interactive} saved={all.current.d3} save={(st, label) => put({ d3: st }, label)} />
         </div>
       )}
     </div>

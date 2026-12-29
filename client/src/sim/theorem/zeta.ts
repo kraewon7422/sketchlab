@@ -1,7 +1,6 @@
 /**
- * 리만 제타 함수 ζ(s) — 리만 가설: "자명하지 않은 영점은 모두 Re s = 1/2 위에 있다".
- *   2026.11 Claude로 만든 증명이 Lean 코드로 발표됨 (Lean FRO·Mathlib 인증, 수학자 검토 중) — RiemannView 머리말.
- *   문제 소개(클레이 연구소): https://www.claymath.org/millennium/riemann-hypothesis/
+ * 리만 제타 함수 ζ(s) — 리만 가설: "자명하지 않은 영점은 모두 Re s = 1/2 위에 있다". 아직 증명되지 않았다 (미해결).
+ *   클레이 밀레니엄 문제: https://www.claymath.org/millennium/riemann-hypothesis/
  *   처음 영점들의 값: LMFDB https://www.lmfdb.org/zeros/zeta/ (14.134725…, 21.022039…, 25.010857…)
  *
  * 계산:

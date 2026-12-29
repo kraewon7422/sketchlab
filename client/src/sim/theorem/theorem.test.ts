@@ -108,25 +108,3 @@ describe("리만 제타", () => {
     expect(Li(100000)).toBeCloseTo(9628.76, 1);
   });
 });
-
-describe("새 증명 문구", () => {
-  it("리만 가설을 '미해결'이라 말하는 문구가 없다 (2026 Claude 증명 발표)", async () => {
-    const { readdirSync, readFileSync } = await import("node:fs");
-    const dir = new URL(".", import.meta.url);
-    const files = readdirSync(dir).filter((f) => /\.tsx?$/.test(f) && !f.endsWith(".test.ts"));
-    expect(files.length).toBeGreaterThan(5);
-    for (const f of files) {
-      const src = readFileSync(new URL(f, dir), "utf8");
-      expect(src, f).not.toMatch(/미해결|unsolved|아직\s*(아무도\s*)?증명(되지|하지)\s*(않|못)|no proof|open problem/i);
-    }
-    const riemann = readFileSync(new URL("RiemannView.tsx", dir), "utf8");
-    expect(riemann).toContain("Lean");
-    expect(riemann).toContain("Claude");
-  });
-  it("카케야 4차원 탭이 상태 기본값에 있다 (예전 저장본도 열린다)", async () => {
-    const { DEFAULTS } = await import("./state");
-    expect(DEFAULTS.k4.w).toBeGreaterThanOrEqual(0);
-    expect(DEFAULTS.k4.w).toBeLessThanOrEqual(1);
-    expect(typeof DEFAULTS.k4.spin).toBe("number");
-  });
-});

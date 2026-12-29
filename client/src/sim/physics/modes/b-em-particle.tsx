@@ -2,9 +2,10 @@ import { Pause, Play, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactElement } from "react";
 import { onBtn, Slider } from "../../../render/figureKit";
 import { tr } from "../../../i18n";
+import { Note } from "../../notes";
 import { borisStep, cyclotronPeriod, cyclotronRadius } from "../engines/b-em";
-import { ACCENT, bar, fitCanvas, hint, INK, local, mathText, ME, MP, MUTED, NEG, ORANGE, POS, QE, readout, sci, sliders, stage, uiText, useLoop, useSize } from "../engines/b-kit";
-import { Btn, Line, Sep, Toggle, type SubProps } from "./b-em-ui";
+import { ACCENT, bar, fitCanvas, INK, local, mathText, ME, MP, MUTED, NEG, ORANGE, POS, QE, readout, sci, sliders, stage, uiText, useLoop, useSize } from "../engines/b-kit";
+import { Btn, Line, Toggle, type SubProps } from "./b-em-ui";
 
 /**
  * 하전 입자 — 균일한 B(종이에 수직)와 E 속의 전자·양성자·알파 입자 (SI 값, 보리스 적분).
@@ -497,7 +498,7 @@ export default function Particle({ interactive, st, set }: SubProps<QState>): Re
               <Line dim>
                 E = {sci(Ev)} V/m · B = {Bshow}
               </Line>
-              <Line dim>{tr("질량·전하와 상관없이 같은 속도로 표류", "Drift doesn’t depend on mass or charge")}</Line>
+              <Line note>{tr("질량·전하와 무관한 표류 속도", "Drift is independent of mass and charge")}</Line>
             </>
           )}
           {st.mode === "sel" && (
@@ -529,13 +530,11 @@ export default function Particle({ interactive, st, set }: SubProps<QState>): Re
         >
           <RotateCcw size={14} /> {tr("처음으로", "Reset")}
         </Btn>
-        <Sep />
         {(["cyc", "exb", "sel"] as Mode[]).map((m) => (
           <Toggle key={m} on={st.mode === m} onClick={() => set({ mode: m }, tr("운동 종류", "Motion type"))}>
             {m === "cyc" ? tr("원운동", "Circular") : m === "exb" ? tr("E×B 표류", "E×B drift") : tr("속도 선택기", "Velocity selector")}
           </Toggle>
         ))}
-        <Sep />
         {(["e", "p", "a"] as Sp[]).map((k) => (
           <Toggle key={k} on={st.sp === k} onClick={() => set({ sp: k }, tr("입자 종류", "Particle"))} title={NAME[k]()}>
             {k === "e" ? "e⁻" : k === "p" ? "p⁺" : "α"}
@@ -545,18 +544,18 @@ export default function Particle({ interactive, st, set }: SubProps<QState>): Re
       <div style={sliders(st.mode === "cyc" ? 2 : 2)}>
         <Slider label="B" name={tr("자기장 세기", "Magnetic field")} value={st.B} min={st.mode === "sel" ? 0.2 : -3} max={3} step={0.1} show={Bshow} onSlide={(v, done) => set({ B: Math.round(v * 10) / 10 }, done ? tr("자기장 세기", "Magnetic field") : undefined)} />
         {st.mode === "cyc" ? (
-          <Slider label="v" name={tr("속력", "Speed")} value={st.v} min={0.2} max={3} step={0.1} show={sci(v0, 1)} onSlide={(v, done) => set({ v }, done ? tr("속력", "Speed") : undefined)} />
+          <Slider label="v" name={tr("속력", "Speed")} value={st.v} min={0.2} max={3} step={0.1} show={sci(v0, 0)} onSlide={(v, done) => set({ v }, done ? tr("속력", "Speed") : undefined)} />
         ) : (
           <Slider label="E" name={tr("전기장 세기", "Electric field")} value={st.E} min={0} max={1} step={0.02} show={sci(Ev, 1)} onSlide={(v, done) => set({ E: v }, done ? tr("전기장 세기", "Electric field") : undefined)} />
         )}
       </div>
-      <span style={hint}>
+      <Note style={{ margin: 0 }}>
         {st.mode === "sel"
-          ? tr("위 판 +, 아래 판 −, B는 종이 안쪽 · 여러 속력의 입자를 쏜다", "Top plate +, bottom −, B into the page · particles fired at many speeds")
+          ? tr("위 판 +, 아래 판 −, B는 종이 안쪽", "Top plate +, bottom −, B into the page")
           : st.mode === "cyc"
-            ? tr("멈춘 상태에서 파란 v 화살표 끝을 끌어 방향·속력 정하기 · 점선 = 예상 궤도", "While paused, drag the tip of the blue v arrow · dashed circle = predicted orbit")
-            : tr("E는 위쪽 · 처음엔 거의 정지 → 사이클로이드를 그리며 옆으로 표류", "E points up · starts almost at rest, then drifts sideways along a cycloid")}
-      </span>
+            ? tr("멈추고 파란 v 끝 끌기 · 점선 = 예상 궤도", "Paused: drag the blue v tip · dashed = predicted orbit")
+            : tr("E는 위쪽 · 사이클로이드로 옆으로 표류", "E points up · drifts sideways on a cycloid")}
+      </Note>
     </>
   );
 }

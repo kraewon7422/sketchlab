@@ -1,8 +1,9 @@
 import { Pause, Play, Plus, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useReducer, useRef, useState, type ReactElement } from "react";
 import { tr } from "../../../i18n";
+import { Note, useNotes } from "../../notes";
 import { Slider } from "../../../render/figureKit";
-import { bar, fitCanvas, fix, GRID, hint, INK, mathText, MUTED, NEG, ORANGE, readout, rgbCss, sliders, uiText, useLoop, wavelengthRGB } from "../engines/b-kit";
+import { bar, fitCanvas, fix, GRID, INK, mathText, MUTED, NEG, ORANGE, readout, rgbCss, sliders, uiText, useLoop, wavelengthRGB } from "../engines/b-kit";
 import { dgAngle, electronLambda, NI_ROW_M, ringRadius, slitIntensity } from "../engines/b-quantum";
 import { chip, controls, Stage, useStage, type SubProps } from "./b-quantum-kit";
 
@@ -50,6 +51,7 @@ function slitSetup(p: SlitP) {
 }
 
 export function DoubleSlit({ p, set, interactive }: SubProps<SlitP>): ReactElement {
+  const notes = useNotes();
   const s = useStage();
   const [playing, setPlaying] = useState(false);
   const [, tick] = useReducer((x: number) => x + 1, 0);
@@ -331,7 +333,7 @@ export function DoubleSlit({ p, set, interactive }: SubProps<SlitP>): ReactEleme
           <div>
             Δy = λL/d = {ph ? `${fix(fringe * 1e3, 2)} mm` : `${fix(fringe * 1e6, 2)} μm`}
           </div>
-          <div style={{ color: p.detector ? ORANGE : MUTED, fontFamily: "inherit", fontSize: 11.5 }}>{p.detector ? tr("어느 슬릿인지 측정 → 간섭 사라짐", "Which-path measured → no fringes") : tr("두 길이 겹쳐 간섭", "Both paths interfere")}</div>
+          <div style={{ color: p.detector ? ORANGE : MUTED, fontFamily: "inherit", fontSize: 11.5, display: notes || p.detector ? undefined : "none" }}>{p.detector ? tr("어느 슬릿인지 측정 → 간섭 사라짐", "Which-path measured → no fringes") : tr("두 길이 겹쳐 간섭", "Both paths interfere")}</div>
         </div>
       </Stage>
       <div style={controls}>
@@ -411,6 +413,7 @@ function dgIntensity(phi: number, V: number): number {
 }
 
 export function Diffraction({ p, set, interactive }: SubProps<DiffP>): ReactElement {
+  const notes = useNotes();
   const s = useStage();
   const V = p.view === "ring" ? p.kv * 1e3 : p.dgV;
   const lam = electronLambda(V);
@@ -620,13 +623,13 @@ export function Diffraction({ p, set, interactive }: SubProps<DiffP>): ReactElem
               <div>
                 r₂ = {fix(radii[1]! * 1e3, 1)} mm <span style={{ color: MUTED }}>(d = 0.123 nm)</span>
               </div>
-              <div style={{ color: MUTED, fontSize: 11.5 }}>2d sin θ = λ · r ≈ Lλ/d ∝ 1/√V</div>
+              {notes && <div style={{ color: MUTED, fontSize: 11.5 }}>2d sin θ = λ · r ≈ Lλ/d ∝ 1/√V</div>}
             </>
           ) : (
             <>
               <div>D sin φ = λ (D = {fix(NI_ROW_M * 1e9, 3)} nm)</div>
               <div>φ = {Number.isFinite(pk) ? `${fix((pk * 180) / Math.PI, 1)}°` : "—"}</div>
-              <div style={{ color: MUTED, fontSize: 11.5 }}>{tr("1927년 실험: 54 V에서 50° 봉우리", "1927 experiment: peak at 50° for 54 V")}</div>
+              {notes && <div style={{ color: MUTED, fontSize: 11.5 }}>{tr("1927년 실험: 54 V에서 50° 봉우리", "1927 experiment: peak at 50° for 54 V")}</div>}
             </>
           )}
         </div>
@@ -639,8 +642,8 @@ export function Diffraction({ p, set, interactive }: SubProps<DiffP>): ReactElem
           <button type="button" style={chip(!ring)} disabled={!interactive} onClick={() => set({ view: "dg" }, true, tr("데이비슨–거머", "Davisson–Germer"))}>
             {tr("데이비슨–거머", "Davisson–Germer")}
           </button>
-          <span style={{ ...hint, marginLeft: "auto" }}>{ring ? tr("전압을 올리면 파장이 짧아져 고리가 작아집니다", "Higher voltage → shorter wavelength → smaller rings") : tr("세기 곡선은 단순화한 모형", "Intensity curve is a simplified model")}</span>
         </div>
+        <Note style={{ margin: 0 }}>{ring ? tr("전압↑ → 파장↓ → 고리가 작아져요", "Higher voltage → shorter wavelength → smaller rings") : tr("세기 곡선은 단순화한 모형", "Intensity curve is a simplified model")}</Note>
         {interactive && (
           <div style={sliders(narrow ? 1 : 1)}>
             {ring ? (

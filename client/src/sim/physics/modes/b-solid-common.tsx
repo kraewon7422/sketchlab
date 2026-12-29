@@ -22,8 +22,8 @@ export function Chip({ on, onClick, children, title, disabled }: { on: boolean; 
   );
 }
 
-/** 칩 묶음 사이의 얇은 세로선 */
-export const Sep = () => <span aria-hidden style={{ width: 1, height: 18, background: "#E5E7EB", margin: "0 2px" }} />;
+/** 칩 묶음 사이 — 가운데 정렬 줄에서는 선을 긋지 않는다 (기존 그림 말투) */
+export const Sep = () => null;
 
 /** 0~63 → 운동 에너지 색 (차가움 = 잿빛 남색 → 뜨거움 = 주황·빨강), 미리 만든 표 */
 export const HEAT: string[] = Array.from({ length: 64 }, (_, i) => {

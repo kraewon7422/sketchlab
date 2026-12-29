@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { tr } from "../../../i18n";
+import { Pause, Play, RotateCcw } from "lucide-react";
+import { btn, MONO, onBtn } from "../../../render/figureKit";
 import { theme } from "../../../render/theme";
 import { FLUIDS, PBF, type FluidPreset } from "./pbf";
+import { selectPill } from "../ui";
 import { FluidRenderer } from "./ssfr";
 
 /**
@@ -129,19 +132,10 @@ function orbit(
   return { view, eye: [ex, ey, ez] };
 }
 
-const pill = (on: boolean): React.CSSProperties => ({
-  height: 30,
-  padding: "0 11px",
-  borderRadius: 999,
-  border: `1px solid ${on ? theme.color.accent : theme.color.sub}`,
-  background: on ? "#EAF1FE" : "#fff",
-  color: on ? theme.color.accent : theme.color.ink,
-  fontSize: 12.5,
-  fontWeight: on ? 600 : 500,
-  cursor: "pointer",
-  whiteSpace: "nowrap",
-  flex: "0 0 auto",
-});
+/** figureKit의 알약 단추 그대로 (고른 것만 파랑) */
+const pill = (on: boolean): React.CSSProperties => (on ? onBtn : btn);
+/** 단추 줄 — 가운데 · 줄바꿈 */
+const rowCss: React.CSSProperties = { display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", justifyContent: "center" };
 
 export default function Fluid3D({
   width,
@@ -249,7 +243,7 @@ export default function Fluid3D({
       if (cv.width !== pw || cv.height !== ph) {
         cv.width = pw;
         cv.height = ph;
-        cv.style.cssText = `width:${W}px;height:${H}px;display:block;border-radius:10px`;
+        cv.style.cssText = `width:${W}px;height:${H}px;display:block`;
       }
     };
     fit();
@@ -491,12 +485,7 @@ export default function Fluid3D({
     <div style={{ width: W, display: "grid", gap: 6 }}>
       <div ref={ctrl} style={{ display: "grid", gap: 6 }}>
         <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: 4,
-            alignItems: "center",
-          }}
+          style={rowCss}
         >
           {FLUIDS.map((f) => (
             <button
@@ -520,41 +509,33 @@ export default function Fluid3D({
               {tr(f.ko, f.en)}
             </button>
           ))}
-          <span
-            style={{
-              width: 1,
-              height: 20,
-              background: theme.color.sub,
-              margin: "0 4px",
-            }}
-          />
-          {scenes.map(([k, name]) => (
-            <button
-              key={k}
-              type="button"
-              style={pill(st.scene === k)}
-              onClick={() =>
-                commit({ scene: k }, tr("장면 바꾸기", "Change scene"))
-              }
-            >
-              {name}
-            </button>
-          ))}
+          {/* 장면 — 알약 네 개 대신 고르기 하나 (좁은 상자에서도 짧게) */}
+          <select
+            aria-label={tr("장면", "Scene")}
+            value={st.scene}
+            onChange={(e) =>
+              commit({ scene: e.target.value as Scene }, tr("장면 바꾸기", "Change scene"))
+            }
+            style={selectPill}
+          >
+            {scenes.map(([k, name]) => (
+              <option key={k} value={k}>
+                {name}
+              </option>
+            ))}
+          </select>
         </div>
         <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: 4,
-            alignItems: "center",
-          }}
+          style={rowCss}
         >
           <button
             type="button"
-            style={pill(false)}
+            style={pill(playing)}
+            aria-label={playing ? tr("멈춤", "Pause") : tr("재생", "Play")}
             onClick={() => setPlaying((p) => !p)}
           >
-            {playing ? tr("⏸ 멈춤", "⏸ Pause") : tr("▶ 재생", "▶ Play")}
+            {playing ? <Pause size={14} /> : <Play size={14} />}
+            {playing ? tr("멈춤", "Pause") : tr("재생", "Play")}
           </button>
           <button
             type="button"
@@ -564,7 +545,8 @@ export default function Fluid3D({
               shake.current.t = 0;
             }}
           >
-            {tr("↺ 처음부터", "↺ Restart")}
+            <RotateCcw size={13} />
+            {tr("처음부터", "Restart")}
           </button>
           {modes.map(([k, name]) => (
             <button
@@ -584,18 +566,18 @@ export default function Fluid3D({
               commit({ balls: [] }, tr("장애물 모두 지우기", "Clear obstacles"))
             }
           >
-            {tr("장애물 모두 지우기", "Clear obstacles")}
+            {tr("모두 지우기", "Clear obstacles")}
           </button>
           <label
             style={{
               display: "inline-flex",
               alignItems: "center",
               gap: 6,
-              fontSize: 12.5,
+              fontSize: 13,
               color: theme.color.ink,
             }}
           >
-            {tr("기울기", "Tilt")}
+            <i style={{ fontFamily: MONO }} title={tr("기울기", "Tilt")}>θ</i>
             <input
               type="range"
               min={-0.35}
@@ -605,9 +587,10 @@ export default function Fluid3D({
               onChange={(e) => setSt({ ...cur.current, tilt: +e.target.value })}
               onPointerUp={() => save(cur.current, tr("기울기", "Tilt"))}
               onKeyUp={() => save(cur.current, tr("기울기", "Tilt"))}
-              style={{ width: 90 }}
+              aria-label={tr("기울기", "Tilt")}
+              style={{ width: 110, accentColor: theme.color.accent, touchAction: "pan-x" }}
             />
-            <span style={{ fontFamily: "KaTeX_Main, serif", minWidth: 34 }}>
+            <span style={{ fontFamily: MONO, minWidth: 30, textAlign: "right" }}>
               {Math.round((st.tilt * 180) / Math.PI)}°
             </span>
           </label>
@@ -632,8 +615,6 @@ export default function Fluid3D({
                 : "grab"
             : undefined,
           pointerEvents: interactive ? "auto" : "none",
-          border: `1px solid ${theme.color.sub}`,
-          borderRadius: 10,
         }}
       >
         {err && (
@@ -655,8 +636,10 @@ export default function Fluid3D({
         <div
           style={{
             position: "absolute",
-            left: 10,
-            bottom: 8,
+            left: 0,
+            right: 0,
+            bottom: 4,
+            textAlign: "center",
             fontSize: 12,
             color: theme.color.asymptote,
             pointerEvents: "none",

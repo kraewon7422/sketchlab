@@ -1,8 +1,9 @@
 import { Pause, Play, Sun } from "lucide-react";
 import { useEffect, useMemo, useReducer, useRef, useState, type ReactElement } from "react";
 import { tr } from "../../../i18n";
+import { useNotes } from "../../notes";
 import { Slider } from "../../../render/figureKit";
-import { ACCENT, bar, C, H, QE, fitCanvas, fix, GRID, hint, INK, mathText, MUTED, NEG, ORANGE, plotFrame, readout, rgbCss, sliders, uiText, useLoop, wavelengthRGB } from "../engines/b-kit";
+import { ACCENT, bar, C, H, QE, fitCanvas, fix, GRID, INK, mathText, MUTED, NEG, ORANGE, plotFrame, readout, rgbCss, sliders, uiText, useLoop, wavelengthRGB } from "../engines/b-kit";
 import { kMax, METALS, photoCurrent, photonEV, thresholdNm } from "../engines/b-quantum";
 import { chip, controls, Stage, useStage, type SubProps } from "./b-quantum-kit";
 
@@ -31,6 +32,7 @@ const I_SAT_UA = 2; // 세기 100%일 때 포화 전류 (μA, 보기용)
 export const lightRGB = (nm: number): [number, number, number] => (nm < 380 ? UV : nm > 750 ? IR : wavelengthRGB(nm));
 
 export default function Photo({ p, set, interactive }: SubProps<PhotoP>): ReactElement {
+  const notes = useNotes();
   const s = useStage();
   const [playing, setPlaying] = useState(false);
   const [, tick] = useReducer((x: number) => x + 1, 0);
@@ -302,7 +304,7 @@ export default function Photo({ p, set, interactive }: SubProps<PhotoP>): ReactE
       ctx.beginPath();
       ctx.arc(vx(Math.max(V0, Math.min(V1, p.V))), iy(cur), 4, 0, Math.PI * 2);
       ctx.fill();
-      uiText(ctx, tr("세기↑ → 전류만↑", "brighter → more current"), g2.x + 6, g2.y + 8, 10, MUTED, "left");
+      if (notes) uiText(ctx, tr("세기↑ → 전류만↑", "brighter → more current"), g2.x + 6, g2.y + 8, 10, MUTED, "left");
     }
   };
 
@@ -341,13 +343,12 @@ export default function Photo({ p, set, interactive }: SubProps<PhotoP>): ReactE
           <button type="button" style={chip(playing)} disabled={!interactive} onClick={() => setPlaying((v) => !v)}>
             {playing ? <Pause size={14} /> : <Play size={14} />} {playing ? tr("멈춤", "Pause") : tr("재생", "Play")}
           </button>
-          <span style={{ width: 6 }} />
           {METALS.map((m) => (
             <button key={m.id} type="button" title={`${tr(m.ko, m.en)} · φ = ${m.phi} eV`} style={chip(m.id === p.metal)} disabled={!interactive} onClick={() => set({ metal: m.id }, true, tr("금속 바꾸기", "Change metal"))}>
               {m.id}
             </button>
           ))}
-          <span style={{ ...hint, marginLeft: "auto" }}>
+          <span style={{ fontSize: 12.5, color: MUTED, whiteSpace: "nowrap" }}>
             {tr(metal.ko, metal.en)} · λ₀ = {Math.round(thresholdNm(metal.phi))} nm
           </span>
         </div>

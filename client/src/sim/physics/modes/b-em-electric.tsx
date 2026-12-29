@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactElement } from "react";
 import { Slider } from "../../../render/figureKit";
 import { tr } from "../../../i18n";
+import { Note } from "../../notes";
 import { contour, eField, electricLines } from "../engines/b-em";
-import { bar, fitCanvas, hint, INK, KE, local, mathText, NEG, ORANGE, POS, readout, sci, stage, uiText, useSize } from "../engines/b-kit";
-import { Btn, Line, Presets, Sep, Toggle, type SubProps } from "./b-em-ui";
+import { bar, fitCanvas, INK, KE, local, mathText, NEG, ORANGE, POS, readout, sci, stage, uiText, useSize } from "../engines/b-kit";
+import { Btn, Line, Presets, Toggle, type SubProps } from "./b-em-ui";
 
 /**
  * 전기장 — 점전하를 놓고 끌면 전기력선·등전위선·벡터장·전위 색이 바로 바뀐다. 시험 전하 q₀로 E·V·F를 잰다.
@@ -427,7 +428,7 @@ export default function Electric({ interactive, st, set }: SubProps<EState>): Re
               <Line>E = {sci(probeRead.E)} V/m</Line>
               <Line>V = {sci(probeRead.V)} V</Line>
               <Line>F = q₀E = {sci(probeRead.E * Q0 * 1e-9)} N</Line>
-              <Line dim>q₀ = +{Q0} nC · E = kq/r² {tr("의 합", "summed")}</Line>
+              <Line note>q₀ = +{Q0} nC · E = Σ kq/r²</Line>
             </>
           ) : selQ ? (
             <>
@@ -437,7 +438,7 @@ export default function Electric({ interactive, st, set }: SubProps<EState>): Re
               </Line>
             </>
           ) : (
-            <Line dim>{tr("전하를 끌어 옮겨 보세요", "Drag a charge to move it")}</Line>
+            <Line note>{tr("전하를 끌어 옮기기", "Drag a charge")}</Line>
           )}
         </div>
       </div>
@@ -454,7 +455,6 @@ export default function Electric({ interactive, st, set }: SubProps<EState>): Re
         <Btn onClick={remove} disabled={sel < 0}>
           {tr("지우기", "Delete")}
         </Btn>
-        <Sep />
         <Presets
           label={tr("예시", "Examples")}
           items={[
@@ -498,7 +498,7 @@ export default function Electric({ interactive, st, set }: SubProps<EState>): Re
             onSlide={(v, done) => set({ charges: st.charges.map((c, i) => (i === sel ? { ...c, q: v } : c)) }, done ? tr("전하량", "Charge") : undefined)}
           />
         ) : (
-          <span style={hint}>{tr("전하를 누르면 크기를 바꿀 수 있어요 · 등전위선은 점선", "Tap a charge to change its size · dashed lines are equipotentials")}</span>
+          <Note style={{ margin: 0 }}>{tr("전하를 누르면 크기 바꾸기 · 점선 = 등전위선", "Tap a charge to resize it · dashed = equipotentials")}</Note>
         )}
       </div>
     </>

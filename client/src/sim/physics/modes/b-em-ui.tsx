@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { btn, onBtn } from "../../../render/figureKit";
-import { GRID, INK, MUTED, UI } from "../engines/b-kit";
+import { useNotes } from "../../notes";
+import { INK, MUTED, UI } from "../engines/b-kit";
 
 /** 전자기 모드 하위 화면들이 함께 쓰는 작은 부품 */
 
@@ -50,10 +51,12 @@ export function Presets({ label, items, onPick }: { label: string; items: [strin
   );
 }
 
-/** 세로 구분선 */
-export const Sep = () => <span style={{ width: 1, alignSelf: "stretch", background: GRID, margin: "2px 2px" }} />;
+/** 묶음 사이 — 가운데 정렬 줄에서는 선을 긋지 않는다 (기존 그림 말투) */
+export const Sep = () => null;
 
-/** 캔버스 위 읽기 칸의 한 줄 (수식은 기울임 없이 MATH 글꼴) */
-export function Line({ children, dim }: { children: ReactNode; dim?: boolean }) {
-  return <div style={{ color: dim ? MUTED : INK, whiteSpace: "nowrap" }}>{children}</div>;
+/** 캔버스 위 읽기 칸의 한 줄 (수식은 기울임 없이 MATH 글꼴). note면 설명 — 설명을 켰을 때만 */
+export function Line({ children, dim, note }: { children: ReactNode; dim?: boolean; note?: boolean }) {
+  const notes = useNotes();
+  if (note && !notes) return null;
+  return <div style={{ color: dim || note ? MUTED : INK, whiteSpace: "nowrap" }}>{children}</div>;
 }

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactElement } from "react";
 import { Slider } from "../../../render/figureKit";
 import { tr } from "../../../i18n";
+import { Note } from "../../notes";
 import { bField, magnetPoles, magneticLines, wireB, type FieldFn } from "../engines/b-em";
-import { ACCENT, bar, fitCanvas, hint, INK, local, mathText, MU0, NEG, ORANGE, POS, readout, sci, stage, uiText, useSize } from "../engines/b-kit";
-import { Btn, Line, Presets, Sep, Toggle, type SubProps } from "./b-em-ui";
+import { ACCENT, bar, fitCanvas, INK, local, mathText, MU0, NEG, ORANGE, POS, readout, sci, stage, uiText, useSize } from "../engines/b-kit";
+import { Btn, Line, Presets, Toggle, type SubProps } from "./b-em-ui";
 
 /**
  * 자기장 — 직선 도선(⊙ 나오는 전류 / ⊗ 들어가는 전류)과 막대자석을 놓고 끌기·돌리기.
@@ -567,7 +568,7 @@ export default function Magnetic({ interactive, st, set }: SubProps<BState>): Re
               {st.wires.length === 1 && st.mags.length === 0 && st.wires[0] ? (
                 <Line dim>B = μ₀I / 2πr = {unitB((MU0 * Math.abs(st.wires[0].I)) / (2 * Math.PI * Math.max(1e-3, Math.hypot(st.probe.x - st.wires[0].x, st.probe.y - st.wires[0].y) * MM)))}</Line>
               ) : (
-                <Line dim>{tr("나침반 N극이 가리키는 쪽", "the way a compass N end points")}</Line>
+                <Line note>{tr("나침반 N극이 가리키는 쪽", "the way a compass N end points")}</Line>
               )}
             </>
           ) : selW ? (
@@ -575,17 +576,17 @@ export default function Magnetic({ interactive, st, set }: SubProps<BState>): Re
               <Line>
                 I = {Math.abs(selW.I)} A {selW.I > 0 ? "⊙" : selW.I < 0 ? "⊗" : ""}
               </Line>
-              <Line dim>{tr("오른손 엄지 = 전류, 감아쥔 네 손가락 = B", "Right hand: thumb = current, curled fingers = B")}</Line>
+              <Line note>{tr("오른손: 엄지 = 전류, 네 손가락 = B", "Right hand: thumb = I, fingers = B")}</Line>
             </>
           ) : two && st.force ? (
             <>
               <Line>
                 F/L = μ₀I₁I₂ / 2πd = {sci((MU0 * Math.abs(two[0]!.I * two[1]!.I)) / (2 * Math.PI * Math.max(1e-3, Math.hypot(two[0]!.x - two[1]!.x, two[0]!.y - two[1]!.y) * MM)))} N/m
               </Line>
-              <Line dim>{two[0]!.I * two[1]!.I > 0 ? tr("같은 방향 전류 → 서로 끌어당김", "Same direction → attract") : tr("반대 방향 전류 → 서로 밀어냄", "Opposite directions → repel")}</Line>
+              <Line note>{two[0]!.I * two[1]!.I > 0 ? tr("같은 방향 전류 → 서로 끌어당김", "Same direction → attract") : tr("반대 방향 전류 → 서로 밀어냄", "Opposite directions → repel")}</Line>
             </>
           ) : (
-            <Line dim>{tr("자기력선은 N극에서 나와 S극으로", "Field lines leave N and enter S")}</Line>
+            <Line note>{tr("자기력선은 N극에서 나와 S극으로", "Field lines leave N and enter S")}</Line>
           )}
         </div>
       </div>
@@ -609,7 +610,6 @@ export default function Magnetic({ interactive, st, set }: SubProps<BState>): Re
         <Btn onClick={remove} disabled={!sel}>
           {tr("지우기", "Delete")}
         </Btn>
-        <Sep />
         <Presets
           label={tr("예시", "Examples")}
           items={[
@@ -653,7 +653,7 @@ export default function Magnetic({ interactive, st, set }: SubProps<BState>): Re
             </div>
           </>
         ) : (
-          <span style={hint}>{tr("도선·자석을 누르면 고를 수 있어요 · 자석은 파란 손잡이로 돌리기", "Tap a wire or magnet to select it · turn a magnet with its blue handle")}</span>
+          <Note style={{ margin: 0 }}>{tr("눌러서 고르기 · 자석은 파란 손잡이로 돌리기", "Tap to select · turn a magnet by its blue handle")}</Note>
         )}
       </div>
     </>

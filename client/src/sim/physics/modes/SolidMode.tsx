@@ -2,7 +2,7 @@ import { Pause, Play } from "lucide-react";
 import { useRef, useState, type ReactElement } from "react";
 import { tr } from "../../../i18n";
 import { btn, onBtn } from "../../../render/figureKit";
-import { bar, shell, subTab } from "../engines/b-kit";
+import { shell, subTab, tabRow } from "../engines/b-kit";
 import type { ModeProps } from "../modeTypes";
 import { BandView, BraggView, PNView, type BandState, type BraggState, type PNState } from "./b-solid-bands";
 import { DispersionView, LatticeView, type DispState, type LatState } from "./b-solid-lattice";
@@ -71,15 +71,15 @@ export default function SolidMode({ width, height, interactive, saved, save }: M
 
   return (
     <div style={shell(width, height)} inert={!interactive}>
-      <div style={{ ...bar, flexWrap: "nowrap", justifyContent: "space-between" }}>
-        <div role="tablist" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", rowGap: 2, marginLeft: -6 }}>
+      <div style={tabRow}>
+        <div role="tablist" style={{ display: "contents" }}>
           {TABS.map(([k, name]) => (
             <button key={k} type="button" role="tab" aria-selected={st.tab === k} style={subTab(st.tab === k)} onClick={() => k !== st.tab && put({ ...cur.current, tab: k }, tr("고체 화면 바꾸기", "Switch solid-state view"))}>
               {name}
             </button>
           ))}
         </div>
-        <button type="button" aria-label={playing ? tr("멈추기", "Pause") : tr("재생", "Play")} style={{ ...(playing ? btn : onBtn), flexShrink: 0 }} onClick={() => setPlaying((p) => !p)}>
+        <button type="button" aria-label={playing ? tr("멈추기", "Pause") : tr("재생", "Play")} style={{ ...(playing ? btn : onBtn), minHeight: 28, padding: "2px 10px", flexShrink: 0 }} onClick={() => setPlaying((p) => !p)}>
           {playing ? <Pause size={14} /> : <Play size={14} />}
           {playing ? tr("멈추기", "Pause") : tr("재생", "Play")}
         </button>

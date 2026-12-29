@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, type PointerEvent as RPointerEvent } from "react";
 import { tr } from "../../../i18n";
+import { Note, useNotes } from "../../notes";
 import { Slider } from "../../../render/figureKit";
-import { ACCENT, arrow, bar, fitCanvas, fix, GRID, hint, INK, local, mathText, MUTED, ORANGE, sliders, stage, uiText, useLoop, useSize } from "../engines/b-kit";
+import { ACCENT, arrow, bar, fitCanvas, fix, GRID, INK, local, mathText, MUTED, ORANGE, sliders, stage, uiText, useLoop, useSize } from "../engines/b-kit";
 import { computeForces, createLattice, diAmplitudes, diOmega, launchPacket, monoOmega, nearestAtom, radialPulse, resetLattice, soundSpeeds, stepLattice, type Lattice, type LatticeKind } from "../engines/b-solid";
 import { Chip, HEAT, rich, Sep, type ViewProps } from "./b-solid-common";
 
@@ -42,6 +43,7 @@ function applyBath(L: Lattice, bath: LatState["bath"], kT: number): void {
 }
 
 export function LatticeView({ st, set, playing, interactive, play }: ViewProps<LatState>) {
+  const notes = useNotes();
   const wrap = useRef<HTMLDivElement>(null);
   const { w, h } = useSize(wrap);
   const cv = useRef<HTMLCanvasElement>(null);
@@ -127,17 +129,14 @@ export function LatticeView({ st, set, playing, interactive, play }: ViewProps<L
       s.tm = (300 * s.ek) / KT300;
     }
     s.frame++;
-    ctx.fillStyle = "rgba(255,255,255,0.9)";
-    ctx.strokeStyle = GRID;
-    ctx.lineWidth = 1;
+    ctx.fillStyle = "rgba(255,255,255,0.8)";
     ctx.beginPath();
-    ctx.roundRect(8, 8, 176, 44, 8);
+    ctx.roundRect(8, 8, 176, 44, 4);
     ctx.fill();
-    ctx.stroke();
     mathText(ctx, "T", 18, 22, 14);
     uiText(ctx, st.bath === "off" ? tr("= 열욕 없음", "= no heat bath") : st.bath === "grad" ? tr("= 왼쪽 열욕 → 오른쪽 0 K", "= hot left → 0 K right") : `= ${Math.round(st.T)} K`, 30, 22, 12, INK);
     uiText(ctx, `${tr("원자 운동 온도", "Kinetic temperature")} ≈ ${Math.round(s.tm)} K`, 18, 40, 11.5, MUTED);
-    uiText(ctx, tr("원자를 끌었다 놓기 · 빈 곳 누르기 = 충격파", "Drag & release an atom · tap empty space for a pulse"), 10, h - 12, 11, MUTED);
+    if (notes) uiText(ctx, tr("원자 끌기 · 빈 곳 누르면 충격파", "Drag an atom · tap for a pulse"), 10, h - 12, 11, MUTED);
     if (st.heat) {
       const gx = w - 104;
       for (let k = 0; k < 64; k++) {
@@ -281,6 +280,7 @@ function omegaOf(s: DispState, kk: number, optical = s.optical): number {
 }
 
 export function DispersionView({ st, set, playing, interactive }: ViewProps<DispState>) {
+  const notes = useNotes();
   const wrap = useRef<HTMLDivElement>(null);
   const { w, h } = useSize(wrap);
   const cv = useRef<HTMLCanvasElement>(null);
@@ -451,7 +451,7 @@ export function DispersionView({ st, set, playing, interactive }: ViewProps<Disp
       if (Math.abs(st.kk) > 1) {
         guide(st.kk, "rgba(226,115,63,0.7)", [4, 3]);
         guide(st.kk - 2 * Math.sign(st.kk), "rgba(37,99,235,0.5)", []);
-        uiText(ctx, tr("영역 밖 k ≡ k − 2π/a : 원자 자리에서는 똑같은 움직임", "k outside the zone ≡ k − 2π/a: identical motion at every atom"), X(0), gy0 + 26, 11, ORANGE, "center");
+        if (notes) uiText(ctx, tr("영역 밖 k ≡ k − 2π/a (같은 움직임)", "k outside the zone ≡ k − 2π/a (same motion)"), X(0), gy0 + 26, 11, ORANGE, "center");
       } else guide(st.kk, "rgba(37,99,235,0.35)", []);
       ctx.setLineDash([]);
     }
@@ -555,8 +555,8 @@ export function DispersionView({ st, set, playing, interactive }: ViewProps<Disp
         <Chip on={Math.abs(Math.abs(st.kk) - 1) < 1e-6} onClick={() => set({ ...st, kk: 1 }, tr("영역 끝", "Zone boundary"))}>
           {tr("영역 끝 k = π/a", "Zone edge k = π/a")}
         </Chip>
-        <span style={{ ...hint, marginLeft: 4 }}>{tr("그래프를 끌어 k 고르기", "Drag on the graph to pick k")}</span>
       </div>
+      <Note style={{ margin: 0 }}>{tr("그래프를 끌어 k 고르기", "Drag on the graph to pick k")}</Note>
       <div style={sliders(st.diatomic && w >= 560 ? 3 : 2)}>
         <Slider label="k" name={tr("파수", "Wavenumber")} value={st.kk} min={-2} max={2} step={0.01} show={`${fix(st.kk, 2)}π/a`} onSlide={(v, done) => set({ ...st, kk: v }, done ? tr("파수 k", "Wavenumber k") : undefined)} />
         <Slider label="K" name={tr("용수철 상수", "Spring constant")} value={st.K} min={0.3} max={3} step={0.05} show={fix(st.K, 2)} onSlide={(v, done) => set({ ...st, K: v }, done ? tr("용수철 상수", "Spring constant") : undefined)} />

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactElement } from "react";
+import { Pause, Play, RotateCcw } from "lucide-react";
 import { Slider } from "../../../render/figureKit";
+import { Note, useNotes } from "../../notes";
 import { tr } from "../../../i18n";
 import { bField, contour, electricLines, magneticLines, magnetPoles, type FieldFn } from "../engines/b-em";
-import { arrow, bar, fitCanvas, hint, INK, local, MATH, MUTED, NEG, ORANGE, POS, readout, sci, sliders, stage, uiText, useLoop, useSize } from "../engines/b-kit";
+import { arrow, bar, fitCanvas, INK, local, MATH, MUTED, NEG, ORANGE, POS, readout, sci, sliders, stage, uiText, useLoop, useSize } from "../engines/b-kit";
 import { fieldAt, inRect, kinetic, loopFlux, newLive, potentialEnergy, stepWorld, syncLoops, type Item, type Live } from "../engines/em-unified";
-import { Btn, Line, Presets, Sep, Toggle, type SubProps } from "./b-em-ui";
+import { Btn, Line, Presets, Toggle, type SubProps } from "./b-em-ui";
 
 /**
  * 자유 실험 — 전자기의 모든 것을 한 공간에서. 전하·자유 입자·도선·자석·B 영역·E 영역(평행판)·도선 고리를 함께 놓고,
@@ -134,6 +136,7 @@ export default function Unified({ interactive, st, set }: SubProps<UState>): Rea
   const sc = Math.max(0.55, Math.min(w / 560, h / 420));
   const [playing, setPlaying] = useState(false);
   const [sel, setSel] = useState<number | null>(null);
+  const notes = useNotes();
   /** 실행 중 물체 (저장 상태의 복사본 — 멈추고 ↺ 하면 저장 상태로) */
   const world = useRef<Item[]>(structuredClone(st.items));
   const live = useRef<Live>(newLive());
@@ -176,7 +179,9 @@ export default function Unified({ interactive, st, set }: SubProps<UState>): Rea
     ctx.strokeStyle = "#F2F3F5";
     ctx.lineWidth = 1;
     ctx.beginPath();
-    const g = 10 * sc;
+    // 칸이 너무 촘촘하면 5 cm 칸으로 (종이 위에 옅게만)
+    let g = 10 * sc;
+    while (g < 24) g *= 5;
     for (let x = cx % g; x < w; x += g) ctx.rect(Math.round(x) + 0.5, 0, 0, h);
     for (let y = cy % g; y < h; y += g) ctx.rect(0, Math.round(y) + 0.5, w, 0);
     ctx.stroke();
@@ -677,14 +682,14 @@ export default function Unified({ interactive, st, set }: SubProps<UState>): Rea
         <Line>Φ = {sci(s?.phi ?? loopFlux(world.current, wSel), 3)} Wb</Line>
         <Line>ε = −dΦ/dt = {sci(s?.emf ?? 0, 3)} V</Line>
         <Line>I = ε/R = {sci(s?.I ?? 0, 3)} A</Line>
-        <Line dim>{tr("렌츠 법칙: 유도 전류는 자속 변화를 막는 쪽", "Lenz's law: the induced current opposes the change in flux")}</Line>
+        {notes && <Line dim>{tr("렌츠: 유도 전류는 자속 변화를 막는다", "Lenz: induced current opposes the flux change")}</Line>}
       </div>
     );
   } else if (wSel?.t === "w") {
     info = (
       <div style={readout}>
         <Line>I = {Math.abs(wSel.I)} A {wSel.I > 0 ? "⊙" : wSel.I < 0 ? "⊗" : ""}</Line>
-        <Line dim>B = μ₀I / 2πr</Line>
+        {notes && <Line dim>B = μ₀I / 2πr</Line>}
       </div>
     );
   } else if (world.current.some((q) => q.t === "loop")) {
@@ -714,7 +719,10 @@ export default function Unified({ interactive, st, set }: SubProps<UState>): Rea
   return (
     <>
       <div style={bar}>
-        <Btn onClick={() => setPlaying((p) => !p)}>{playing ? tr("⏸ 멈춤", "⏸ Pause") : tr("▶ 재생", "▶ Play")}</Btn>
+        <Toggle on={playing} onClick={() => setPlaying((p) => !p)}>
+          {playing ? <Pause size={14} /> : <Play size={14} />}
+          {playing ? tr("멈춤", "Pause") : tr("재생", "Play")}
+        </Toggle>
         <Btn
           onClick={() => {
             setPlaying(false);
@@ -725,7 +733,8 @@ export default function Unified({ interactive, st, set }: SubProps<UState>): Rea
             redraw();
           }}
         >
-          {tr("↺ 처음으로", "↺ Reset")}
+          <RotateCcw size={13} />
+          {tr("처음으로", "Reset")}
         </Btn>
         <Presets
           label={tr("실험 고르기", "Experiments")}
@@ -747,22 +756,10 @@ export default function Unified({ interactive, st, set }: SubProps<UState>): Rea
             set({ items: p.items, slow: p.slow, mutual: p.mutual }, tr("실험 고르기", "Experiment"));
           }}
         />
-        <Btn onClick={() => (setSel(null), save([], tr("모두 지우기", "Clear all")))} disabled={!st.items.length}>
-          {tr("모두 지우기", "Clear all")}
-        </Btn>
-        <Sep />
-        <Toggle on={st.eLines} onClick={() => set({ eLines: !st.eLines }, tr("전기력선", "Electric field lines"))}>{tr("전기력선", "E lines")}</Toggle>
-        <Toggle on={st.bLines} onClick={() => set({ bLines: !st.bLines }, tr("자기력선", "Magnetic field lines"))}>{tr("자기력선", "B lines")}</Toggle>
-        <Toggle on={st.equi} onClick={() => set({ equi: !st.equi }, tr("등전위선", "Equipotentials"))}>{tr("등전위선", "Equipotentials")}</Toggle>
-        <Toggle on={st.forces} onClick={() => set({ forces: !st.forces }, tr("속도·힘", "Velocity and force"))}>{tr("속도·힘", "v and F")}</Toggle>
-        <Toggle on={st.trails} onClick={() => set({ trails: !st.trails }, tr("자취", "Trails"))}>{tr("자취", "Trails")}</Toggle>
-        <Toggle on={st.mutual} onClick={() => set({ mutual: !st.mutual }, tr("입자끼리 힘", "Particle interactions"))}>{tr("입자끼리 힘", "Particles interact")}</Toggle>
-        <Toggle on={st.walls} onClick={() => set({ walls: !st.walls }, tr("벽", "Walls"))}>{tr("벽에서 튕기기", "Bounce off walls")}</Toggle>
-      </div>
-      <div style={{ ...bar, gap: 4 }}>
-        <span style={{ fontSize: 12, color: MUTED, marginRight: 2 }}>{tr("놓기", "Add")}</span>
-        {(
-          [
+        {/* 놓기 — 알약 아홉 개 대신 고르기 하나 (좁은 상자에서도 한 줄) */}
+        <Presets
+          label={tr("+ 놓기", "+ Add")}
+          items={[
             ["q+", tr("+ 고정 전하", "+ Fixed charge")],
             ["q-", tr("− 고정 전하", "− Fixed charge")],
             ["p+", tr("+ 입자", "+ Particle")],
@@ -772,12 +769,19 @@ export default function Unified({ interactive, st, set }: SubProps<UState>): Rea
             ["bz", tr("B 영역", "B region")],
             ["ez", tr("E 영역 (평행판)", "E region (plates)")],
             ["loop", tr("도선 고리", "Wire loop")],
-          ] as const
-        ).map(([k, name]) => (
-          <Btn key={k} onClick={() => add(k)}>
-            {name}
-          </Btn>
-        ))}
+          ]}
+          onPick={(k) => add(k)}
+        />
+        <Btn onClick={() => (setSel(null), save([], tr("모두 지우기", "Clear all")))} disabled={!st.items.length}>
+          {tr("모두 지우기", "Clear all")}
+        </Btn>
+        <Toggle on={st.eLines} onClick={() => set({ eLines: !st.eLines }, tr("전기력선", "Electric field lines"))}>{tr("전기력선", "E lines")}</Toggle>
+        <Toggle on={st.bLines} onClick={() => set({ bLines: !st.bLines }, tr("자기력선", "Magnetic field lines"))}>{tr("자기력선", "B lines")}</Toggle>
+        <Toggle on={st.equi} onClick={() => set({ equi: !st.equi }, tr("등전위선", "Equipotentials"))}>{tr("등전위선", "Equipotentials")}</Toggle>
+        <Toggle on={st.forces} onClick={() => set({ forces: !st.forces }, tr("속도·힘", "Velocity and force"))}>{tr("속도·힘", "v and F")}</Toggle>
+        <Toggle on={st.trails} onClick={() => set({ trails: !st.trails }, tr("자취", "Trails"))}>{tr("자취", "Trails")}</Toggle>
+        <Toggle on={st.mutual} onClick={() => set({ mutual: !st.mutual }, tr("입자끼리 힘", "Particle interactions"))}>{tr("입자끼리 힘", "Particles interact")}</Toggle>
+        <Toggle on={st.walls} onClick={() => set({ walls: !st.walls }, tr("벽", "Walls"))}>{tr("벽에서 튕기기", "Bounce off walls")}</Toggle>
       </div>
       <div ref={box} style={stage}>
         <canvas ref={cv} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} style={{ display: "block", width: "100%", height: "100%", touchAction: "none", cursor: interactive ? "pointer" : undefined, pointerEvents: interactive ? "auto" : "none" }} />
@@ -824,20 +828,19 @@ export default function Unified({ interactive, st, set }: SubProps<UState>): Rea
         )}
       </div>
       {selItem && (
-        <div style={{ ...bar, gap: 4 }}>
+        <div style={bar}>
           {selItem.t === "q" && (
             <Btn onClick={() => patchSel({ free: !selItem.free }, true, tr("고정/자유", "Fixed/free"))}>{selItem.free ? tr("고정하기", "Pin in place") : tr("풀어 주기 (움직이게)", "Release (let it move)")}</Btn>
           )}
           {selItem.t === "loop" && <Btn onClick={() => patchSel({ free: !selItem.free }, true, tr("고리 자유", "Loop free"))}>{selItem.free ? tr("일정한 속력으로 밀기", "Push at constant speed") : tr("관성으로 움직이게", "Let it coast")}</Btn>}
           <Btn onClick={() => (setSel(null), save(st.items.filter((q) => q.id !== selItem.id), tr("지우기", "Delete")))}>{tr("지우기", "Delete")}</Btn>
-          <span style={hint}>{tr("끌어서 옮기기 · 파란 화살표 끝을 끌면 처음 속도 · 영역은 모서리 □로 크기", "Drag to move · drag the blue arrow tip to set the initial velocity · resize regions with the corner □")}</span>
         </div>
       )}
-      {!selItem && (
-        <div style={hint}>
-          {tr("모든 물체가 같은 법칙으로 함께 움직여요: F = q(E + v×B), ε = −dΦ/dt. 종이면에 놓인 B(도선·자석)는 평면 안 운동에 힘을 주지 않아요 — 힘이 종이에 수직이라서요.", "Everything follows the same laws together: F = q(E + v×B), ε = −dΦ/dt. In-plane B from wires and magnets exerts no in-plane force, because that force points out of the page.")}
-        </div>
-      )}
+      <Note style={{ margin: 0 }}>
+        {selItem
+          ? tr("끌어 옮기기 · 파란 화살표 끝 = 처음 속도 · 모서리 □ = 크기", "Drag to move · blue arrow tip = initial velocity · corner □ = size")
+          : tr("모두 F = q(E + v×B), ε = −dΦ/dt 를 따라요", "Everything follows F = q(E + v×B) and ε = −dΦ/dt")}
+      </Note>
     </>
   );
 }
