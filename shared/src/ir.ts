@@ -489,7 +489,15 @@ const Code = z.object({
  * 앱마다 상태 모양이 달라서 state는 JSON 문자열로 둔다 (앱이 스스로 검사·이전한다).
  *   app: 어떤 앱인지 · preset: 처음 장면 이름 · state: 앱 상태(JSON) · h: 상자 높이 px(폭은 transform.scale)
  */
-export const SIM_APPS = ["physics", "hyper4d", "turing", "theorem", "material", "astro", "earth"] as const;
+export const SIM_APPS = [
+  "physics",
+  "hyper4d",
+  "turing",
+  "theorem",
+  "material",
+  // 생명과학 (DNA · 유전 · 세포 · 신경 …)
+  "bio",
+] as const;
 const Sim = z.object({
   app: z.enum(SIM_APPS),
   preset: z.string().max(40).optional(),

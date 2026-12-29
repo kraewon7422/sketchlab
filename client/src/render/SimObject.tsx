@@ -9,7 +9,7 @@ import { isFresh } from "./Shape2DView";
 import { theme } from "./theme";
 
 /**
- * 시뮬레이션 상자 — 앱(물리 샌드박스·4차원 도형·튜링 기계·정리)을 처음 쓸 때 불러와(lazy) 띄운다.
+ * 시뮬레이션 상자 — 앱(물리 샌드박스·4차원 도형·튜링 기계·정리·재료·생명과학)을 처음 쓸 때 불러와(lazy) 띄운다.
  * 상자 폭 = transform.scale(손잡이로 키우면 앱 공간도 넓어진다), 높이 = 앱이 정한 값(data.h).
  * 제목 줄은 여기서 그려 모든 앱이 같은 모양을 갖는다.
  */
@@ -20,8 +20,7 @@ const APPS: Record<SimData["app"], ComponentType<SimAppProps>> = {
   turing: lazy(() => import("../sim/cs/TuringApp")),
   theorem: lazy(() => import("../sim/theorem/TheoremApp")),
   material: lazy(() => import("../sim/material/MaterialApp")),
-  astro: lazy(() => import("../sim/astro/AstroApp")),
-  earth: lazy(() => import("../sim/earth/EarthApp")),
+  bio: lazy(() => import("../sim/bio/BioApp")),
 };
 
 export default memo(function SimObject({ item, interactive }: { item: ObjectItem; interactive: boolean }): ReactElement | null {
@@ -135,13 +134,11 @@ function SimBox({ item, ir, interactive }: { item: ObjectItem; ir: SimIR; intera
 export function simTitle(data: SimData): string {
   if (data.app === "physics") return tr("물리 샌드박스", "Physics sandbox");
   if (data.app === "material") return tr("재료·결정", "Materials & crystals");
-  // 3D 지구는 안에서 겹쳐 보기를 켜고 끄므로 앱 이름 (천문학은 고른 천체 이름이 preset을 따라간다)
-  if (data.app === "earth") return tr("3D 지구", "3D Earth");
   // 안에서 고른 것(정리 탭·튜링 기계)이 있으면 제목도 따라간다
   let key = data.preset;
   try {
     const st = data.state ? (JSON.parse(data.state) as { tab?: unknown; key?: unknown }) : null;
-    let inner = data.app === "theorem" ? st?.tab : data.app === "turing" ? st?.key : undefined;
+    let inner = data.app === "theorem" ? st?.tab : data.app === "turing" || data.app === "bio" ? st?.key : undefined;
     if (inner === "bb3s") inner = "bb3"; // BB(3) 1의 개수 기계는 따로 예시 줄이 없다
     if (typeof inner === "string" && SIM_PRESETS.some((s) => s.app === data.app && s.preset === inner)) key = inner;
   } catch {
