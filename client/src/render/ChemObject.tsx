@@ -12,7 +12,7 @@ import { sessionStore } from "../store/session";
 import { btn, onBtn } from "./figureKit";
 import { isFresh } from "./Shape2DView";
 import { Mol3D } from "./Mol3D";
-import { tr } from "../i18n";
+import { getLang, tr } from "../i18n";
 import { chem, theme } from "./theme";
 
 /**
@@ -36,7 +36,7 @@ export function chemDrawing(data: ChemIR["data"], bond: number): Promise<ChemDra
   if (!p) {
     p = loadRDKit().then((rd) => {
       const dp = depict(rd, data.smiles, full);
-      if (!dp) throw new Error(`구조식을 읽지 못했어요: ${data.smiles}`);
+      if (!dp) throw new Error(tr(`구조식을 읽지 못했어요: ${data.smiles}`, `Couldn't read the structure: ${data.smiles}`));
       const drawing = layoutMolecule(dp.json, {
         ...chem,
         bond,
@@ -139,7 +139,7 @@ function ChemBox({ item, ir, interactive }: { item: ObjectItem; ir: ChemIR; inte
     let alive = true;
     chemDrawing(ir.data, bond).then(
       (drawing) => alive && setState({ drawing, error: null }),
-      (e: unknown) => alive && setState({ drawing: null, error: e instanceof Error ? e.message : "구조식을 그리지 못했어요" }),
+      (e: unknown) => alive && setState({ drawing: null, error: e instanceof Error ? e.message : tr("구조식을 그리지 못했어요", "Couldn't draw the structure") }),
     );
     return () => {
       alive = false;
@@ -320,18 +320,19 @@ function ChemBox({ item, ir, interactive }: { item: ObjectItem; ir: ChemIR; inte
         </svg>
       ) : (
         <div style={{ padding: theme.space[3], fontSize: 13, color: state.error ? theme.color.danger : theme.color.asymptote }}>
-          {state.error ?? "구조식 준비 중…"}
+          {state.error ?? tr("구조식 준비 중…", "Preparing structure…")}
         </div>
       )}
       {d && caption && <div style={{ textAlign: "center", marginTop: theme.space[1], fontSize: 15, whiteSpace: "nowrap" }}>{caption}</div>}
       {d && showName && naming && (
         <div style={{ textAlign: "center", marginTop: 2, fontSize: caption ? 13 : 15, color: caption ? theme.color.asymptote : theme.color.ink, whiteSpace: "nowrap" }}>
-          {naming.ko} <span style={{ color: theme.color.asymptote }}>({naming.en})</span>
+          {/* 영어 화면에서는 영어 이름만 */}
+          {getLang() === "en" ? naming.en : <>{naming.ko} <span style={{ color: theme.color.asymptote }}>({naming.en})</span></>}
         </div>
       )}
       {d && !naming && ringName && !(caption ?? "").toLowerCase().includes(ringName.en) && !(caption ?? "").includes(ringName.ko) && (
         <div style={{ textAlign: "center", marginTop: 2, fontSize: caption ? 13 : 15, color: caption ? theme.color.asymptote : theme.color.ink, whiteSpace: "nowrap" }}>
-          {ringName.ko} <span style={{ color: theme.color.asymptote }}>({ringName.en})</span>
+          {getLang() === "en" ? ringName.en : <>{ringName.ko} <span style={{ color: theme.color.asymptote }}>({ringName.en})</span></>}
         </div>
       )}
       {d && ir.data.showProps && props && <PropsCard p={props} width={d.width} iupac={naming?.en} />}
@@ -522,15 +523,15 @@ const fmt = (n: number, d = 1) => (Math.round(n * 10 ** d) / 10 ** d).toLocaleSt
 
 /** 물성 카드 — 계산한 값과 PubChem 값(출처 표시) */
 function PropsCard({ p, width, iupac }: { p: MolProps; width: number; iupac?: string | undefined }) {
-  const rows: Array<[string, string]> = [["분자식", p.formula], ["분자량", `${fmt(p.mw, 2)} g/mol`]];
-  if (p.state) rows.push(["25 °C 상태", p.state]);
-  if (p.mp != null) rows.push(["녹는점", `${p.mp} °C`]);
-  if (p.bp != null) rows.push(["끓는점", `${p.bp} °C`]);
-  if (p.groups.length) rows.push(["작용기", p.groups.join(" · ")]);
-  if (p.rings) rows.push(["고리", p.aromaticRings ? `${p.rings}개 (방향족 ${p.aromaticRings})` : `${p.rings}개`]);
-  if (p.stereoCenters) rows.push(["입체 중심", `${p.stereoCenters}개 (키랄)`]);
-  rows.push(["수소 결합", `주개 ${p.hbd} · 받개 ${p.hba}`]);
-  rows.push(["logP", `${fmt(p.logP, 2)} ${p.logP > 1 ? "(기름에 잘 녹음)" : p.logP < 0 ? "(물에 잘 녹음)" : ""}`.trim()]);
+  const rows: Array<[string, string]> = [[tr("분자식", "Formula"), p.formula], [tr("분자량", "Molar mass"), `${fmt(p.mw, 2)} g/mol`]];
+  if (p.state) rows.push([tr("25 °C 상태", "State at 25 °C"), p.state]);
+  if (p.mp != null) rows.push([tr("녹는점", "Melting point"), `${p.mp} °C`]);
+  if (p.bp != null) rows.push([tr("끓는점", "Boiling point"), `${p.bp} °C`]);
+  if (p.groups.length) rows.push([tr("작용기", "Functional groups"), p.groups.join(" · ")]);
+  if (p.rings) rows.push([tr("고리", "Rings"), p.aromaticRings ? tr(`${p.rings}개 (방향족 ${p.aromaticRings})`, `${p.rings} (${p.aromaticRings} aromatic)`) : tr(`${p.rings}개`, String(p.rings))]);
+  if (p.stereoCenters) rows.push([tr("입체 중심", "Stereocenters"), tr(`${p.stereoCenters}개 (키랄)`, `${p.stereoCenters} (chiral)`)]);
+  rows.push([tr("수소 결합", "H-bonds"), tr(`주개 ${p.hbd} · 받개 ${p.hba}`, `${p.hbd} donors · ${p.hba} acceptors`)]);
+  rows.push(["logP", `${fmt(p.logP, 2)} ${p.logP > 1 ? tr("(기름에 잘 녹음)", "(fat-soluble)") : p.logP < 0 ? tr("(물에 잘 녹음)", "(water-soluble)") : ""}`.trim()]);
   const name = iupac ?? p.iupac;
   if (name) rows.push(["IUPAC", name]);
   return (
@@ -543,7 +544,7 @@ function PropsCard({ p, width, iupac }: { p: MolProps; width: number; iupac?: st
           </div>
         ))}
       </div>
-      {(p.mp != null || p.bp != null) && <div style={{ marginTop: 4, fontSize: 11, color: theme.color.asymptote }}>녹는점·끓는점: PubChem 실험값 (CID {p.cid})</div>}
+      {(p.mp != null || p.bp != null) && <div style={{ marginTop: 4, fontSize: 11, color: theme.color.asymptote }}>{tr("녹는점·끓는점: PubChem 실험값", "Melting/boiling points: PubChem experimental data")} (CID {p.cid})</div>}
     </div>
   );
 }

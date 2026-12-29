@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import { IR_VERSION, type SceneIR } from "@sketchlab/shared";
 import { useEffect, useLayoutEffect, useRef, type ReactElement } from "react";
 import { theme } from "../render/theme";
@@ -32,7 +33,7 @@ export function commitTextEdit(): void {
   if (s.id) {
     const before = state.items.find((i) => i.id === s.id);
     if (before?.kind === "object" && before.ir.kind === "text" && before.ir.data.html === html) return; // 바뀐 것 없음
-    state.replaceObject(s.id, ir, bbox, "글 상자 편집");
+    state.replaceObject(s.id, ir, bbox, tr("글 상자 편집", "Edit text box"));
   } else {
     const id = state.addObject(ir, { x: s.x, y: s.y, scale: 1 }, bbox);
     state.setSelection([]);
@@ -86,7 +87,7 @@ function TextEditor({ session }: { session: TextEditSession }): ReactElement {
       suppressContentEditableWarning
       role="textbox"
       aria-multiline
-      aria-label="글 상자"
+      aria-label={tr("글 상자", "Text box")}
       spellCheck={false}
       onKeyDown={(e) => {
         if (e.key === "Escape") {

@@ -1,4 +1,5 @@
 import { expressionFunction } from "./latex";
+import { tr } from "../i18n";
 
 /**
  * 풀이 검산 (8단계, Derive 참고) — 풀이를 줄마다 앞 줄과 비교해 맞는지(✓) 틀렸는지(✗) 본다.
@@ -234,13 +235,13 @@ export function checkSteps(lines: readonly string[]): StepResult[] {
   for (const raw of lines) {
     const { body, continues } = cleanLine(raw);
     if (!body) {
-      out.push({ status: "unknown", note: "빈 줄" });
+      out.push({ status: "unknown", note: tr("빈 줄", "Empty line") });
       continue;
     }
     const partsTex = splitEquals(body);
     const parts = partsTex.map(compile);
     if (parts.some((p) => !p)) {
-      out.push({ status: "unknown", note: "식으로 읽지 못했어요" });
+      out.push({ status: "unknown", note: tr("식으로 읽지 못했어요", "Couldn't read this as math") });
       continue;
     }
     const fns = parts as Fn[];
@@ -248,7 +249,7 @@ export function checkSteps(lines: readonly string[]): StepResult[] {
     // 사슬: = 로 이어 쓴 줄은 앞 값부터, a = b = c 는 각 = 마다
     const chain = continues ? [prevValue, ...fns] : fns;
     if (continues && !prevValue) {
-      out.push({ status: "unknown", note: "앞에 비교할 식이 없어요" });
+      out.push({ status: "unknown", note: tr("앞에 비교할 식이 없어요", "Nothing above to compare with") });
       continue;
     }
 
@@ -256,7 +257,7 @@ export function checkSteps(lines: readonly string[]): StepResult[] {
       // 식 하나: 앞 줄의 값과 같은가
       const cur = chain[0] as Fn;
       if (!prevValue) out.push({ status: "start", note: "" });
-      else out.push(compareExpr(prevValue, cur, "앞 줄"));
+      else out.push(compareExpr(prevValue, cur, PREV_LINE));
       prevValue = cur;
       prevEq = null;
       continue;
@@ -267,7 +268,7 @@ export function checkSteps(lines: readonly string[]): StepResult[] {
       const ident = sameExpression(l, rgt);
       if (ident.same) {
         // 항등식 (a = b 가 늘 참) — 식 변형의 한 줄
-        out.push(prevValue && !sameExpression(prevValue, l).same ? compareExpr(prevValue, l, "앞 줄") : { status: "ok", note: "" });
+        out.push(prevValue && !sameExpression(prevValue, l).same ? compareExpr(prevValue, l, PREV_LINE) : { status: "ok", note: "" });
         prevValue = rgt;
         prevEq = null;
         continue;
@@ -276,12 +277,12 @@ export function checkSteps(lines: readonly string[]): StepResult[] {
       const eq: Eq = { vars: [...new Set([...l.vars, ...rgt.vars])], F: (env) => l.at(env) - rgt.at(env), latex: body };
       // 양변에 문자가 있고 문자가 둘 이상이면 (a−b)(a+b) = … 같은 전개(항등식)로 본다 — 틀린 전개를 잡게
       if (!prevEq && l.vars.length > 0 && rgt.vars.length > 0 && eq.vars.length >= 2) {
-        out.push(compareExpr(l, rgt, "왼쪽"));
+        out.push(compareExpr(l, rgt, ["왼쪽", "the left side"]));
         prevValue = rgt;
         continue;
       }
       if (eq.vars.length === 0) {
-        out.push({ status: "bad", note: `계산이 틀렸어요: ${fmt(l.at({}))} ≠ ${fmt(rgt.at({}))}` });
+        out.push({ status: "bad", note: tr(`계산이 틀렸어요: ${fmt(l.at({}))} ≠ ${fmt(rgt.at({}))}`, `Calculation error: ${fmt(l.at({}))} ≠ ${fmt(rgt.at({}))}`) });
         prevEq = null;
         prevValue = rgt;
         continue;
@@ -294,7 +295,10 @@ export function checkSteps(lines: readonly string[]): StepResult[] {
             ? { status: "ok", note: "" }
             : {
                 status: "bad",
-                note: s.which === "a" ? `앞 줄의 해 ${envText(s.counter ?? {})}가 이 줄에서 성립하지 않아요` : `${envText(s.counter ?? {})}는 이 줄의 해인데 앞 줄에서는 아니에요`,
+                note:
+                  s.which === "a"
+                    ? tr(`앞 줄의 해 ${envText(s.counter ?? {})}가 이 줄에서 성립하지 않아요`, `${envText(s.counter ?? {})} solves the previous line but not this one`)
+                    : tr(`${envText(s.counter ?? {})}는 이 줄의 해인데 앞 줄에서는 아니에요`, `${envText(s.counter ?? {})} solves this line but not the previous one`),
               },
         );
       }
@@ -306,7 +310,7 @@ export function checkSteps(lines: readonly string[]): StepResult[] {
     // 등식 사슬 (a = b = c, 또는 = b = c): 이웃끼리 모두 같아야
     let bad: StepResult | null = null;
     for (let i = 1; i < chain.length && !bad; i++) {
-      const res = compareExpr(chain[i - 1] as Fn, chain[i] as Fn, i === 1 && continues ? "앞 줄" : `${i}번째 =의 왼쪽`);
+      const res = compareExpr(chain[i - 1] as Fn, chain[i] as Fn, i === 1 && continues ? PREV_LINE : [`${i}번째 =의 왼쪽`, `the left side of = #${i}`]);
       if (res.status === "bad") bad = res;
     }
     out.push(bad ?? { status: "ok", note: "" });
@@ -316,10 +320,14 @@ export function checkSteps(lines: readonly string[]): StepResult[] {
   return out;
 }
 
-function compareExpr(prev: Fn, cur: Fn, what: string): StepResult {
+/** 비교 대상 이름 [한국어, 영어] */
+const PREV_LINE: [string, string] = ["앞 줄", "the previous line"];
+
+function compareExpr(prev: Fn, cur: Fn, [what, whatEn]: [string, string]): StepResult {
   const s = sameExpression(prev, cur);
-  if (s.same === null) return { status: "unknown", note: "값을 계산할 수 없어요" };
+  if (s.same === null) return { status: "unknown", note: tr("값을 계산할 수 없어요", "Can't evaluate this") };
   if (s.same) return { status: "ok", note: "" };
   const c = s.counter;
-  return { status: "bad", note: c ? `${what}과 값이 달라요${Object.keys(c.env).length ? ` (${envText(c.env)}에서 ${fmt(c.a)} ≠ ${fmt(c.b)})` : ` (${fmt(c.a)} ≠ ${fmt(c.b)})`}` : `${what}과 값이 달라요` };
+  const where = c ? (Object.keys(c.env).length ? tr(` (${envText(c.env)}에서 ${fmt(c.a)} ≠ ${fmt(c.b)})`, ` (at ${envText(c.env)}: ${fmt(c.a)} ≠ ${fmt(c.b)})`) : ` (${fmt(c.a)} ≠ ${fmt(c.b)})`) : "";
+  return { status: "bad", note: tr(`${what}과 값이 달라요${where}`, `Doesn't match ${whatEn}${where}`) };
 }

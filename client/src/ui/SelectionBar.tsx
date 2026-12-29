@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import { Atom, Box, BringToFront, ChartSpline, Circle, ClipboardPaste, Copy, CopyPlus, Dices, Download, EllipsisVertical, FlaskConical, ListChecks, Lock, LockOpen, Orbit, Palette, Pencil, PencilLine, Scissors, SendToBack, Share2, Sigma, Trash2 } from "lucide-react";
 import { useStore } from "zustand";
 import { aiConfigured } from "../ai/settings";
@@ -147,7 +148,7 @@ export function SelectionBar({ onMessage, onEditText }: { onMessage: (message: s
         className="sl-pop"
         onClick={() => {
           const n = pasteItems(at);
-          if (n) onMessage(`${n}개 붙여넣었어요`);
+          if (n) onMessage(tr(`${n}개 붙여넣었어요`, `Pasted ${n}`));
         }}
         style={{
           position: "absolute",
@@ -168,7 +169,7 @@ export function SelectionBar({ onMessage, onEditText }: { onMessage: (message: s
           zIndex: 15,
         }}
       >
-        <ClipboardPaste size={18} strokeWidth={1.6} /> 붙여넣기
+        <ClipboardPaste size={18} strokeWidth={1.6} /> {tr("붙여넣기", "Paste")}
       </button>
     );
   }
@@ -306,7 +307,7 @@ export function SelectionBar({ onMessage, onEditText }: { onMessage: (message: s
         st.commitRotate(ids, cancel ? 0 : rad, f0.cx, f0.cy, base);
         if (!cancel) rememberFrame({ ...f0, deg: total });
       } else {
-        st.commitAffine(ids, cancel ? null : m, base, "늘이기");
+        st.commitAffine(ids, cancel ? null : m, base, tr("늘이기", "Stretch"));
         selectionUi.setState({ spun: null });
       }
       setLive(null);
@@ -334,7 +335,7 @@ export function SelectionBar({ onMessage, onEditText }: { onMessage: (message: s
       : []),
     ["rot", ...at(0, -HH - KNOB), "grab"],
   ];
-  const HANDLE_NAMES: Record<Handle, string> = { nw: "크기 (왼쪽 위)", ne: "크기 (오른쪽 위)", se: "크기 바꾸기", sw: "크기 (왼쪽 아래)", n: "위로 늘이기", e: "옆으로 늘이기", s: "아래로 늘이기", w: "왼쪽으로 늘이기", rot: "돌리기" };
+  const HANDLE_NAMES: Record<Handle, string> = { nw: tr("크기 (왼쪽 위)", "Resize (top left)"), ne: tr("크기 (오른쪽 위)", "Resize (top right)"), se: tr("크기 바꾸기", "Resize"), sw: tr("크기 (왼쪽 아래)", "Resize (bottom left)"), n: tr("위로 늘이기", "Stretch up"), e: tr("옆으로 늘이기", "Stretch right"), s: tr("아래로 늘이기", "Stretch down"), w: tr("왼쪽으로 늘이기", "Stretch left"), rot: tr("돌리기", "Rotate") };
 
   // 메뉴 자리: 돌린 상자(+손잡이)를 감싸는 화면 상자의 위, 안 되면 아래
   const pts = [at(-HW, -HH), at(HW, -HH), at(HW, HH), at(-HW, HH), at(0, -HH - KNOB)];
@@ -358,7 +359,7 @@ export function SelectionBar({ onMessage, onEditText }: { onMessage: (message: s
         onMessage(r.ok ? r.summary : r.message);
       }
     } catch (e) {
-      onMessage(e instanceof Error ? e.message : "하지 못했어요");
+      onMessage(e instanceof Error ? e.message : tr("하지 못했어요", "Something went wrong"));
     } finally {
       setBusy(null);
     }
@@ -398,7 +399,7 @@ export function SelectionBar({ onMessage, onEditText }: { onMessage: (message: s
             : patch === "stereo"
               ? { ...d, showStereo: !d.showStereo }
               : { ...d, show3d: !d.show3d };
-    const label = { circle: "방향족 원 표기", full: "구조식 종류", props: "물성 보기", stereo: "R/S 표시", "3d": "3D 보기" }[patch];
+    const label = { circle: tr("방향족 원 표기", "Aromatic ring style"), full: tr("구조식 종류", "Structure style"), props: tr("물성 보기", "Show properties"), stereo: tr("R/S 표시", "Show R/S"), "3d": tr("3D 보기", "Show 3D") }[patch];
     sessionStore.getState().commitObjectIR(item.id, before, { ...before, data }, label);
   };
 
@@ -436,7 +437,7 @@ export function SelectionBar({ onMessage, onEditText }: { onMessage: (message: s
     const n = copyItems(ids);
     // 하나면 그림(PNG)으로도 — 다른 노트 앱에 붙여넣을 수 있게
     if (item) void act("copy");
-    else onMessage(`${n}개 복사했어요 · 빈 곳을 길게 눌러 붙여넣기`);
+    else onMessage(tr(`${n}개 복사했어요 · 빈 곳을 길게 눌러 붙여넣기`, `Copied ${n} · Long-press an empty spot to paste`));
   };
 
   return (
@@ -498,7 +499,7 @@ export function SelectionBar({ onMessage, onEditText }: { onMessage: (message: s
         <div
           role="toolbar"
           className="sl-pop"
-          aria-label="선택한 그림"
+          aria-label={tr("선택한 그림", "Selection")}
           style={{
             position: "absolute",
             left: Math.max(theme.space[2], leftX),
@@ -515,55 +516,55 @@ export function SelectionBar({ onMessage, onEditText }: { onMessage: (message: s
             maxWidth: "calc(100vw - 16px)",
           }}
         >
-          {!item && <span style={{ alignSelf: "center", padding: `0 ${theme.space[2]}px`, fontSize: 14, color: theme.color.asymptote }}>{chosen.length}개</span>}
-          {locked && button("잠금 해제", LockOpen, () => sessionStore.getState().setLocked(ids, false))}
+          {!item && <span style={{ alignSelf: "center", padding: `0 ${theme.space[2]}px`, fontSize: 14, color: theme.color.asymptote }}>{tr(`${chosen.length}개`, `${chosen.length} items`)}</span>}
+          {locked && button(tr("잠금 해제", "Unlock"), LockOpen, () => sessionStore.getState().setLocked(ids, false))}
           {plotData &&
-            button("축", ChartSpline, () => {
+            button(tr("축", "Axes"), ChartSpline, () => {
               // 한 번 = 축 보이기/숨기기, 두 번 톡 = 축 패널 (두 번째 톡이 첫 번째를 되돌려 표시는 그대로)
               const now = performance.now();
               const double = now - lastAxisTap.current < 400;
               lastAxisTap.current = double ? 0 : now;
-              toggle("showAxes", "축 표시");
+              toggle("showAxes", tr("축 표시", "Show axes"));
               if (double) setAxisOpen(true);
             }, false, plotData.showAxes)}
-          {item?.kind === "object" && item.ir.kind === "space3d" && button("축", ChartSpline, () => setAxisOpen((o) => !o), false, axisOpen || undefined)}
-          {plotData && canEditEquations(plotData) && button("식 편집", PencilLine, () => setEqOpen((o) => !o), false, eqOpen || undefined)}
-          {plotData && button("이름", Sigma, () => toggle("showCaption", "식 표시"), false, plotData.showCaption)}
-          {chemData && button("원", Circle, () => chemToggle("circle"), false, chemData.aromaticCircle)}
-          {chemData && button("모든 원자", Atom, () => chemToggle("full"), false, chemData.style === "full")}
-          {chemData && button("물성", FlaskConical, () => chemToggle("props"), false, !!chemData.showProps)}
+          {item?.kind === "object" && item.ir.kind === "space3d" && button(tr("축", "Axes"), ChartSpline, () => setAxisOpen((o) => !o), false, axisOpen || undefined)}
+          {plotData && canEditEquations(plotData) && button(tr("식 편집", "Equations"), PencilLine, () => setEqOpen((o) => !o), false, eqOpen || undefined)}
+          {plotData && button(tr("이름", "Label"), Sigma, () => toggle("showCaption", tr("식 표시", "Show equation")), false, plotData.showCaption)}
+          {chemData && button(tr("원", "Ring"), Circle, () => chemToggle("circle"), false, chemData.aromaticCircle)}
+          {chemData && button(tr("모든 원자", "All atoms"), Atom, () => chemToggle("full"), false, chemData.style === "full")}
+          {chemData && button(tr("물성", "Properties"), FlaskConical, () => chemToggle("props"), false, !!chemData.showProps)}
           {chemData && button("R/S", Orbit, () => chemToggle("stereo"), false, !!chemData.showStereo)}
           {chemData && button("3D", Box, () => chemToggle("3d"), false, !!chemData.show3d)}
-          {!locked && item?.kind === "object" && item.ir.kind === "text" && onEditText && button("편집", Pencil, () => onEditText(item.id))}
-          {!locked && button("잘라내기", Scissors, () => onMessage(`${cutItems(ids)}개 잘라냈어요 · 빈 곳을 길게 눌러 붙여넣기`))}
-          {button("복사", Copy, copy)}
-          {ui.clipboard.length > 0 && button("붙여넣기", ClipboardPaste, () => void pasteItems())}
-          {!locked && button("삭제", Trash2, () => sessionStore.getState().removeItems(ids), true)}
+          {!locked && item?.kind === "object" && item.ir.kind === "text" && onEditText && button(tr("편집", "Edit"), Pencil, () => onEditText(item.id))}
+          {!locked && button(tr("잘라내기", "Cut"), Scissors, () => { const n = cutItems(ids); onMessage(tr(`${n}개 잘라냈어요 · 빈 곳을 길게 눌러 붙여넣기`, `Cut ${n} · Long-press an empty spot to paste`)); })}
+          {button(tr("복사", "Copy"), Copy, copy)}
+          {ui.clipboard.length > 0 && button(tr("붙여넣기", "Paste"), ClipboardPaste, () => void pasteItems())}
+          {!locked && button(tr("삭제", "Delete"), Trash2, () => sessionStore.getState().removeItems(ids), true)}
           {!locked && paintable.length > 0 &&
-            button("스타일", Palette, () => {
+            button(tr("스타일", "Style"), Palette, () => {
               setPaintKey(`paint-${Date.now()}`);
               setPaintOpen((o) => !o);
               setMore(false);
             }, false, paintOpen || undefined)}
-          {button("더 보기", EllipsisVertical, () => {
+          {button(tr("더 보기", "More"), EllipsisVertical, () => {
             setMore((o) => !o);
             setPaintOpen(false);
           }, false, more || undefined)}
           {more && (
             <div style={{ flexBasis: "100%", display: "flex", flexWrap: "wrap", gap: theme.space[1], paddingTop: theme.space[1], borderTop: `1px solid ${theme.color.sub}` }}>
-              {checkable && button(busy === "check" ? "검산 중…" : "검산", ListChecks, () => void study("check"))}
-              {checkable && aiConfigured() && button(busy === "practice" ? "만드는 중…" : "비슷한 문제", Dices, () => void study("practice"))}
-              {item && button("이미지 저장", Download, () => void act("save"))}
-              {item && canShare && button("공유", Share2, () => void act("share"))}
-              {!locked && button("맨 앞으로", BringToFront, () => sessionStore.getState().reorder(ids, "front"))}
-              {!locked && button("맨 뒤로", SendToBack, () => sessionStore.getState().reorder(ids, "back"))}
-              {!locked && button("잠금", Lock, () => sessionStore.getState().setLocked(ids, true))}
-              {button("복제", CopyPlus, () => sessionStore.getState().duplicateItems(ids))}
+              {checkable && button(busy === "check" ? tr("검산 중…", "Checking…") : tr("검산", "Check work"), ListChecks, () => void study("check"))}
+              {checkable && aiConfigured() && button(busy === "practice" ? tr("만드는 중…", "Making…") : tr("비슷한 문제", "Similar problem"), Dices, () => void study("practice"))}
+              {item && button(tr("이미지 저장", "Save image"), Download, () => void act("save"))}
+              {item && canShare && button(tr("공유", "Share"), Share2, () => void act("share"))}
+              {!locked && button(tr("맨 앞으로", "Bring to front"), BringToFront, () => sessionStore.getState().reorder(ids, "front"))}
+              {!locked && button(tr("맨 뒤로", "Send to back"), SendToBack, () => sessionStore.getState().reorder(ids, "back"))}
+              {!locked && button(tr("잠금", "Lock"), Lock, () => sessionStore.getState().setLocked(ids, true))}
+              {button(tr("복제", "Duplicate"), CopyPlus, () => sessionStore.getState().duplicateItems(ids))}
               {item && thumb && (
                 <img
                   src={thumb}
-                  alt="끌어서 노트에 놓기"
-                  title="분할 화면에서 노트 앱으로 끌어다 놓기"
+                  alt={tr("끌어서 노트에 놓기", "Drag into a note")}
+                  title={tr("분할 화면에서 노트 앱으로 끌어다 놓기", "In split screen, drag into another notes app")}
                   draggable
                   style={{
                     height: barH,
@@ -597,7 +598,7 @@ export function SelectionBar({ onMessage, onEditText }: { onMessage: (message: s
                   <button
                     key={c}
                     type="button"
-                    aria-label={`색 ${c}`}
+                    aria-label={tr(`색 ${c}`, `Color ${c}`)}
                     onClick={() => paint(c, undefined)}
                     style={{ width: 26, height: 26, padding: 0, border: "none", borderRadius: "50%", background: c, boxShadow: `0 0 0 1px ${theme.color.sub}`, cursor: "pointer" }}
                   />
@@ -605,10 +606,10 @@ export function SelectionBar({ onMessage, onEditText }: { onMessage: (message: s
               </div>
               {inkWidths.length > 0 && (
                 <label style={{ display: "flex", alignItems: "center", gap: theme.space[2], fontSize: 13 }}>
-                  굵기
+                  {tr("굵기", "Thickness")}
                   <input
                     type="range"
-                    aria-label="손글씨 굵기"
+                    aria-label={tr("손글씨 굵기", "Ink thickness")}
                     min={penOpts.penWidth.min}
                     max={penOpts.penWidth.max}
                     step={0.1}

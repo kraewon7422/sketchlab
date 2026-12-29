@@ -1,5 +1,6 @@
 import type { SceneIR } from "@sketchlab/shared";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { tr } from "../i18n";
 import type { ObjectItem } from "../ink/types";
 import { sessionStore } from "../store/session";
 import { theme } from "./theme";
@@ -99,11 +100,11 @@ export function Stepper({ label, value, min, max, onChange }: { label: string; v
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, color: theme.color.asymptote, whiteSpace: "nowrap" }}>
       {label}
-      <button type="button" aria-label={`${label} 줄이기`} disabled={value <= min} onClick={() => onChange(value - 1)} style={{ ...btn, padding: 0, opacity: value <= min ? 0.4 : 1 }}>
+      <button type="button" aria-label={tr(`${label} 줄이기`, `Decrease ${label.toLowerCase()}`)} disabled={value <= min} onClick={() => onChange(value - 1)} style={{ ...btn, padding: 0, opacity: value <= min ? 0.4 : 1 }}>
         −
       </button>
       <b style={{ color: theme.color.ink, minWidth: 12, textAlign: "center" }}>{value}</b>
-      <button type="button" aria-label={`${label} 늘리기`} disabled={value >= max} onClick={() => onChange(value + 1)} style={{ ...btn, padding: 0, opacity: value >= max ? 0.4 : 1 }}>
+      <button type="button" aria-label={tr(`${label} 늘리기`, `Increase ${label.toLowerCase()}`)} disabled={value >= max} onClick={() => onChange(value + 1)} style={{ ...btn, padding: 0, opacity: value >= max ? 0.4 : 1 }}>
         +
       </button>
     </span>

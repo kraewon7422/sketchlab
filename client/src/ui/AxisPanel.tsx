@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import type { SceneIR } from "@sketchlab/shared";
 import { Minus, Plus } from "lucide-react";
 import { useState, type ReactElement } from "react";
@@ -16,7 +17,7 @@ const STEP = 0.8;
 
 export function AxisPanel({ item }: { item: ObjectItem }): ReactElement | null {
   const ir = item.ir;
-  const apply = (next: SceneIR) => sessionStore.getState().commitObjectIR(item.id, ir, next, "축 범위");
+  const apply = (next: SceneIR) => sessionStore.getState().commitObjectIR(item.id, ir, next, tr("축 범위", "Axis range"));
 
   if (ir.kind === "plot2d") {
     const v = ir.data.view;
@@ -29,11 +30,11 @@ export function AxisPanel({ item }: { item: ObjectItem }): ReactElement | null {
         <RangeRow axis="x" min={v.xmin} max={v.xmax} onZoom={(f) => zoom("x", f)} onSet={(a, b) => setView({ ...v, xmin: a, xmax: b }, "auto")} />
         <RangeRow axis="y" min={v.ymin} max={v.ymax} onZoom={(f) => zoom("y", f)} onSet={(a, b) => setView({ ...v, ymin: a, ymax: b }, "auto")} />
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: theme.space[2] }}>
-          <ZoomButtons label="둘 다" onZoom={(f) => zoom("both", f)} />
+          <ZoomButtons label={tr("둘 다", "Both")} onZoom={(f) => zoom("both", f)} />
           <button type="button" onClick={() => setView(equalAspect(v, plot.aspect), "equal")} disabled={v.aspect === "equal"} style={textBtn(v.aspect !== "equal")}>
-            1:1 맞추기
+            {tr("1:1 맞추기", "Set 1:1")}
           </button>
-          <span style={{ fontSize: 12, color: theme.color.asymptote }}>{v.aspect === "equal" ? "x·y 같은 비율" : "축마다 다른 비율"}</span>
+          <span style={{ fontSize: 12, color: theme.color.asymptote }}>{v.aspect === "equal" ? tr("x·y 같은 비율", "Same x·y scale") : tr("축마다 다른 비율", "Separate scale per axis")}</span>
         </div>
       </div>
     );
@@ -50,7 +51,7 @@ export function AxisPanel({ item }: { item: ObjectItem }): ReactElement | null {
           <RangeRow key={k} axis={k} min={-axes[k]} max={axes[k]} symmetric onZoom={(f) => zoomOne(k, f)} onSet={(_, b) => setAxes({ ...axes, [k]: b })} />
         ))}
         <ZoomButtons
-          label="셋 다"
+          label={tr("셋 다", "All")}
           onZoom={(f) => setAxes({ x: zoomRange(-axes.x, axes.x, f)[1], y: zoomRange(-axes.y, axes.y, f)[1], z: zoomRange(-axes.z, axes.z, f)[1] })}
         />
       </div>
@@ -75,7 +76,7 @@ function ZoomButtons({ label, onZoom }: { label: string; onZoom: (factor: number
   const b = (name: string, icon: ReactElement, f: number) => (
     <button
       type="button"
-      aria-label={`${label} ${name}`}
+      aria-label={tr(`${label} ${name}`, `${label}: ${name}`)}
       title={name}
       onClick={() => onZoom(f)}
       style={{ width: 34, height: 34, display: "grid", placeItems: "center", border: `1px solid ${theme.color.sub}`, borderRadius: theme.radius.s, background: theme.color.bg, color: theme.color.ink, cursor: "pointer" }}
@@ -86,8 +87,8 @@ function ZoomButtons({ label, onZoom }: { label: string; onZoom: (factor: number
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
       <span style={{ minWidth: 34, fontSize: 13 }}>{label}</span>
-      {b("축소", <Minus size={16} />, 1 / STEP)}
-      {b("확대", <Plus size={16} />, STEP)}
+      {b(tr("축소", "Zoom out"), <Minus size={16} />, 1 / STEP)}
+      {b(tr("확대", "Zoom in"), <Plus size={16} />, STEP)}
     </span>
   );
 }
@@ -135,14 +136,14 @@ function RangeRow({
   );
   return (
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: theme.space[2] }}>
-      <ZoomButtons label={`${axis}축`} onZoom={onZoom} />
+      <ZoomButtons label={tr(`${axis}축`, `${axis}-axis`)} onZoom={onZoom} />
       {symmetric ? (
         <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 13 }}>
-          −{fmt(max)} ~ {box(`${axis}축 끝값`, hi ?? fmt(max), setHi)}
+          −{fmt(max)} ~ {box(tr(`${axis}축 끝값`, `${axis}-axis limit`), hi ?? fmt(max), setHi)}
         </span>
       ) : (
         <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 13 }}>
-          {box(`${axis}축 최솟값`, lo ?? fmt(min), setLo)} ~ {box(`${axis}축 최댓값`, hi ?? fmt(max), setHi)}
+          {box(tr(`${axis}축 최솟값`, `${axis}-axis min`), lo ?? fmt(min), setLo)} ~ {box(tr(`${axis}축 최댓값`, `${axis}-axis max`), hi ?? fmt(max), setHi)}
         </span>
       )}
     </div>
