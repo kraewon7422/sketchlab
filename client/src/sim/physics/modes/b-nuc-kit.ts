@@ -44,7 +44,9 @@ function mulberry(seed: number) {
 }
 
 /** 핵의 겉 반지름 (px) — 핵자 공 반지름 b, A개 */
-export const nucleusR = (A: number, b: number) => (A <= 1 ? b : b * (0.95 * Math.sqrt(A) + 0.25));
+/** 핵 덩어리의 실제 바깥 반지름 — 가장 바깥 핵자 중심(해바라기 나선 0.95b·√(A−½)) + 흔들림 0.125b + 공 반지름 b.
+ *  이보다 작으면 그림 조각(스프라이트) 가장자리에서 핵자가 잘리고, 이름표가 핵자에 겹친다. */
+export const nucleusR = (A: number, b: number) => (A <= 1 ? b : b * (0.95 * Math.sqrt(A - 0.5) + 1.15));
 
 /**
  * Z개 양성자 + N개 중성자 묶음 그림 (가운데 맞춤). 해바라기 배열로 둥글게 채우고, 뒤쪽 공부터 그린다.
