@@ -1,27 +1,21 @@
 import { Pause, Play, StepForward } from "lucide-react";
 import { memo, useEffect, useMemo, useRef, useState, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, type ReactElement, type ReactNode } from "react";
-import { tr } from "../i18n";
 import type { ObjectItem } from "../ink/types";
 import {
   chaosGame,
   figureNote,
   figureTitle,
   gcd,
+  GOSPER,
   genusSdf,
   golden,
   inMandelbrot,
   julia,
   koch,
   kochStats,
-  LIFE_CELLS_MAX,
-  LIFE_MAX,
-  LIFE_MIN,
-  LIFE_PATTERNS,
-  lifeGrow,
+  LIFE_COLS,
+  LIFE_ROWS,
   lifeRandom,
-  lifeResize,
-  lifeSize,
-  lifeStamp,
   lifeStep,
   logistic,
   logisticOrbit,
@@ -53,7 +47,7 @@ import { btn, current, DEG, MONO, num, onBtn, Slider, Stepper, Turn, useCommit, 
  *   로지스틱: 끌어서 r 구간 확대 · 톡/슬라이더로 r 고르기 → 주기·랴푸노프 지수·xₙ 그래프
  *   만델브로: 톡 확대 · 줄리아 모드(톡/끌기로 c 고르기 → 줄리아 집합)
  *   코흐·시에르핀스키·황금 나선: 단계 −/+ 와 수치 · 혼돈 게임 재생
- *   오일러: 점 끌기·θ 슬라이더   라이프 게임: 칸 칠하기 · 재생 속도 · 무작위 · 무늬 찍기 · 판 넓히기(자동) · 확대·이동 · 개체 수 그래프
+ *   오일러: 점 끌기·θ 슬라이더   라이프 게임: 칸 톡 · 재생 속도 · 무작위 · 글라이더 총
  * 바꾼 것은 IR에 저장 (Undo 1단계). 화소 그림은 <svg><image>(data URL)라 내보내기에도 그대로.
  */
 
@@ -740,351 +734,103 @@ function Euler({ data, W, interactive, onDrag }: { data: FigData; W: number; int
 
 // ─────────────────────────────────────────────────────────── 라이프 게임
 
-interface LifeRun {
-  cells: Array<[number, number]>;
-  rows: number;
-  cols: number;
-  gen: number;
-}
-
-/**
- * 라이프 게임 — 판 크기를 늘이고 줄이며(가로·세로 따로, 재생 중 가장자리에서 자동으로 넓히기),
- * 상자 안에서 확대·이동(두 손가락·Ctrl+휠·−/+), 유명한 무늬 찍기, 세대·산 칸 수·개체 수 그래프.
- * 판 크기·옵션은 data.p (rows·cols·auto·wrap)에 — 예전 노트는 p가 없어 26×40 그대로 열린다.
- */
 function Life({ item, ir, interactive, W }: { item: ObjectItem; ir: FigIR; interactive: boolean; W: number }) {
-  const saved = lifeSize(ir.data);
-  const auto = (ir.data.p?.auto ?? 0) > 0;
-  const wrap = (ir.data.p?.wrap ?? 0) > 0;
-  const [run, setRun] = useState<LifeRun | null>(null);
-  const [draft, setDraft] = useState<Array<[number, number]> | null>(null);
-  const playing = run !== null;
-  const cells = run?.cells ?? draft ?? ir.data.cells ?? [];
-  const rows = run?.rows ?? saved.rows;
-  const cols = run?.cols ?? saved.cols;
-  const gen = run?.gen ?? ir.data.gen ?? 0;
+  const [live, setLive] = useState<Array<[number, number]> | null>(null);
+  const [gen, setGen] = useState(ir.data.gen ?? 0);
   const [speed, setSpeed] = useState(130);
   const speedRef = useRef(speed);
   speedRef.current = speed;
-  const [hist, setHist] = useState<number[]>([]);
-  const [brush, setBrush] = useState<string | null>(null);
-  const [mode, setMode] = useState<"draw" | "pan">("draw");
-  const [view, setView] = useState({ z: 1, cx: 0, cy: 0 });
+  const playing = live !== null;
+  const cells = live ?? ir.data.cells ?? [];
+  const cell = W / LIFE_COLS;
+  const H = cell * LIFE_ROWS;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const loop = useRef<LifeRun | null>(null);
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
-
-  // 보이는 창: 판 비율을 따르되 너무 납작하거나 길지 않게
-  const Hv = Math.round(W * Math.min(0.8, Math.max(0.45, rows / cols)));
-  const fit = Math.min(W / cols, Hv / rows);
-  const cs = fit * view.z;
-  // 확대 1배면 늘 가운데, 아니면 보는 곳(cx, cy) 중심
-  const cx = view.z <= 1.001 ? cols / 2 : view.cx;
-  const cy = view.z <= 1.001 ? rows / 2 : view.cy;
-  const SX = (c: number) => W / 2 + (c - cx) * cs;
-  const SY = (r: number) => Hv / 2 + (r - cy) * cs;
-
-  const save = (next: Array<[number, number]>, g: number, label: string, size?: { rows: number; cols: number }) => {
+  const loop = useRef<{ cur: Array<[number, number]>; g: number } | null>(null);
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+  const save = (next: Array<[number, number]>, g: number, label: string) => {
     const now = current(item);
-    if (!now) return;
-    const p = { ...now.data.p, rows: size?.rows ?? saved.rows, cols: size?.cols ?? saved.cols };
-    sessionStore.getState().commitObjectIR(item.id, now, { ...now, data: { ...now.data, cells: next.slice(0, LIFE_CELLS_MAX), gen: g, p } }, label);
+    if (now) sessionStore.getState().commitObjectIR(item.id, now, { ...now, data: { ...now.data, cells: next, gen: g } }, label);
   };
-  const setOpt = (k: "auto" | "wrap", v: boolean, label: string) => {
-    const now = current(item);
-    if (now) sessionStore.getState().commitObjectIR(item.id, now, { ...now, data: { ...now.data, p: { ...now.data.p, rows: saved.rows, cols: saved.cols, [k]: v ? 1 : 0 } } }, label);
-  };
-
   const play = () => {
     if (timer.current) {
       clearTimeout(timer.current);
       timer.current = null;
-      const L = loop.current;
-      if (L) save(L.cells, L.gen, tr("라이프 게임", "Game of Life"), { rows: L.rows, cols: L.cols });
+      if (loop.current) save(loop.current.cur, loop.current.g, "라이프 게임");
       loop.current = null;
-      setRun(null);
+      setLive(null);
       return;
     }
-    setBrush(null);
-    loop.current = { cells: ir.data.cells ?? [], rows: saved.rows, cols: saved.cols, gen: ir.data.gen ?? 0 };
-    setRun({ ...loop.current });
-    setHist([loop.current.cells.length]);
+    loop.current = { cur: ir.data.cells ?? [], g: ir.data.gen ?? 0 };
+    setLive(loop.current.cur);
     const tick = () => {
       const L = loop.current;
       if (!L) return;
-      L.cells = lifeStep(L.cells, L.rows, L.cols, wrap);
-      if (auto && !wrap) {
-        const g = lifeGrow(L.cells, L.rows, L.cols);
-        if (g) {
-          // 위·왼쪽으로 넓혔으면 보던 자리도 같이 민다
-          if (g.dr || g.dc) setView((v) => ({ ...v, cx: v.cx + g.dc, cy: v.cy + g.dr }));
-          L.cells = g.cells;
-          L.rows = g.rows;
-          L.cols = g.cols;
-        }
-      }
-      if (L.cells.length > LIFE_CELLS_MAX) L.cells = L.cells.slice(0, LIFE_CELLS_MAX);
-      L.gen += 1;
-      setRun({ ...L });
-      setHist((h) => [...h.slice(-239), L.cells.length]);
+      L.cur = lifeStep(L.cur);
+      L.g += 1;
+      setLive(L.cur);
+      setGen(L.g);
       timer.current = setTimeout(tick, speedRef.current);
     };
     timer.current = setTimeout(tick, speedRef.current);
   };
-
-  // ── 판 좌표 ↔ 화면
-  const cellAt = (clientX: number, clientY: number, el: Element): [number, number] => {
-    const b = el.getBoundingClientRect();
-    const sx = ((clientX - b.left) / b.width) * W;
-    const sy = ((clientY - b.top) / b.height) * Hv;
-    return [Math.floor(cy + (sy - Hv / 2) / cs), Math.floor(cx + (sx - W / 2) / cs)];
+  const toggle = (r: number, c: number) => {
+    if (playing) return;
+    const has = cells.some(([a, b]) => a === r && b === c);
+    save(has ? cells.filter(([a, b]) => !(a === r && b === c)) : [...cells, [r, c]], ir.data.gen ?? 0, "칸 바꾸기");
   };
-  const inBoard = ([r, c]: [number, number]) => r >= 0 && c >= 0 && r < rows && c < cols;
-  const zoomTo = (z: number, ax?: number, ay?: number) => {
-    const nz = Math.max(1, Math.min(24, z));
-    // 화면 점 (ax, ay) 아래의 칸이 그대로 있게
-    const px = ax ?? W / 2;
-    const py = ay ?? Hv / 2;
-    const c = cx + (px - W / 2) / cs;
-    const r = cy + (py - Hv / 2) / cs;
-    const ncs = fit * nz;
-    setView({ z: nz, cx: Math.max(0, Math.min(cols, c - (px - W / 2) / ncs)), cy: Math.max(0, Math.min(rows, r - (py - Hv / 2) / ncs)) });
-  };
-
-  const ptrs = useRef(new Map<number, { x: number; y: number }>());
-  const gesture = useRef<{ kind: "paint"; value: boolean; last: string } | { kind: "pan"; x: number; y: number } | { kind: "pinch"; d: number; z: number } | null>(null);
-  const svgRef = useRef<SVGSVGElement>(null);
-  const onDown = (e: RPointerEvent<SVGSVGElement>) => {
-    if (!interactive) return;
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      /* 무시 */
-    }
-    ptrs.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (ptrs.current.size === 2) {
-      const [a, b] = [...ptrs.current.values()];
-      if (a && b) gesture.current = { kind: "pinch", d: Math.hypot(a.x - b.x, a.y - b.y), z: view.z };
-      setDraft(null);
-      return;
-    }
-    const at = cellAt(e.clientX, e.clientY, e.currentTarget);
-    if (mode === "pan" || playing) {
-      gesture.current = { kind: "pan", x: e.clientX, y: e.clientY };
-      return;
-    }
-    if (!inBoard(at)) return;
-    if (brush) {
-      const shape = LIFE_PATTERNS.find((p) => p.key === brush);
-      if (shape) save(lifeStamp(cells, shape.cells, at[0], at[1], rows, cols), gen, tr(`${shape.ko} 놓기`, `Place ${shape.en}`));
-      return;
-    }
-    const has = cells.some(([a, b]) => a === at[0] && b === at[1]);
-    const value = !has;
-    gesture.current = { kind: "paint", value, last: `${at[0]},${at[1]}` };
-    setDraft(value ? [...cells, at] : cells.filter(([a, b]) => !(a === at[0] && b === at[1])));
-  };
-  const onMove = (e: RPointerEvent<SVGSVGElement>) => {
-    const p = ptrs.current.get(e.pointerId);
-    if (!p) return;
-    ptrs.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    const g = gesture.current;
-    if (!g) return;
-    if (g.kind === "pinch") {
-      const [a, b] = [...ptrs.current.values()];
-      if (a && b) {
-        const rect = e.currentTarget.getBoundingClientRect();
-        zoomTo((g.z * Math.hypot(a.x - b.x, a.y - b.y)) / Math.max(10, g.d), ((a.x + b.x) / 2 - rect.left) * (W / rect.width), ((a.y + b.y) / 2 - rect.top) * (Hv / rect.height));
-      }
-      return;
-    }
-    if (g.kind === "pan") {
-      if (view.z <= 1.001) return;
-      const dx = e.clientX - g.x;
-      const dy = e.clientY - g.y;
-      g.x = e.clientX;
-      g.y = e.clientY;
-      setView((v) => ({ ...v, cx: Math.max(0, Math.min(cols, v.cx - dx / cs)), cy: Math.max(0, Math.min(rows, v.cy - dy / cs)) }));
-      return;
-    }
-    const at = cellAt(e.clientX, e.clientY, e.currentTarget);
-    const key = `${at[0]},${at[1]}`;
-    if (key === g.last || !inBoard(at)) return;
-    g.last = key;
-    setDraft((d) => {
-      const base = d ?? cells;
-      const has = base.some(([a, b]) => a === at[0] && b === at[1]);
-      if (g.value && !has) return [...base, at];
-      if (!g.value && has) return base.filter(([a, b]) => !(a === at[0] && b === at[1]));
-      return base;
-    });
-  };
-  const onUp = (e: RPointerEvent<SVGSVGElement>) => {
-    ptrs.current.delete(e.pointerId);
-    const g = gesture.current;
-    if (ptrs.current.size > 0) return;
-    gesture.current = null;
-    if (g?.kind === "paint" && draft) {
-      save(draft, gen, tr("칸 칠하기", "Paint cells"));
-      setDraft(null);
-    }
-  };
-  // Ctrl/⌘ + 휠 = 확대 (그냥 휠은 노트 스크롤)
-  useEffect(() => {
-    const el = svgRef.current;
-    if (!el || !interactive) return;
-    const wheel = (e: WheelEvent) => {
-      if (!e.ctrlKey && !e.metaKey) return;
-      e.preventDefault();
-      const b = el.getBoundingClientRect();
-      zoomTo(view.z * Math.exp(-e.deltaY * 0.0025), ((e.clientX - b.left) / b.width) * W, ((e.clientY - b.top) / b.height) * Hv);
-    };
-    el.addEventListener("wheel", wheel, { passive: false });
-    return () => el.removeEventListener("wheel", wheel);
-  });
-
-  // ── 그리기: 보이는 칸만, 한 경로로
-  const r0 = Math.max(0, Math.floor(cy - Hv / 2 / cs) - 1);
-  const r1 = Math.min(rows, Math.ceil(cy + Hv / 2 / cs) + 1);
-  const c0 = Math.max(0, Math.floor(cx - W / 2 / cs) - 1);
-  const c1 = Math.min(cols, Math.ceil(cx + W / 2 / cs) + 1);
-  const gap = cs > 7 ? Math.min(1, cs * 0.08) : 0;
-  const side = Math.max(1, cs - 2 * gap);
-  let live = "";
-  for (const [r, c] of cells) if (r >= r0 && r < r1 && c >= c0 && c < c1) live += `M${(SX(c) + gap).toFixed(1)},${(SY(r) + gap).toFixed(1)}h${side.toFixed(1)}v${side.toFixed(1)}h${(-side).toFixed(1)}z`;
-  let gridPath = "";
-  if (cs >= 5) {
-    for (let c = c0; c <= c1; c++) gridPath += `M${SX(c).toFixed(1)},${SY(r0).toFixed(1)}V${SY(r1).toFixed(1)}`;
-    for (let r = r0; r <= r1; r++) gridPath += `M${SX(c0).toFixed(1)},${SY(r).toFixed(1)}H${SX(c1).toFixed(1)}`;
-  }
-  const pop = cells.length;
-  const hmax = Math.max(1, ...hist);
-  const spark = hist.length > 1 ? hist.map((v, i) => `${i ? "L" : "M"}${((i / (hist.length - 1)) * 120).toFixed(1)},${(26 - (v / hmax) * 22).toFixed(1)}`).join("") : "";
-  const resize = (dr: number, dc: number) => {
-    const nr = Math.max(LIFE_MIN, Math.min(LIFE_MAX, rows + dr));
-    const nc = Math.max(LIFE_MIN, Math.min(LIFE_MAX, cols + dc));
-    if (nr === rows && nc === cols) return;
-    save(lifeResize(cells, nr, nc), gen, dr + dc > 0 ? tr("판 넓히기", "Grow board") : tr("판 줄이기", "Shrink board"), { rows: nr, cols: nc });
-  };
-  const brushInfo = LIFE_PATTERNS.find((p) => p.key === brush);
-  const small = { ...btn, padding: 0, minWidth: 26, minHeight: 26 } as const;
-  const dis = (d: boolean) => ({ opacity: d ? 0.4 : 1 });
-
+  const alive = new Set(cells.map(([r, c]) => r * LIFE_COLS + c));
   return (
     <>
       <svg
-        ref={svgRef}
         width={W}
-        height={Hv}
-        role="img"
-        aria-label={tr(`라이프 게임 판 ${cols}×${rows}`, `Game of Life board ${cols}×${rows}`)}
-        style={{ display: "block", pointerEvents: interactive ? "auto" : "none", touchAction: "none", cursor: interactive ? (mode === "pan" || playing ? "grab" : brush ? "copy" : "crosshair") : undefined, background: "#fff", borderRadius: 6, overflow: "hidden" }}
-        onPointerDown={onDown}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
-        onPointerCancel={onUp}
+        height={H}
+        style={{ display: "block", pointerEvents: interactive ? "auto" : "none", cursor: interactive && !playing ? "pointer" : undefined, background: "#F7F8FA", borderRadius: 6 }}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          toggle(Math.floor(((e.clientY - r.top) / r.height) * LIFE_ROWS), Math.floor(((e.clientX - r.left) / r.width) * LIFE_COLS));
+        }}
       >
-        <rect x={SX(0)} y={SY(0)} width={cols * cs} height={rows * cs} fill="#F7F8FA" stroke={theme.color.sub} strokeWidth={1} />
-        {gridPath && <path d={gridPath} stroke="#E3E6EB" strokeWidth={0.6} />}
-        <path d={live} fill="#2F6DB5" />
-        {view.z > 1.001 && (
-          <text x={W - 8} y={16} textAnchor="end" fontSize={11.5} fill={theme.color.asymptote}>
-            ×{view.z.toFixed(1)}
-          </text>
-        )}
+        <path
+          d={[...Array(LIFE_COLS + 1).keys()].map((i) => `M${i * cell},0V${H}`).join("") + [...Array(LIFE_ROWS + 1).keys()].map((i) => `M0,${i * cell}H${W}`).join("")}
+          stroke="#E3E6EB"
+          strokeWidth={0.6}
+        />
+        {cells.map(([r, c]) => (
+          <rect key={`${r},${c}`} x={c * cell + 0.5} y={r * cell + 0.5} width={cell - 1} height={cell - 1} rx={1.5} fill="#2F6DB5" />
+        ))}
       </svg>
       {interactive && (
-        <div data-export-skip style={{ display: "grid", gap: 6, marginTop: 6 }}>
-          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 6 }}>
-            <button type="button" aria-label={playing ? tr("멈추기", "Pause") : tr("재생", "Play")} onClick={play} style={onBtn}>
-              {playing ? <Pause size={14} /> : <Play size={14} />} {playing ? tr("멈추기", "Pause") : tr("재생", "Play")}
-            </button>
-            <button type="button" disabled={playing} onClick={() => save(lifeStep(cells, rows, cols, wrap), gen + 1, tr("한 세대", "One generation"))} style={{ ...btn, ...dis(playing) }}>
-              <StepForward size={14} /> {tr("한 세대", "Step")}
-            </button>
-            <button type="button" disabled={playing} onClick={() => save([], 0, tr("모두 지우기", "Clear all"))} style={{ ...btn, ...dis(playing) }}>
-              {tr("지우기", "Clear")}
-            </button>
-            <button type="button" disabled={playing} onClick={() => save(lifeRandom(0.3, Date.now() % 1e9, rows, cols), 0, tr("무작위 채우기", "Random fill"))} style={{ ...btn, ...dis(playing) }}>
-              {tr("무작위", "Random")}
-            </button>
-            <span style={{ width: 200 }}>
-              <Slider label="⏱" name={tr("재생 속도", "Speed")} value={440 - speed} min={40} max={430} step={10} show={tr(`${Math.round(1000 / speed)}/초`, `${Math.round(1000 / speed)}/s`)} onSlide={(v) => setSpeed(440 - v)} />
-            </span>
-          </div>
-          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 10, fontSize: 12.5, color: theme.color.asymptote }}>
-            <span>
-              {tr("세대", "Gen")} <b style={{ color: theme.color.ink, fontFamily: MONO }}>{gen}</b>
-            </span>
-            <span>
-              {tr("산 칸", "Alive")} <b style={{ color: theme.color.ink, fontFamily: MONO }}>{pop}</b>
-            </span>
-            {spark && (
-              <svg width={120} height={28} aria-label={tr("산 칸 수 그래프", "Population graph")}>
-                <path d={spark} fill="none" stroke={theme.color.accent} strokeWidth={1.4} />
-              </svg>
-            )}
-          </div>
-          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 4 }}>
-            <span style={{ fontSize: 12, color: theme.color.asymptote, marginRight: 2 }}>{tr("무늬 찍기", "Stamp")}</span>
-            {LIFE_PATTERNS.map((p) => (
-              <button key={p.key} type="button" disabled={playing} aria-pressed={brush === p.key} onClick={() => setBrush(brush === p.key ? null : p.key)} style={{ ...(brush === p.key ? onBtn : btn), ...dis(playing) }}>
-                {tr(p.ko, p.en)}
-              </button>
-            ))}
-          </div>
-          {brushInfo && <div style={{ textAlign: "center", fontSize: 12, color: theme.color.accent }}>{tr(`판을 톡 하면 그 자리에 ${brushInfo.ko}를 놓아요 (다시 누르면 그만)`, `Tap the board to place a ${brushInfo.en} there (tap the button again to stop)`)}</div>}
-          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 6, fontSize: 12.5, color: theme.color.ink }}>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-              {tr("가로", "Cols")}
-              <button type="button" style={{ ...small, ...dis(playing || cols <= LIFE_MIN) }} disabled={playing || cols <= LIFE_MIN} onClick={() => resize(0, -10)} aria-label={tr("가로 줄이기", "Fewer columns")}>
-                −
-              </button>
-              <b style={{ fontFamily: MONO, minWidth: 26, textAlign: "center" }}>{cols}</b>
-              <button type="button" style={{ ...small, ...dis(playing || cols >= LIFE_MAX) }} disabled={playing || cols >= LIFE_MAX} onClick={() => resize(0, 10)} aria-label={tr("가로 늘리기", "More columns")}>
-                +
-              </button>
-            </span>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-              {tr("세로", "Rows")}
-              <button type="button" style={{ ...small, ...dis(playing || rows <= LIFE_MIN) }} disabled={playing || rows <= LIFE_MIN} onClick={() => resize(-10, 0)} aria-label={tr("세로 줄이기", "Fewer rows")}>
-                −
-              </button>
-              <b style={{ fontFamily: MONO, minWidth: 26, textAlign: "center" }}>{rows}</b>
-              <button type="button" style={{ ...small, ...dis(playing || rows >= LIFE_MAX) }} disabled={playing || rows >= LIFE_MAX} onClick={() => resize(10, 0)} aria-label={tr("세로 늘리기", "More rows")}>
-                +
-              </button>
-            </span>
-            <button type="button" aria-pressed={auto} disabled={playing || wrap} onClick={() => setOpt("auto", !auto, tr("가장자리에서 넓히기", "Auto-grow at edges"))} style={{ ...(auto ? onBtn : btn), ...dis(playing || wrap) }}>
-              {tr("가장자리에서 넓히기", "Auto-grow")}
-            </button>
-            <button type="button" aria-pressed={wrap} disabled={playing} onClick={() => setOpt("wrap", !wrap, tr("가장자리 잇기", "Wrap edges"))} style={{ ...(wrap ? onBtn : btn), ...dis(playing) }}>
-              {tr("가장자리 잇기 (도넛)", "Wrap (torus)")}
-            </button>
-          </div>
-          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 6 }}>
-            <button type="button" aria-pressed={mode === "draw"} onClick={() => setMode("draw")} style={mode === "draw" ? onBtn : btn}>
-              {tr("칠하기", "Draw")}
-            </button>
-            <button type="button" aria-pressed={mode === "pan"} onClick={() => setMode("pan")} style={mode === "pan" ? onBtn : btn}>
-              {tr("옮겨 보기", "Pan")}
-            </button>
-            <button type="button" style={small} onClick={() => zoomTo(view.z / 1.4)} aria-label={tr("작게 보기", "Zoom out")} disabled={view.z <= 1.001}>
-              −
-            </button>
-            <button type="button" style={small} onClick={() => zoomTo(view.z * 1.4)} aria-label={tr("크게 보기", "Zoom in")}>
-              +
-            </button>
-            <button type="button" style={btn} onClick={() => setView({ z: 1, cx: 0, cy: 0 })} disabled={view.z <= 1.001}>
-              {tr("전체 보기", "Fit")}
-            </button>
-          </div>
-          <div style={{ textAlign: "center", fontSize: 11.5, color: theme.color.asymptote, wordBreak: "keep-all" }}>{tr("끌어서 칸 칠하기 · 두 손가락이나 Ctrl+휠로 확대 · 확대하면 '옮겨 보기'로 이동", "Drag to paint · pinch or Ctrl+wheel to zoom · use Pan to move when zoomed")}</div>
+        <div data-export-skip style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 6, marginTop: 6 }}>
+          <button type="button" aria-label={playing ? "멈추기" : "재생"} onClick={play} style={onBtn}>
+            {playing ? <Pause size={14} /> : <Play size={14} />} {playing ? "멈추기" : "재생"}
+          </button>
+          <button
+            type="button"
+            disabled={playing}
+            onClick={() => {
+              const next = lifeStep(cells);
+              setGen((g) => g + 1);
+              save(next, (ir.data.gen ?? 0) + 1, "한 세대");
+            }}
+            style={{ ...btn, opacity: playing ? 0.4 : 1 }}
+          >
+            <StepForward size={14} /> 한 세대
+          </button>
+          <button type="button" disabled={playing} onClick={() => save([], 0, "모두 지우기")} style={{ ...btn, opacity: playing ? 0.4 : 1 }}>
+            지우기
+          </button>
+          <button type="button" disabled={playing} onClick={() => save(lifeRandom(0.3, Date.now() % 1e9), 0, "무작위 채우기")} style={{ ...btn, opacity: playing ? 0.4 : 1 }}>
+            무작위
+          </button>
+          <button type="button" disabled={playing} onClick={() => save(GOSPER, 0, "글라이더 총")} style={{ ...btn, opacity: playing ? 0.4 : 1 }}>
+            글라이더 총
+          </button>
+          <span style={{ fontSize: 12, color: theme.color.asymptote }}>
+            {playing ? gen : (ir.data.gen ?? 0)}세대 · 산 칸 {alive.size}
+          </span>
+          <Slider label="⏱" name="재생 속도" value={440 - speed} min={40} max={400} step={10} show={`${Math.round(1000 / speed)}/초`} onSlide={(v) => setSpeed(440 - v)} />
         </div>
       )}
     </>

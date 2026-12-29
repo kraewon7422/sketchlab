@@ -16,7 +16,8 @@ function initial(): Lang {
   } catch {
     /* 저장소를 못 쓰면 기본값 */
   }
-  return typeof navigator !== "undefined" && !/^ko\b/i.test(navigator.language || "ko") ? "en" : "ko";
+  // 처음엔 한국어 (원래 한국어 앱) — 영어는 설정에서 고른다
+  return "ko";
 }
 
 let current: Lang = initial();

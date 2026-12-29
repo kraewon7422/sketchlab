@@ -602,104 +602,30 @@ export const GOSPER: Array<[number, number]> = (
   ] as Array<[number, number]>
 ).map(([r, c]) => [r + 1, c + 1]);
 
-/** 판 크기 — 예전 노트(p 없음)는 26×40 */
-export const LIFE_MIN = 10;
-export const LIFE_MAX = 300;
-/** IR(cells)에 담을 수 있는 산 칸 수 (shared/src/ir.ts Figure.cells 최대) */
-export const LIFE_CELLS_MAX = 20000;
-export function lifeSize(d: { p?: Record<string, number> | undefined }): { rows: number; cols: number } {
-  const clamp = (v: number | undefined, def: number) => (v === undefined || !Number.isFinite(v) ? def : Math.max(LIFE_MIN, Math.min(LIFE_MAX, Math.round(v))));
-  return { rows: clamp(d.p?.rows, LIFE_ROWS), cols: clamp(d.p?.cols, LIFE_COLS) };
-}
-
 /** 무작위로 채우기 (밀도 0~1) */
-export function lifeRandom(density: number, seed: number, rows = LIFE_ROWS, cols = LIFE_COLS): Array<[number, number]> {
+export function lifeRandom(density: number, seed: number): Array<[number, number]> {
   let r = seed >>> 0 || 1;
   const rand = () => ((r = (r * 1664525 + 1013904223) >>> 0) / 2 ** 32);
   const out: Array<[number, number]> = [];
-  for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) if (rand() < density && out.length < LIFE_CELLS_MAX) out.push([i, j]);
+  for (let i = 0; i < LIFE_ROWS; i++) for (let j = 0; j < LIFE_COLS; j++) if (rand() < density) out.push([i, j]);
   return out;
 }
 
-/** 한 세대 앞으로 — 가장자리 밖은 죽은 칸, wrap이면 위아래·좌우가 이어진 도넛 판 */
-export function lifeStep(cells: ReadonlyArray<readonly [number, number]>, rows = LIFE_ROWS, cols = LIFE_COLS, wrap = false): Array<[number, number]> {
-  const alive = new Set(cells.map(([r, c]) => r * cols + c));
+/** 한 세대 앞으로 (가장자리 밖은 죽은 칸) */
+export function lifeStep(cells: ReadonlyArray<readonly [number, number]>): Array<[number, number]> {
+  const alive = new Set(cells.map(([r, c]) => r * LIFE_COLS + c));
   const counts = new Map<number, number>();
   for (const [r, c] of cells)
     for (let dr = -1; dr <= 1; dr++)
       for (let dc = -1; dc <= 1; dc++) {
         if (!dr && !dc) continue;
-        let rr = r + dr;
-        let cc = c + dc;
-        if (wrap) {
-          rr = (rr + rows) % rows;
-          cc = (cc + cols) % cols;
-        } else if (rr < 0 || cc < 0 || rr >= rows || cc >= cols) continue;
-        const k = rr * cols + cc;
+        const rr = r + dr;
+        const cc = c + dc;
+        if (rr < 0 || cc < 0 || rr >= LIFE_ROWS || cc >= LIFE_COLS) continue;
+        const k = rr * LIFE_COLS + cc;
         counts.set(k, (counts.get(k) ?? 0) + 1);
       }
   const next: Array<[number, number]> = [];
-  for (const [k, n] of counts) if (n === 3 || (n === 2 && alive.has(k))) next.push([Math.floor(k / cols), k % cols]);
+  for (const [k, n] of counts) if (n === 3 || (n === 2 && alive.has(k))) next.push([Math.floor(k / LIFE_COLS), k % LIFE_COLS]);
   return next.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-}
-
-/**
- * 가장자리 가까이에 산 칸이 있으면 그쪽으로 판을 넓힌다 (한 번에 step칸, 최대 LIFE_MAX).
- * 위·왼쪽으로 넓히면 모든 칸의 좌표를 그만큼 민다. 넓힌 게 없으면 null.
- */
-export function lifeGrow(cells: ReadonlyArray<readonly [number, number]>, rows: number, cols: number, step = 8): { cells: Array<[number, number]>; rows: number; cols: number; dr: number; dc: number } | null {
-  let top = false;
-  let bottom = false;
-  let left = false;
-  let right = false;
-  for (const [r, c] of cells) {
-    if (r <= 1) top = true;
-    if (r >= rows - 2) bottom = true;
-    if (c <= 1) left = true;
-    if (c >= cols - 2) right = true;
-  }
-  const addT = top ? Math.min(step, LIFE_MAX - rows) : 0;
-  const addB = bottom ? Math.min(step, LIFE_MAX - rows - addT) : 0;
-  const addL = left ? Math.min(step, LIFE_MAX - cols) : 0;
-  const addR = right ? Math.min(step, LIFE_MAX - cols - addL) : 0;
-  if (!addT && !addB && !addL && !addR) return null;
-  return { cells: cells.map(([r, c]) => [r + addT, c + addL]), rows: rows + addT + addB, cols: cols + addL + addR, dr: addT, dc: addL };
-}
-
-/** 판 크기 바꾸기 — 줄이면 밖으로 나간 칸은 사라진다 */
-export function lifeResize(cells: ReadonlyArray<readonly [number, number]>, rows: number, cols: number): Array<[number, number]> {
-  return cells.filter(([r, c]) => r >= 0 && c >= 0 && r < rows && c < cols).map(([r, c]) => [r, c]);
-}
-
-/** 무늬 그림("O" = 산 칸) → 좌표 */
-const pat = (rows: string[]): Array<[number, number]> => rows.flatMap((line, r) => [...line].flatMap((ch, c) => (ch === "O" ? [[r, c] as [number, number]] : [])));
-
-/** 유명한 무늬 — 출처: LifeWiki (conwaylife.com/wiki) */
-export const LIFE_PATTERNS: Array<{ key: string; ko: string; en: string; cells: Array<[number, number]> }> = [
-  { key: "glider", ko: "글라이더", en: "Glider", cells: pat([".O.", "..O", "OOO"]) },
-  { key: "lwss", ko: "경량 우주선", en: "LWSS", cells: pat([".O..O", "O....", "O...O", "OOOO."]) },
-  { key: "pulsar", ko: "펄서", en: "Pulsar", cells: pat(["..OOO...OOO..", ".............", "O....O.O....O", "O....O.O....O", "O....O.O....O", "..OOO...OOO..", ".............", "..OOO...OOO..", "O....O.O....O", "O....O.O....O", "O....O.O....O", ".............", "..OOO...OOO.."]) },
-  { key: "gun", ko: "고스퍼 글라이더 총", en: "Gosper glider gun", cells: GOSPER.map(([r, c]) => [r - 2, c - 2]) },
-  { key: "rpent", ko: "R-펜토미노", en: "R-pentomino", cells: pat([".OO", "OO.", ".O."]) },
-  { key: "acorn", ko: "도토리", en: "Acorn", cells: pat([".O.....", "...O...", "OO..OOO"]) },
-  { key: "diehard", ko: "다이하드", en: "Diehard", cells: pat(["......O.", "OO......", ".O...OOO"]) },
-  { key: "penta", ko: "펜타데카슬론", en: "Pentadecathlon", cells: pat(["..O....O..", "OO.OOOO.OO", "..O....O.."]) },
-];
-
-/** 무늬를 (r, c)를 가운데로 찍는다 (판 밖은 버림, 이미 산 칸과 합친다) */
-export function lifeStamp(cells: ReadonlyArray<readonly [number, number]>, shape: ReadonlyArray<readonly [number, number]>, r: number, c: number, rows: number, cols: number): Array<[number, number]> {
-  const h = Math.max(...shape.map(([a]) => a)) + 1;
-  const w = Math.max(...shape.map(([, b]) => b)) + 1;
-  const r0 = r - Math.floor(h / 2);
-  const c0 = c - Math.floor(w / 2);
-  const set = new Set(cells.map(([a, b]) => a * cols + b));
-  const out = cells.map(([a, b]) => [a, b] as [number, number]);
-  for (const [a, b] of shape) {
-    const rr = a + r0;
-    const cc = b + c0;
-    if (rr < 0 || cc < 0 || rr >= rows || cc >= cols || set.has(rr * cols + cc)) continue;
-    set.add(rr * cols + cc);
-    out.push([rr, cc]);
-  }
-  return out;
 }

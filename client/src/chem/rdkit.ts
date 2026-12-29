@@ -21,6 +21,17 @@ export function loadRDKit(): Promise<MainModule> {
  * SMILES → RDKit JSON (교과서 배치 좌표 포함). 잘못된 SMILES면 null.
  * explicitH: 수소를 원자로 꺼내 놓는다 (완전 구조식).
  */
+/** MOL 파일 → 정규 SMILES (입체 포함). 원자가가 맞지 않는 등 읽지 못하면 null */
+export function smilesFromMolblock(rd: MainModule, molblock: string): string | null {
+  const mol = rd.get_mol(molblock);
+  if (!mol) return null;
+  try {
+    return mol.is_valid() ? mol.get_smiles() : null;
+  } finally {
+    mol.delete();
+  }
+}
+
 export function moleculeJson(rd: MainModule, smiles: string, explicitH: boolean): string | null {
   return depict(rd, smiles, explicitH)?.json ?? null;
 }
@@ -35,6 +46,8 @@ export interface Depiction {
   /** [원자, 원자, "E" | "Z"] */
   ez: Array<[number, number, string]>;
   canonical: string;
+  /** 좌표·쐐기가 든 MOL 파일 — 구조 고치기(editor.ts)가 이걸 받아 손본다 */
+  molblock: string;
 }
 
 export function depict(rd: MainModule, smiles: string, explicitH: boolean): Depiction | null {
@@ -61,7 +74,8 @@ export function depict(rd: MainModule, smiles: string, explicitH: boolean): Depi
     }
     const json = mol.get_json();
     const wedges: Depiction["wedges"] = [];
-    const lines = mol.get_molblock().split("\n");
+    const molblock = mol.get_molblock();
+    const lines = molblock.split("\n");
     const counts = lines[3] ?? "";
     const nAtoms = Number(counts.slice(0, 3));
     const nBonds = Number(counts.slice(3, 6));
@@ -79,7 +93,7 @@ export function depict(rd: MainModule, smiles: string, explicitH: boolean): Depi
     } catch {
       /* 입체 표시 생략 */
     }
-    return { json, wedges, cip, ez, canonical };
+    return { json, wedges, cip, ez, canonical, molblock };
   } finally {
     mol?.delete();
   }
