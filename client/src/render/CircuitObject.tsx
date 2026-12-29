@@ -379,17 +379,19 @@ function CircuitBox({ item, ir, interactive }: { item: ObjectItem; ir: CircuitIR
     m.y = Math.max(m.y, p.y + 1);
     return m;
   }, { x: 4, y: 3 });
-  const canShrink = data.w - 2 >= Math.max(6, used.x) && data.h - 2 >= Math.max(4, used.y);
-  const resizeBoard = (d: number) => {
+  const canShrinkW = data.w - 2 >= Math.max(6, used.x);
+  const canShrinkH = data.h - 2 >= Math.max(4, used.y);
+  /** dw·dh칸만큼 (가로·세로 따로) — 부품 자리는 그대로, 부품이 걸리는 칸보다 작게는 못 줄인다 */
+  const resizeBoard = (dw: number, dh: number) => {
     const now = current(item);
     if (!now) return;
-    const w = Math.min(78, Math.max(Math.max(6, used.x), data.w + d));
-    const h = Math.min(58, Math.max(Math.max(4, used.y), data.h + d));
+    const w = Math.min(78, Math.max(Math.max(6, used.x), data.w + dw));
+    const h = Math.min(58, Math.max(Math.max(4, used.y), data.h + dh));
     if (w === data.w && h === data.h) return;
     const scale = cs * (w + 1);
     const grow = cs * (h - data.h);
     const b = item.bbox;
-    sessionStore.getState().resizeObject(item.id, { ...now, data: { ...now.data, w, h } }, scale, { minX: b.minX, minY: b.minY, maxX: b.minX + scale, maxY: b.maxY + grow }, d > 0 ? "판 넓히기" : "판 줄이기");
+    sessionStore.getState().resizeObject(item.id, { ...now, data: { ...now.data, w, h } }, scale, { minX: b.minX, minY: b.minY, maxX: b.minX + scale, maxY: b.maxY + grow }, dw + dh > 0 ? "판 넓히기" : "판 줄이기");
   };
 
   const removePart = (id: string) => {
@@ -665,13 +667,27 @@ function CircuitBox({ item, ir, interactive }: { item: ObjectItem; ir: CircuitIR
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 6, fontSize: 12.5, color: theme.color.ink }}>
             판 크기
-            <button type="button" style={btn} disabled={!canShrink} onClick={() => resizeBoard(-2)} aria-label="판 줄이기">
-              − 줄이기
-            </button>
-            <span style={{ fontVariantNumeric: "tabular-nums", color: theme.color.asymptote }}>
-              {data.w}×{data.h}칸
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+              가로
+              <button type="button" style={{ ...btn, padding: 0, opacity: canShrinkW ? 1 : 0.4 }} disabled={!canShrinkW} onClick={() => resizeBoard(-2, 0)} aria-label="판 가로 줄이기">
+                −
+              </button>
+              <b style={{ fontVariantNumeric: "tabular-nums", minWidth: 18, textAlign: "center" }}>{data.w}</b>
+              <button type="button" style={{ ...btn, padding: 0, opacity: data.w >= 78 ? 0.4 : 1 }} disabled={data.w >= 78} onClick={() => resizeBoard(2, 0)} aria-label="판 가로 넓히기">
+                +
+              </button>
             </span>
-            <button type="button" style={btn} disabled={data.w >= 78 || data.h >= 58} onClick={() => resizeBoard(2)} aria-label="판 넓히기">
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+              세로
+              <button type="button" style={{ ...btn, padding: 0, opacity: canShrinkH ? 1 : 0.4 }} disabled={!canShrinkH} onClick={() => resizeBoard(0, -2)} aria-label="판 세로 줄이기">
+                −
+              </button>
+              <b style={{ fontVariantNumeric: "tabular-nums", minWidth: 18, textAlign: "center" }}>{data.h}</b>
+              <button type="button" style={{ ...btn, padding: 0, opacity: data.h >= 58 ? 0.4 : 1 }} disabled={data.h >= 58} onClick={() => resizeBoard(0, 2)} aria-label="판 세로 넓히기">
+                +
+              </button>
+            </span>
+            <button type="button" style={{ ...btn, opacity: data.w >= 78 && data.h >= 58 ? 0.4 : 1 }} disabled={data.w >= 78 && data.h >= 58} onClick={() => resizeBoard(4, 4)} aria-label="판 둘 다 넓히기">
               + 넓히기
             </button>
             <button

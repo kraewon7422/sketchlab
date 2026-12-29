@@ -1,4 +1,4 @@
-import { Atom, Box, BringToFront, ChartSpline, Circle, ClipboardPaste, Copy, CopyPlus, Dices, Download, EllipsisVertical, FlaskConical, ListChecks, Lock, LockOpen, Orbit, Palette, Pencil, PencilLine, Scissors, SendToBack, Share2, Sigma, Trash2 } from "lucide-react";
+import { Atom, Box, BringToFront, ChartSpline, Circle, ClipboardPaste, Copy, CopyPlus, Dices, Download, EllipsisVertical, FlaskConical, ListChecks, Lock, LockOpen, Orbit, Palette, Pencil, Scissors, SendToBack, Share2, Sigma, Trash2 } from "lucide-react";
 import { useStore } from "zustand";
 import { aiConfigured } from "../ai/settings";
 import { canRecolor, canTransformFreely, rotOf, scaleAbout, selectionBox, type Affine } from "../ink/editing";
@@ -7,8 +7,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import type { CanvasItem } from "../ink/types";
 import { penOpts, theme } from "../render/theme";
 import { AxisPanel } from "./AxisPanel";
-import { EquationPanel } from "./EquationPanel";
-import { canEditEquations } from "../math/editPlot";
 import { sessionStore, useSession } from "../store/session";
 import { copyItems, cutItems, pasteItems, selectionUi, type Frame } from "../store/selectionUi";
 import { useViewport, viewportStore } from "../store/viewport";
@@ -83,8 +81,6 @@ export function SelectionBar({ onMessage, onEditText }: { onMessage: (message: s
   /** 축 패널 (축별 확대·축소) */
   const [axisOpen, setAxisOpen] = useState(false);
   useEffect(() => setAxisOpen(false), [selKey]);
-  const [eqOpen, setEqOpen] = useState(false);
-  useEffect(() => setEqOpen(false), [selKey]);
   const lastAxisTap = useRef(0);
   const view = useViewport((s) => s);
   const viewKey = `${view.tx},${view.ty},${view.k}`;
@@ -527,7 +523,6 @@ export function SelectionBar({ onMessage, onEditText }: { onMessage: (message: s
               if (double) setAxisOpen(true);
             }, false, plotData.showAxes)}
           {item?.kind === "object" && item.ir.kind === "space3d" && button("축", ChartSpline, () => setAxisOpen((o) => !o), false, axisOpen || undefined)}
-          {plotData && canEditEquations(plotData) && button("식 편집", PencilLine, () => setEqOpen((o) => !o), false, eqOpen || undefined)}
           {plotData && button("이름", Sigma, () => toggle("showCaption", "식 표시"), false, plotData.showCaption)}
           {chemData && button("원", Circle, () => chemToggle("circle"), false, chemData.aromaticCircle)}
           {chemData && button("모든 원자", Atom, () => chemToggle("full"), false, chemData.style === "full")}
@@ -578,11 +573,6 @@ export function SelectionBar({ onMessage, onEditText }: { onMessage: (message: s
                   } as CSSProperties}
                 />
               )}
-            </div>
-          )}
-          {eqOpen && item?.kind === "object" && item.ir.kind === "plot2d" && (
-            <div style={{ flexBasis: "100%", padding: theme.space[2], borderTop: `1px solid ${theme.color.sub}` }}>
-              <EquationPanel key={item.id} item={item} onDone={() => setEqOpen(false)} />
             </div>
           )}
           {axisOpen && item?.kind === "object" && (

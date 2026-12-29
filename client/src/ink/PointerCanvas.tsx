@@ -12,7 +12,7 @@ import { currentStrokeStyle, penStore, usePen } from "../store/pen";
 import { createStabilizer } from "./stabilize";
 import { GroupHint, InkItemView } from "./InkLayer";
 import { hitItem, itemAabb, itemsInLasso, itemsTouchedByLasso, selectionBox } from "./editing";
-import { asPoints, cleanTapePath, buildFreeTape, buildTape, TAPE_MIN_LEN } from "./tape";
+import { asPoints, buildFreeTape, buildTape, TAPE_MIN_LEN } from "./tape";
 import { centerlinePath } from "./smoothOutline";
 import { laserHue } from "./color";
 import { straightenStroke } from "./straighten";
@@ -323,9 +323,7 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
       const last = tapeDrag.pts[tapeDrag.pts.length - 1];
       if (last && Math.hypot(w.x - last.x, w.y - last.y) * view().k < 2) return;
       tapeDrag.pts.push(w);
-      // 붙인 뒤와 같은 다듬기로 미리 보여 준다 (끝이 부채꼴로 부풀지 않게)
-      const tw = Number(tapeRef.current?.getAttribute("stroke-width")) || 20;
-      tapeRef.current?.setAttribute("d", centerlinePath(asPoints(cleanTapePath(tapeDrag.pts, tw))));
+      tapeRef.current?.setAttribute("d", centerlinePath(asPoints(tapeDrag.pts)));
     };
     const finishTape = (event: PointerEvent): void => {
       const drag = tapeDrag;

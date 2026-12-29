@@ -25,7 +25,6 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
-import { LangToggle } from "./LangToggle";
 import { theme } from "../render/theme";
 import {
   FOLDER_COLORS,
@@ -214,7 +213,6 @@ export function Library(): ReactElement {
               </button>
             )}
           </label>
-          <LangToggle />
         </header>
         {/* 단추가 많으면 줄을 바꿔 다 보이게 (폰에서도 옆으로 숨지 않게) */}
         <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 4, padding: `0 ${theme.space[3]}px ${theme.space[3]}px`, flex: "0 0 auto" }}>

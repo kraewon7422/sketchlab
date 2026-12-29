@@ -1,7 +1,7 @@
 import { IR_VERSION } from "@sketchlab/shared";
 import { describe, expect, it } from "vitest";
 import { hitItem, itemsInLasso, itemsTouchedByLasso, scaleItem } from "./editing";
-import { buildFreeTape, buildTape, cleanTapePath, onTape, tapeBox, TAPE_MIN_LEN } from "./tape";
+import { buildFreeTape, buildTape, onTape, tapeBox, TAPE_MIN_LEN } from "./tape";
 import type { InkItem, ObjectItem, Point } from "./types";
 
 const pt = (x: number, y: number): Point => ({ x, y, p: 0.5, t: 0 });
@@ -124,34 +124,5 @@ describe("자유 테이프 (그은 길을 따라)", () => {
 
   it("너무 짧게 그으면 붙이지 않는다 (톡)", () => {
     expect(buildFreeTape([{ x: 0, y: 0 }, { x: TAPE_MIN_LEN - 2, y: 0 }], 20, "#000000")).toBeNull();
-  });
-});
-
-describe("자유 테이프 끝 다듬기 (부채꼴 방지)", () => {
-  const W = 24;
-  // 오른쪽으로 곧게 200 px, 끝에서 펜을 떼며 아래로 8 px 갈고리
-  const hooked = [...Array.from({ length: 41 }, (_, i) => ({ x: i * 5, y: 0 })), { x: 203, y: 4 }, { x: 204, y: 8 }];
-  it("끝 갈고리를 곧게 편다: 마지막 방향이 테이프 방향(오른쪽)", () => {
-    const c = cleanTapePath(hooked, W);
-    const a = c[c.length - 2]!;
-    const z = c[c.length - 1]!;
-    const ang = Math.abs(Math.atan2(z.y - a.y, z.x - a.x));
-    expect(ang).toBeLessThan(0.05);
-    expect(Math.abs(z.y)).toBeLessThan(1);
-    // 길이는 거의 그대로
-    expect(z.x).toBeGreaterThan(195);
-  });
-  it("시작 갈고리도", () => {
-    const c = cleanTapePath([...hooked].reverse(), W);
-    const a = c[c.length - 2]!;
-    const z = c[c.length - 1]!;
-    expect(Math.abs(z.y - a.y) / Math.hypot(z.x - a.x, z.y - a.y)).toBeLessThan(0.05);
-  });
-  it("잔떨림은 합치고, 아주 짧은 테이프는 곧은 띠", () => {
-    const jitter = Array.from({ length: 60 }, (_, i) => ({ x: i * 0.5, y: (i % 2) * 0.6 }));
-    expect(cleanTapePath(jitter, W)).toHaveLength(2);
-    const curve = Array.from({ length: 50 }, (_, i) => ({ x: 100 * Math.cos(i / 20), y: 100 * Math.sin(i / 20) }));
-    // 곡선 테이프의 가운데는 그대로 따라간다
-    expect(cleanTapePath(curve, W).length).toBeGreaterThan(10);
   });
 });

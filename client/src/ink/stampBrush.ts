@@ -275,11 +275,7 @@ const alphaOf = (brush: StampBrush, p: number) => {
 
 function dabsOf(points: readonly Point[], brush: StampBrush, width: number): Dab[] {
   const size = sizeOf(brush, width);
-  // 간격 하한 0.25 px(도장 수 제한)는 도장이 그보다 작으면 틈이 생겨 점선이 된다 → 도장 크기의 35 %를 넘지 않게
-  return placeDabs(points, (p) => {
-    const sz = size(p);
-    return Math.max(Math.min(0.25, sz * 0.35), sz * brush.spacing, 0.01);
-  });
+  return placeDabs(points, (p) => Math.max(0.25, size(p) * brush.spacing));
 }
 
 interface Canvas2 {

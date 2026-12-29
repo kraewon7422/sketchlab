@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactElement } from "react";
 import { App } from "./App";
-import { useLang } from "./i18n";
 import { theme } from "./render/theme";
 import { onDbBlocked } from "./store/db";
 import { useLibrary } from "./store/library";
@@ -13,10 +12,8 @@ import { Library } from "./ui/Library";
 export function Root(): ReactElement {
   const ready = useLibrary((s) => s.ready);
   const open = useLibrary((s) => s.openNoteId);
-  // 언어를 바꾸면 화면 전체를 다시 그린다 (노트 내용은 저장소에 있어 그대로)
-  const lang = useLang();
   if (!ready) return <Starting />;
-  return open ? <App key={`${open}|${lang}`} /> : <Library key={lang} />;
+  return open ? <App key={open} /> : <Library />;
 }
 
 /** 불러오는 동안 — 예전 버전이 저장소를 쥐고 있으면 빈 화면 대신 무엇을 하면 되는지 알려 준다 */

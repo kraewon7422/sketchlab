@@ -20,7 +20,7 @@ import { tr } from "../i18n";
 import { parseSpecial, SPECIAL_LATEX } from "../math/special";
 import { measureKatex } from "../math/measure";
 import { SOLID_NAMES } from "../solid/mesh";
-import { CATEGORIES, chemFromInput, MOLECULES } from "../chem/names";
+import { CHEM_EXAMPLES, chemFromInput } from "../chem/names";
 import { analyze, normalizeInput } from "../math/latex";
 import { markFresh } from "../render/Shape2DView";
 import { chem, plot, solid, theme } from "../render/theme";
@@ -69,23 +69,15 @@ export default function FormulaSheet({ onClose, area, onOpenAiSettings }: Formul
 
   // 화학 칸을 펴면 예시 분자의 작은 구조식 그림을 만든다 (RDKit은 이때 처음 내려받는다)
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
-  /** 화학 칸에서 고른 분류 (분자가 300개 넘어 분류별로 보인다) */
-  const [chemCat, setChemCat] = useState(0);
   const chemOpen = openGroups.has("화학 구조식");
-  const catNames = useMemo(() => {
-    const c = CATEGORIES[chemCat] ?? CATEGORIES[0];
-    return c ? c.items.map((e) => e[1]) : [];
-  }, [chemCat]);
   useEffect(() => {
-    if (!chemOpen || catNames.every((n) => n in thumbs)) return;
+    if (!chemOpen || Object.keys(thumbs).length) return;
     let alive = true;
     void import("../chem/rdkit")
       .then(({ loadRDKit }) => loadRDKit())
       .then((rd) => {
-        const out: Record<string, string> = { ...thumbs };
-        for (const name of catNames) {
-          if (name in out) continue;
-          out[name] = ""; // 못 그려도 다시 시도하지 않게
+        const out: Record<string, string> = {};
+        for (const name of CHEM_EXAMPLES) {
           const c = chemFromInput(name);
           const mol = c ? rd.get_mol(c.smiles) : null;
           if (!mol) continue;
@@ -98,7 +90,7 @@ export default function FormulaSheet({ onClose, area, onOpenAiSettings }: Formul
     return () => {
       alive = false;
     };
-  }, [chemOpen, catNames, thumbs]);
+  }, [chemOpen, thumbs]);
 
   const preview = useMemo(() => {
     const c = chemFromInput(text);
@@ -429,7 +421,7 @@ export default function FormulaSheet({ onClose, area, onOpenAiSettings }: Formul
       <div style={{ display: "grid", gap: theme.space[2], marginTop: theme.space[3] }}>
         {GROUPS.map((g) => {
           const open = openGroups.has(g.title);
-          const count = g.examples.length + (g.solids ? SOLID_KINDS.length : 0) + (g.chem ? MOLECULES.length : 0);
+          const count = g.examples.length + (g.solids ? SOLID_KINDS.length : 0) + (g.chem ? CHEM_EXAMPLES.length : 0);
           return (
             <section key={g.title}>
               <button
@@ -471,17 +463,8 @@ export default function FormulaSheet({ onClose, area, onOpenAiSettings }: Formul
                           {SOLID_NAMES[kind]}
                         </button>
                       ))}
-                    {g.chem && (
-                      <div role="tablist" aria-label="분류" style={{ display: "flex", flexWrap: "wrap", gap: 6, width: "100%" }}>
-                        {CATEGORIES.map((c, i) => (
-                          <button key={c.title} type="button" role="tab" aria-selected={i === chemCat} onClick={() => setChemCat(i)} style={i === chemCat ? { ...chipStyle, background: theme.color.accent, color: "#fff", borderColor: theme.color.accent } : chipStyle}>
-                            {c.title} <span style={{ opacity: 0.7 }}>{c.items.length}</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
                     {g.chem &&
-                      catNames.map((name) => (
+                      CHEM_EXAMPLES.map((name) => (
                         <button
                           key={name}
                           type="button"

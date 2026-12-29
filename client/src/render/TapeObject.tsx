@@ -1,6 +1,6 @@
 import { useId, type ReactElement } from "react";
 import { centerlinePath } from "../ink/smoothOutline";
-import { asPoints, cleanTapePath, tapePath, type TapeData, type TapePattern } from "../ink/tape";
+import { asPoints, tapePath, type TapeData, type TapePattern } from "../ink/tape";
 import type { ObjectItem } from "../ink/types";
 import { penOpts } from "./theme";
 
@@ -61,8 +61,7 @@ function FreeTape({ item, data: d }: { item: ObjectItem; data: TapeData }): Reac
   const id = `tape-${useId().replace(/:/g, "")}`;
   const b = item.bbox;
   const w = d.width * item.transform.scale;
-  // 끝의 갈고리·잔떨림을 다듬어 그린다 (넓은 띠의 끝이 부채꼴로 잘려 나오지 않게)
-  const path = cleanTapePath(tapePath(d, item.transform) ?? [], w).map((p) => ({ x: p.x - b.minX, y: p.y - b.minY }));
+  const path = (tapePath(d, item.transform) ?? []).map((p) => ({ x: p.x - b.minX, y: p.y - b.minY }));
   const pattern = d.pattern ?? "stripes";
   return (
     <svg
