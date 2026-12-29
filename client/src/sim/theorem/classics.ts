@@ -62,7 +62,8 @@ export function throwNeedles(count: number, L: number, w: number, h: number, see
   const out: Needle[] = [];
   for (let i = 0; i < count; i++) {
     const x = r() * w;
-    const y = r() * h;
+    // 줄 간격의 정수 배 범위에서 뽑아야 줄과의 위치가 고르다 (아니면 π 추정이 치우친다)
+    const y = r() * Math.max(1, Math.floor(h));
     const a = r() * Math.PI;
     const dy = (L / 2) * Math.sin(a);
     out.push({ x, y, a, hit: Math.floor(y - dy) !== Math.floor(y + dy) });
@@ -196,17 +197,32 @@ export function interiorPoints(P: P2[]): P2[] {
   for (let x = Math.min(...xs) + 1; x < Math.max(...xs); x++) for (let y = Math.min(...ys) + 1; y < Math.max(...ys); y++) if (insideStrict(P, x, y)) out.push([x, y]);
   return out;
 }
-/** 변끼리 서로 꼬이지 않았는가 (이웃하지 않은 변이 만나면 false) */
+/** 단순 다각형인가 — 이웃하지 않은 변은 만나지도 닿지도 않고, 이웃한 변은 되접히지 않으며, 넓이가 0이 아니다.
+ *  (꼭짓점이 다른 변 위에 놓이거나 한 줄로 늘어서면 픽의 정리가 성립하지 않는다) */
 export function isSimple(P: P2[]): boolean {
   const n = P.length;
-  const seg = (a: P2, b: P2, c: P2, d: P2) => {
-    const o = (p: P2, q: P2, r: P2) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
-    return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
+  if (n < 3) return false;
+  const o = (p: P2, q: P2, r: P2) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
+  /** r이 선분 pq 위(끝 포함)에 있는가 — 한 줄일 때만 부른다 */
+  const onSeg = (p: P2, q: P2, r: P2) => Math.min(p[0], q[0]) <= r[0] && r[0] <= Math.max(p[0], q[0]) && Math.min(p[1], q[1]) <= r[1] && r[1] <= Math.max(p[1], q[1]);
+  const meet = (a: P2, b: P2, c: P2, d: P2) => {
+    const o1 = o(a, b, c);
+    const o2 = o(a, b, d);
+    const o3 = o(c, d, a);
+    const o4 = o(c, d, b);
+    if (o1 * o2 < 0 && o3 * o4 < 0) return true;
+    return (o1 === 0 && onSeg(a, b, c)) || (o2 === 0 && onSeg(a, b, d)) || (o3 === 0 && onSeg(c, d, a)) || (o4 === 0 && onSeg(c, d, b));
   };
-  for (let i = 0; i < n; i++)
+  for (let i = 0; i < n; i++) {
+    const a = P[i]!;
+    const b = P[(i + 1) % n]!;
+    const c = P[(i + 2) % n]!;
+    // 이웃한 두 변이 한 줄로 되돌아가면(겹침) 안 된다
+    if (o(a, b, c) === 0 && (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]) < 0) return false;
     for (let j = i + 1; j < n; j++) {
       if (j === i + 1 || (i === 0 && j === n - 1)) continue;
-      if (seg(P[i]!, P[(i + 1) % n]!, P[j]!, P[(j + 1) % n]!)) return false;
+      if (meet(a, b, P[j]!, P[(j + 1) % n]!)) return false;
     }
-  return true;
+  }
+  return shoelace(P) > 0;
 }

@@ -93,7 +93,7 @@ export function SolarView({ st, set, playing, interactive }: ViewProps<SolarStat
     const ah = wide ? h : Math.round(h * 0.52);
     const x0 = 16;
     const x1 = aw - Math.max(56, aw * 0.16);
-    const top = Math.max(70, ah * 0.3);
+    const top = Math.max(wide ? 70 : 92, ah * 0.3); // 좁으면 읽음값이 세 줄 넘게 접힌다
     const bot = ah - 18;
     const nEnd = top + (bot - top) * 0.2;
     const dEnd = top + (bot - top) * 0.42;

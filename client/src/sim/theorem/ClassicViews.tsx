@@ -527,6 +527,8 @@ export function PickView({ W, interactive, st, set }: ViewProps<PickState>): Rea
     const cur = P[i]!;
     const clash = P.some((p, k) => k !== i && p[0] === gx && p[1] === gy);
     if (!clash && (cur[0] !== gx || cur[1] !== gy || done)) set({ P: P.map((p, k) => (k === i ? ([gx, gy] as P2) : p)) }, done, tr("꼭짓점 옮기기", "Move vertex"));
+    // 다른 꼭짓점 위에서 손을 떼도, 끌던 중 보여 준 자리는 기록한다
+    else if (clash && done) set({ P }, true, tr("꼭짓점 옮기기", "Move vertex"));
     if (done) drag.current = null;
   };
   const addVertex = () => {

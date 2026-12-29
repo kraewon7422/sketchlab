@@ -139,3 +139,21 @@ describe("수학 정리 상자 이름", () => {
       expect(m?.preset).toBe(preset);
     });
 });
+
+describe("검토 뒤 고친 것", () => {
+  it("픽: 꼭짓점이 다른 변 위에 있거나 한 줄이면 단순 다각형이 아니다", () => {
+    // (2,0)이 변 (0,0)–(4,0) 위에 닿는 다각형
+    expect(isSimple([[0, 0], [4, 0], [4, 3], [2, 0]])).toBe(false);
+    // 한 줄로 늘어선 점
+    expect(isSimple([[0, 0], [2, 0], [4, 0]])).toBe(false);
+    // 보통 삼각형·사각형은 그대로
+    expect(isSimple([[0, 0], [4, 0], [0, 3]])).toBe(true);
+    expect(isSimple([[0, 0], [4, 0], [4, 3], [0, 3]])).toBe(true);
+  });
+  it("뷔퐁: 줄 높이가 정수배가 아닌 칸(폰 폭)에서도 π 추정이 치우치지 않는다", () => {
+    const L = 0.8;
+    const n = 200_000;
+    const hits = throwNeedles(n, L, 10, 5.4, 7).filter((d) => d.hit).length;
+    expect(Math.abs(buffonPi(L, n, hits) - Math.PI)).toBeLessThan(0.03);
+  });
+});

@@ -81,10 +81,15 @@ function Label({ l, size }: { l: AtomLabel; size: number }) {
   );
   return (
     <g>
+      {/* 원소 기호만 원자 자리에 가운데 정렬 — 전하는 따로 오른쪽 위에 (같이 쓰면 기호가 왼쪽으로 밀린다) */}
       <text x={l.at[0]} y={l.at[1] + size * 0.36} textAnchor="middle">
         {l.symbol}
-        {!h && charge}
       </text>
+      {l.charge && (!h || l.hLeft) && (
+        <text x={l.at[0] + symW / 2} y={l.at[1] + size * 0.36 - size * 0.45} textAnchor="start" fontSize={subSize}>
+          {l.charge}
+        </text>
+      )}
       {h && !l.hLeft && (
         <text x={l.at[0] + symW / 2} y={l.at[1] + size * 0.36} textAnchor="start">
           H
