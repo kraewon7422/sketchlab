@@ -107,7 +107,16 @@ function SimBox({ item, ir, interactive }: { item: ObjectItem; ir: SimIR; intera
 export function simTitle(data: SimData): string {
   if (data.app === "physics") return tr("물리 샌드박스", "Physics sandbox");
   if (data.app === "material") return tr("재료·결정", "Materials & crystals");
-  const p = SIM_PRESETS.find((s) => s.app === data.app && s.preset === data.preset) ?? SIM_PRESETS.find((s) => s.app === data.app);
+  // 안에서 고른 것(정리 탭·튜링 기계)이 있으면 제목도 따라간다
+  let key = data.preset;
+  try {
+    const st = data.state ? (JSON.parse(data.state) as { tab?: unknown; key?: unknown }) : null;
+    const inner = data.app === "theorem" ? st?.tab : data.app === "turing" ? st?.key : undefined;
+    if (typeof inner === "string" && SIM_PRESETS.some((s) => s.app === data.app && s.preset === inner)) key = inner;
+  } catch {
+    /* 깨진 상태면 처음 예시 이름 */
+  }
+  const p = SIM_PRESETS.find((s) => s.app === data.app && s.preset === key) ?? SIM_PRESETS.find((s) => s.app === data.app);
   return p ? tr(p.ko, p.en) : "";
 }
 

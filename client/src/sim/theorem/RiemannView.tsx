@@ -1,18 +1,20 @@
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { tr } from "../../i18n";
 import { theme } from "../../render/theme";
-import { Card, MONO, ORANGE, Row, Seg, Slide, SOFT, Tex } from "./kit";
+import { Slider } from "../../render/figureKit";
+import { Note } from "../notes";
+import { MONO, ORANGE, Pills, Readout, SliderBox, Tex } from "./kit";
 import type { RiemannState, ViewProps } from "./state";
 import { criticalZeros, hardyZ, Li, primePi, zeta } from "./zeta";
 
 /**
- * 리만 가설 — 아직 증명되지 않았다 (미해결). 세 가지로 본다:
+ * 리만 가설 — 2026.11.20 Levent Alpöge(Anthropic)가 공개 전 Claude 모델로 만든 증명을 Lean 코드로 발표.
+ *   다음 날 Lean FRO와 Mathlib Initiative가 코드가 컴파일되고 표준 리만 가설을 진술함을 확인 (사람의 수학 검토는 진행 중).
+ * 그림은 진술을 세 가지로 본다:
  *   임계선 위 Z(t) 그래프와 영점 · ζ(s)의 색 지도(정의역 색칠) · 소수 개수 π(x)와 Li(x)
- * 수치 확인: Platt & Trudgian, "The Riemann hypothesis is true up to 3·10¹²" (Bull. LMS 2021) — 증명이 아니라 확인.
+ * 수치 확인: Platt & Trudgian, "The Riemann hypothesis is true up to 3·10¹²" (Bull. LMS 2021).
  * 리만 가설이면 |π(x) − Li(x)| < √x·ln x / (8π) (x ≥ 2657, Schoenfeld 1976).
  */
-
-const RED = "#DC2626";
 
 function hsl(h: number, s: number, l: number): [number, number, number] {
   const k = (n: number) => (n + h * 12) % 12;
@@ -68,7 +70,7 @@ function useDomainImage(w: number, h: number, T: number, on: boolean): string | 
   return href;
 }
 
-export function RiemannView({ W, st, set }: ViewProps<RiemannState>): ReactElement {
+export function RiemannView({ W, interactive, st, set, tabs }: ViewProps<RiemannState>): ReactElement {
   const T = Math.max(20, Math.min(100, st.T));
   const zeros = useMemo(() => criticalZeros(T), [T]);
   const H = Math.round(Math.min(W * 0.55, 340));
@@ -111,26 +113,9 @@ export function RiemannView({ W, st, set }: ViewProps<RiemannState>): ReactEleme
   const tickT = T <= 30 ? 5 : T <= 60 ? 10 : 20;
 
   return (
-    <div style={{ display: "grid", gap: 8 }}>
-      <div role="note" style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "center", padding: "6px 10px", borderRadius: 10, border: `1px solid ${RED}`, background: "#FEF2F2", color: RED, fontSize: 12.5, fontWeight: 600, wordBreak: "keep-all", textAlign: "center" }}>
-        {tr("미해결 — 아직 아무도 증명하지 못한 문제예요 (클레이 밀레니엄 문제)", "Unsolved — nobody has proved this yet (a Clay Millennium Problem)")}
-      </div>
-      <Tex display tex={"\\zeta(s)=\\sum_{n=1}^{\\infty}\\frac{1}{n^{s}},\\qquad \\zeta(\\rho)=0,\\ 0<\\operatorname{Re}\\rho<1\\ \\overset{?}{\\Longrightarrow}\\ \\operatorname{Re}\\rho=\\tfrac12"} />
-      <Row>
-        <Seg<RiemannState["view"]>
-          value={st.view}
-          label={tr("보기", "View")}
-          options={[
-            { v: "line", label: tr("임계선 위 영점", "Zeros on the line") },
-            { v: "color", label: tr("ζ 색 지도", "Colour map of ζ") },
-            { v: "primes", label: tr("소수 세기", "Counting primes") },
-          ]}
-          onChange={(v) => set({ view: v }, true, tr("리만 보기", "Riemann view"))}
-        />
-      </Row>
-
+    <div>
       {st.view === "line" && (
-        <svg width={W} height={H} role="img" aria-label={tr("임계선 위의 Z(t)", "Z(t) on the critical line")} style={{ display: "block", background: "#fff", borderRadius: 10, border: "1px solid #E3E6EB" }}>
+        <svg width={W} height={H} role="img" aria-label={tr("임계선 위의 Z(t)", "Z(t) on the critical line")} style={{ display: "block" }}>
           <line x1={pad.l} x2={W - pad.r} y1={ZY(0)} y2={ZY(0)} stroke={theme.color.sub} />
           {Array.from({ length: Math.floor(T / tickT) + 1 }, (_, k) => k * tickT).map((t) => (
             <g key={t}>
@@ -144,7 +129,7 @@ export function RiemannView({ W, st, set }: ViewProps<RiemannState>): ReactEleme
           {zeros.map((z, k) => (
             <g key={k}>
               <circle cx={ZX(z)} cy={ZY(0)} r={4} fill={ORANGE} stroke="#fff" strokeWidth={1.2} />
-              {k < 6 && T <= 60 && (
+              {k < 6 && T <= 60 && W >= 480 && (
                 <text x={ZX(z)} y={ZY(0) + (k % 2 ? 16 : -9)} fontSize={10.5} textAnchor="middle" fill={ORANGE} fontFamily={MONO}>
                   {z.toFixed(2)}
                 </text>
@@ -154,14 +139,14 @@ export function RiemannView({ W, st, set }: ViewProps<RiemannState>): ReactEleme
           <text x={pad.l - 6} y={pad.t + 10} fontSize={11} textAnchor="end" fill={theme.color.asymptote} fontFamily={MONO}>
             Z
           </text>
-          <text x={W - pad.r} y={H - 8} fontSize={11} textAnchor="end" fill={theme.color.asymptote} fontFamily={MONO}>
+          <text x={W - pad.r} y={ZY(0) - 5} fontSize={11} textAnchor="end" fill={theme.color.asymptote} fontFamily={MONO}>
             t
           </text>
         </svg>
       )}
 
       {st.view === "color" && (
-        <svg width={W} height={H} role="img" aria-label={tr("ζ(s)의 색 지도", "Domain colouring of ζ(s)")} style={{ display: "block", background: SOFT, borderRadius: 10, border: "1px solid #E3E6EB" }}>
+        <svg width={W} height={H} role="img" aria-label={tr("ζ(s)의 색 지도", "Domain colouring of ζ(s)")} style={{ display: "block" }}>
           {img && <image href={img} x={pad.l} y={pad.t} width={pw} height={ph} preserveAspectRatio="none" style={{ imageRendering: "auto" }} />}
           {/* 임계띠 0 < σ < 1, 임계선 σ = 1/2 */}
           {[0, 1].map((s) => (
@@ -190,7 +175,7 @@ export function RiemannView({ W, st, set }: ViewProps<RiemannState>): ReactEleme
       )}
 
       {st.view === "primes" && primesPlot && (
-        <svg width={W} height={H} role="img" aria-label={tr("π(x)와 Li(x)", "π(x) and Li(x)")} style={{ display: "block", background: "#fff", borderRadius: 10, border: "1px solid #E3E6EB" }}>
+        <svg width={W} height={H} role="img" aria-label={tr("π(x)와 Li(x)", "π(x) and Li(x)")} style={{ display: "block" }}>
           {(() => {
             const { xs, piPts, liPts, xl, band, ymax } = primesPlot;
             const PX = (x: number) => pad.l + ((x - 2) / (X - 2)) * pw;
@@ -229,35 +214,50 @@ export function RiemannView({ W, st, set }: ViewProps<RiemannState>): ReactEleme
         </svg>
       )}
 
-      {st.view !== "primes" ? (
-        <Slide label="T" name={tr("t 범위", "t range")} value={T} min={20} max={100} step={1} show={`${T}`} onSlide={(v, done) => set({ T: v }, done, tr("t 범위", "t range"))} />
-      ) : (
-        <Slide label="x" name={tr("x 범위 (10의 거듭제곱)", "x range (power of 10)")} value={st.logX} min={2} max={5} step={0.05} show={`10^${st.logX.toFixed(1)}`} onSlide={(v, done) => set({ logX: v }, done, tr("x 범위", "x range"))} />
-      )}
-
+      {tabs}
+      <Readout>
+        <span style={{ fontWeight: 600, display: "inline-block" }}>{tr("2026 증명 발표 (Claude)", "Proof announced 2026 (Claude)")}</span>{" "}
+        <span style={{ color: theme.color.asymptote, display: "inline-block" }}>{tr("· Lean 형식 검증 통과 · 수학자 검토 중", "· Lean-verified · peer review ongoing")}</span>
+      </Readout>
       {st.view === "line" && (
-        <Card>
-          {tr(
-            `Z(t) = e^(iθ(t))·ζ(½ + it)는 실수라서, 그래프가 0을 지나는 곳(주황)이 임계선 위의 영점이다. 0 < t ≤ ${T}에서 ${zeros.length}개. 리만 가설은 "임계띠 안의 영점이 모두 이 선 위에 있다"는 주장 — 처음 수조 개는 컴퓨터로 확인했지만(Platt–Trudgian 2021, 높이 3×10¹²까지), 모든 영점에 대한 증명은 없다.`,
-            `Z(t) = e^(iθ(t))·ζ(½ + it) is real, so wherever the graph crosses 0 (orange) there is a zero on the critical line: ${zeros.length} of them for 0 < t ≤ ${T}. The hypothesis says every zero in the critical strip lies on this line. Computers have checked trillions (Platt–Trudgian 2021, up to height 3×10¹²), but there is no proof for all of them.`,
-          )}
-        </Card>
+        <Readout>
+          {tr("영점 ", "Zeros ")}
+          <span style={{ fontFamily: MONO, color: ORANGE }}>{zeros.length}</span>
+          {` · 0 < t ≤ ${T}`}
+        </Readout>
       )}
-      {st.view === "color" && (
-        <Card>
-          {tr(
-            "색 = ζ(s)의 방향(편각), 줄무늬 = 크기. 모든 색이 한 점에 모이는 곳이 영점이다. 흰 선 둘 사이가 임계띠(0 < σ < 1), 점선이 임계선 σ = ½. 지금까지 찾은 영점은 모두 점선 위(흰 동그라미)에 있다 — 띠 안 다른 곳에 하나라도 있으면 가설은 거짓.",
-            "Colour = the direction (argument) of ζ(s), stripes = its size. A zero is where every colour meets. Between the two white lines is the critical strip (0 < σ < 1); the dashed line is σ = ½. Every zero found so far sits on the dashed line (white rings) — a single one elsewhere in the strip would disprove the hypothesis.",
-          )}
-        </Card>
-      )}
+      <Pills
+        value={st.view}
+        label={tr("보기", "View")}
+        options={[
+          { v: "line", label: tr("임계선 영점", "Zeros") },
+          { v: "color", label: tr("ζ 색 지도", "ζ colour map") },
+          { v: "primes", label: tr("소수 세기", "Primes") },
+        ]}
+        onChange={(v) => set({ view: v }, true, tr("리만 보기", "Riemann view"))}
+      />
+      <SliderBox interactive={interactive} width={W}>
+        {st.view !== "primes" ? (
+          <Slider label="T" name={tr("t 범위", "t range")} value={T} min={20} max={100} step={1} show={`${T}`} onSlide={(v, done) => set({ T: v }, done, tr("t 범위", "t range"))} />
+        ) : (
+          <Slider label="x" name={tr("x 범위 (10의 거듭제곱)", "x range (power of 10)")} value={st.logX} min={2} max={5} step={0.05} show={`10^${st.logX.toFixed(1)}`} onSlide={(v, done) => set({ logX: v }, done, tr("x 범위", "x range"))} />
+        )}
+      </SliderBox>
+
+      <Note>
+        <Tex tex={"\\zeta(\\rho)=0,\\ 0<\\operatorname{Re}\\rho<1 \\;\\Rightarrow\\; \\operatorname{Re}\\rho=\\tfrac12"} />
+        <br />
+        {tr(
+          "2026.11.20 Levent Alpöge(Anthropic)가 Claude로 만든 증명을 Lean 코드로 발표. 다음 날 Lean FRO·Mathlib이 진술과 컴파일을 확인.",
+          "On 20 Nov 2026 Levent Alpöge (Anthropic) released a Claude-made proof as Lean code; the next day Lean FRO and Mathlib confirmed it compiles and states RH.",
+        )}
+      </Note>
+      {st.view === "line" && <Note>{tr("Z(t)가 0을 지나는 곳(주황) = 임계선 Re s = ½ 위의 영점.", "Where Z(t) crosses 0 (orange) = a zero on the critical line Re s = ½.")}</Note>}
+      {st.view === "color" && <Note>{tr("색 = ζ의 방향, 줄무늬 = 크기. 모든 색이 모이는 점이 영점 — 모두 점선 σ = ½ 위에 있다.", "Colour = direction of ζ, stripes = size. Zeros are where all colours meet — all on the dashed line σ = ½.")}</Note>}
       {st.view === "primes" && (
-        <Card>
-          {tr(
-            "소수 정리: π(x) ≈ Li(x). 리만 가설이 참이면 오차가 √x·ln x 정도로 작다는 것까지 보장된다 (파란 띠: √x·ln x / 8π, Schoenfeld 1976). 거꾸로, 오차가 늘 이만큼 작다는 걸 보이면 리만 가설이 증명된다 — 둘은 같은 말.",
-            "Prime number theorem: π(x) ≈ Li(x). If the Riemann hypothesis is true, the error is as small as about √x·ln x (blue band: √x·ln x / 8π, Schoenfeld 1976). Conversely, proving the error is always that small would prove the hypothesis — the two statements are equivalent.",
-          )}
-          <div style={{ fontFamily: MONO, fontSize: 12, marginTop: 4, display: "grid", gridTemplateColumns: "repeat(4, auto)", gap: "2px 14px", justifyContent: "center" }}>
+        <Note>
+          {tr("리만 가설 ⇔ π(x)와 Li(x)의 차이가 √x·ln x 정도 (파란 띠, Schoenfeld 1976).", "RH ⇔ π(x) differs from Li(x) by about √x·ln x (blue band, Schoenfeld 1976).")}
+          <div style={{ fontFamily: MONO, fontSize: 12, marginTop: 4, display: "grid", gridTemplateColumns: "repeat(4, auto)", gap: "2px 14px", justifyContent: "center", color: theme.color.ink }}>
             <span style={{ color: theme.color.asymptote }}>x</span>
             <span style={{ color: ORANGE }}>π(x)</span>
             <span style={{ color: theme.color.accent }}>Li(x)</span>
@@ -271,7 +271,7 @@ export function RiemannView({ W, st, set }: ViewProps<RiemannState>): ReactEleme
               </span>
             ))}
           </div>
-        </Card>
+        </Note>
       )}
     </div>
   );

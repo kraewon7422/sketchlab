@@ -39,7 +39,7 @@ export const SIM_PRESETS: SimPreset[] = [
   { app: "hyper4d", preset: "cubinder", ko: "4차원 도형 · 큐빈더", en: "4D shape · Cubinder", w: 520, h: 600, alias: /^(큐빈더|cubinder)$/i },
   { app: "hyper4d", preset: "tiger", ko: "4차원 도형 · 타이거", en: "4D shape · Tiger", w: 520, h: 600, alias: /^(타이거|tiger)$/i },
   { app: "hyper4d", preset: "julia3", ko: "4차원 도형 · 사원수 줄리아 z³+c", en: "4D shape · Quaternion Julia z³+c", w: 520, h: 600, alias: /^((사원수\s*)?줄리아\s*(z\^?3|3차|세제곱)|julia\s*(z\^?3|cubic))$/i },
-  { app: "hyper4d", preset: "foldbox", ko: "4차원 도형 · 4D 폴드박스 (만델박스)", en: "4D shape · 4D foldbox (Mandelbox)", w: 520, h: 600, alias: /^(폴드\s*박스|만델\s*박스|foldbox|mandelbox)$/i },
+  { app: "hyper4d", preset: "foldbox", ko: "4차원 도형 · 폴드박스 (만델박스)", en: "4D shape · Foldbox (Mandelbox)", w: 520, h: 600, alias: /^(폴드\s*박스|만델\s*박스|foldbox|mandelbox)$/i },
   // ── 컴퓨터 과학
   { app: "turing", preset: "turing", ko: "튜링 기계", en: "Turing machine", w: 600, h: 460, alias: /^(튜링\s*(기계|머신)|turing\s*machine)$/i },
   { app: "turing", preset: "bb", ko: "바쁜 비버", en: "Busy Beaver", w: 600, h: 460, alias: /^(바쁜\s*비버|비지\s*비버|busy\s*beaver|bb)$/i },
@@ -50,11 +50,12 @@ export const SIM_PRESETS: SimPreset[] = [
   { app: "turing", preset: "bb3", ko: "바쁜 비버 BB(3) · 가장 긴 실행", en: "Busy Beaver BB(3) · longest run", w: 600, h: 460, alias: /^((바쁜\s*비버|busy\s*beaver)\s*\(?3\)?|bb\s*\(\s*3\s*\)|bb3)$/i },
   { app: "turing", preset: "bb4", ko: "바쁜 비버 BB(4)", en: "Busy Beaver BB(4)", w: 600, h: 460, alias: /^((바쁜\s*비버|busy\s*beaver)\s*\(?4\)?|bb\s*\(\s*4\s*\)|bb4)$/i },
   { app: "turing", preset: "bb5", ko: "바쁜 비버 BB(5) · 2024 증명", en: "Busy Beaver BB(5) · proved 2024", w: 600, h: 460, alias: /^((바쁜\s*비버|busy\s*beaver)\s*\(?5\)?|bb\s*\(\s*5\s*\)|bb5)$/i },
-  // ── 새로 증명된 정리 (그리고 아직 안 풀린 리만 가설)
+  // ── 새 증명 (최근에 증명된 정리 — 리만 가설은 2026 Claude 증명 발표, 검토 중)
   { app: "theorem", preset: "kakeya", ko: "카케야 추측 (3차원, 2025 증명)", en: "Kakeya conjecture (3D, proved 2025)", w: 560, h: 560, alias: /^(카케야(\s*추측)?|kakeya(\s*conjecture)?)$/i },
+  { app: "theorem", preset: "kakeya4", ko: "카케야 추측 · 4차원 (2026)", en: "Kakeya conjecture · 4D (2026)", w: 560, h: 600, alias: /^(카케야(\s*추측)?\s*4\s*차원|4\s*차원\s*카케야(\s*추측)?|kakeya(\s*conjecture)?\s*(in\s*)?4\s*-?\s*d|4\s*-?\s*d\s*kakeya(\s*conjecture)?)$/i },
   { app: "theorem", preset: "sofa", ko: "소파 옮기기 문제 (2024 해결)", en: "Moving sofa problem (solved 2024)", w: 560, h: 520, alias: /^((움직이는\s*)?소파(\s*(옮기기\s*)?문제)?|moving\s*sofa(\s*problem)?)$/i },
   { app: "theorem", preset: "hat", ko: "아인슈타인 타일 · 모자 (2023)", en: "Einstein tile · the hat (2023)", w: 560, h: 520, alias: /^(아인슈타인\s*타일|모자\s*타일|비주기\s*타일|einstein\s*tile|hat\s*tile|aperiodic\s*monotile)$/i },
-  { app: "theorem", preset: "riemann", ko: "리만 가설 (미해결)", en: "Riemann hypothesis (open)", w: 560, h: 560, alias: /^(리만\s*가설|riemann\s*hypothesis)$/i },
+  { app: "theorem", preset: "riemann", ko: "리만 가설 · 2026 증명 발표 (Claude)", en: "Riemann hypothesis · proof announced 2026 (Claude)", w: 560, h: 560, alias: /^(리만\s*가설|riemann\s*hypothesis)$/i },
   // ── 재료·결정 (결정 구조·압전체·MOF/COF·고분자·준결정 — 한 상자 안에서 위쪽 분류로 갈아탄다)
   { app: "material", preset: "nacl", ko: "재료·결정 · 염화 나트륨 결정", en: "Materials · NaCl crystal", w: 600, h: 820, alias: /^(재료(\s*·?\s*결정)?|결정\s*구조|단위\s*세포|materials?|crystal\s*structures?|unit\s*cell|nacl(\s*(결정|crystal))?|암염|소금\s*결정|rock\s*salt)$/i },
   { app: "material", preset: "cscl", ko: "재료·결정 · 염화 세슘", en: "Materials · CsCl", w: 600, h: 820, alias: /^(cscl(\s*(결정|crystal))?|염화\s*세슘(\s*결정)?|caesium\s*chloride|cesium\s*chloride)$/i },

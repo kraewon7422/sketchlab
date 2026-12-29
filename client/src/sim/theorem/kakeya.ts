@@ -6,7 +6,8 @@
  *   그런데 "차원"은 줄일 수 없다 — 2차원 카케야 집합의 하우스도르프 차원은 2 (Davies 1971).
  *   3차원: Hong Wang & Joshua Zahl, "Volume estimates for unions of convex sets, and the Kakeya set conjecture
  *     in three dimensions" (2025, https://arxiv.org/abs/2502.17655) — ℝ³의 모든 카케야 집합은 민코프스키·하우스도르프 차원이 3.
- *     (부피는 0일 수 있지만 "얇아질" 수는 없다.) 4차원 이상은 아직 열린 문제.
+ *     (부피는 0일 수 있지만 "얇아질" 수는 없다.)
+ *   4차원: 2026년 OpenAI 모델이 낸 논문들 가운데 증명이 나왔다 (Quanta Magazine 2026.12 보도) — 그림은 Kakeya4View.
  */
 
 export interface Tri {
