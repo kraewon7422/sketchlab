@@ -37,6 +37,14 @@ export const SIM_PRESETS: SimPreset[] = [
   { app: "physics", preset: "quantum/tunnel:sho", ko: "물리 샌드박스 · 양자 조화 진동자", en: "Physics sandbox · Quantum harmonic oscillator", w: 760, h: 600, alias: /^((양자\s*)?조화\s*진동자|quantum\s*harmonic\s*oscillator)$/i },
   { app: "physics", preset: "quantum/hyd", ko: "물리 샌드박스 · 수소 원자", en: "Physics sandbox · Hydrogen atom", w: 760, h: 600, alias: /^(수소\s*원자|수소\s*오비탈|hydrogen(\s*(atom|orbitals?))?)$/i },
   { app: "physics", preset: "solid", ko: "물리 샌드박스 · 고체", en: "Physics sandbox · Solid state", w: 760, h: 600, alias: /^(고체(\s*물리(학)?)?|띠\s*구조|에너지\s*띠|solid[-\s]*state(\s*physics)?|band\s*structure|phonons?)$/i },
+  { app: "physics", preset: "solid/solar", ko: "물리 샌드박스 · 태양 전지", en: "Physics sandbox · Solar cell", w: 760, h: 600, alias: /^(태양\s*전지|태양광(\s*발전)?|솔라\s*셀|solar\s*cells?|photovoltaics?|pv\s*cells?)$/i },
+  { app: "physics", preset: "nuclear", ko: "물리 샌드박스 · 핵·천체", en: "Physics sandbox · Nuclear & astro", w: 760, h: 600, alias: /^(핵\s*[·.,]?\s*천체|핵\s*물리(학)?|원자핵|nuclear(\s*(&|and)?\s*astro(physics)?)?|nuclear\s*physics)$/i },
+  { app: "physics", preset: "nuclear/fission", ko: "물리 샌드박스 · 핵분열", en: "Physics sandbox · Nuclear fission", w: 760, h: 600, alias: /^(핵\s*분열|연쇄\s*반응|원자로|(nuclear\s*)?fission|chain\s*reaction|nuclear\s*reactor)$/i },
+  { app: "physics", preset: "nuclear/fusion", ko: "물리 샌드박스 · 핵융합", en: "Physics sandbox · Nuclear fusion", w: 760, h: 600, alias: /^(핵\s*융합|(nuclear\s*)?fusion|d\s*[-–]\s*t\s*(fusion|reaction)?)$/i },
+  { app: "physics", preset: "nuclear/fusion:pp", ko: "물리 샌드박스 · 양성자–양성자 연쇄", en: "Physics sandbox · Proton–proton chain", w: 760, h: 600, alias: /^(양성자\s*[-–]?\s*양성자\s*연쇄(\s*반응)?|pp\s*연쇄|태양의\s*핵융합|(proton\s*[-–]?\s*proton|pp)\s*chain)$/i },
+  { app: "physics", preset: "nuclear/fusion:lawson", ko: "물리 샌드박스 · 로슨 조건", en: "Physics sandbox · Lawson criterion", w: 760, h: 600, alias: /^(로슨(\s*조건)?|lawson(\s*criterion)?|triple\s*product)$/i },
+  { app: "physics", preset: "nuclear/battery", ko: "물리 샌드박스 · 핵전지", en: "Physics sandbox · Nuclear battery", w: 760, h: 600, alias: /^(핵\s*전지|원자력\s*전지|방사성\s*동위원소\s*(열전\s*)?(발전기|전지)|베타\s*볼타(\s*전지)?|rtg|radioisotope\s*thermoelectric\s*generators?|betavoltaics?(\s*cells?)?|nuclear\s*batter(y|ies)|atomic\s*batter(y|ies))$/i },
+  { app: "physics", preset: "nuclear/supernova", ko: "물리 샌드박스 · 초신성", en: "Physics sandbox · Supernova", w: 760, h: 600, alias: /^(초신성(\s*폭발)?|찬드라세카르(\s*(한계|질량))?|supernovae?|supernova\s*explosion|chandrasekhar(\s*(limit|mass))?)$/i },
   // ── 4차원 도형 (hyperslice)
   { app: "hyper4d", preset: "tesseract", ko: "4차원 도형 · 테서랙트", en: "4D shape · Tesseract", w: 520, h: 600, alias: /^(4\s*차원(\s*도형)?|사차원(\s*도형)?|테서랙트|초입방체|4d(\s*shapes?)?|tesseract|hypercube)$/i },
   { app: "hyper4d", preset: "julia", ko: "4차원 도형 · 사원수 줄리아 집합", en: "4D shape · Quaternion Julia set", w: 520, h: 600, alias: /^((사원수\s*)?줄리아(\s*집합)?|quaternion\s*julia|julia(\s*set)?)$/i },
@@ -106,22 +114,6 @@ export const SIM_PRESETS: SimPreset[] = [
   { app: "material", preset: "ps", ko: "재료·결정 · 폴리스타이렌", en: "Materials · Polystyrene", w: 600, h: 820, alias: /^(폴리스타이렌|폴리스티렌|polystyrene|ps)$/i },
   { app: "material", preset: "penrose", ko: "재료·결정 · 펜로즈 타일링 (준결정)", en: "Materials · Penrose tiling (quasicrystal)", w: 600, h: 820, alias: /^(펜로즈(\s*타일(링)?)?|penrose(\s*tiling)?|준결정|quasi-?crystals?|셰흐트만|shechtman)$/i },
   { app: "material", preset: "icosa", ko: "재료·결정 · 정이십면체 준결정 클러스터", en: "Materials · Icosahedral quasicrystal cluster", w: 600, h: 820, alias: /^((정이십면체|icosahedral)\s*(준결정|quasicrystal|클러스터|cluster)|매케이\s*클러스터|mackay\s*cluster)$/i },
-  // ── 생명과학 (상자 하나 = 주제 하나 · 복제/전사/번역과 동물/식물/세균 세포는 안의 알약으로 갈아탄다)
-  { app: "bio", preset: "dna", ko: "DNA 이중 나선", en: "DNA double helix", w: 600, h: 520, alias: /^(dna(\s*(이중\s*)?나선)?|이중\s*나선|디엔에이|double\s*helix|dna\s*double\s*helix|염기\s*쌍|base\s*pairs?)$/i },
-  { app: "bio", preset: "replication", ko: "DNA 복제", en: "DNA replication", w: 640, h: 560, alias: /^((dna\s*)?복제|복제\s*분기점|오카자키(\s*절편)?|(dna\s*)?replication|replication\s*fork|okazaki(\s*fragments?)?)$/i },
-  { app: "bio", preset: "transcription", ko: "전사 (DNA → mRNA)", en: "Transcription (DNA → mRNA)", w: 640, h: 560, alias: /^(전사|transcription|rna\s*중합\s*효소|rna\s*polymerase)$/i },
-  { app: "bio", preset: "translation", ko: "번역 (mRNA → 단백질)", en: "Translation (mRNA → protein)", w: 640, h: 560, alias: /^(번역|리보솜|단백질\s*합성|translation|ribosomes?|protein\s*synthesis|central\s*dogma|중심\s*원리|복제\s*·?\s*전사\s*·?\s*번역)$/i },
-  { app: "bio", preset: "codon", ko: "코돈 번역기 · 돌연변이", en: "Codon translator · mutations", w: 600, h: 900, alias: /^(코돈(\s*(표|번역기?|바퀴))?|유전\s*암호|돌연변이|틀\s*이동|codons?(\s*(table|translator|wheel))?|genetic\s*code|mutations?|frameshift)$/i },
-  { app: "bio", preset: "pcr", ko: "PCR (중합 효소 연쇄 반응)", en: "PCR (polymerase chain reaction)", w: 600, h: 640, alias: /^(pcr|중합\s*효소\s*연쇄\s*반응|polymerase\s*chain\s*reaction)$/i },
-  { app: "bio", preset: "gel", ko: "전기 영동 · DNA 지문", en: "Gel electrophoresis · DNA fingerprinting", w: 600, h: 640, alias: /^((겔\s*)?전기\s*영동|dna\s*지문|유전자\s*감식|친자\s*확인|범인\s*찾기|(gel\s*)?electrophoresis|dna\s*fingerprint(ing)?|paternity(\s*test)?)$/i },
-  { app: "bio", preset: "mendel", ko: "멘델 교배기", en: "Mendel's crosses", w: 600, h: 820, alias: /^(멘델(의)?(\s*(교배기?|유전\s*법칙|법칙))?|퍼넷\s*사각형|교배|유전\s*법칙|반성\s*유전|불완전\s*우성|abo\s*혈액형|mendel(ian)?(\s*(genetics|crosses?|inheritance))?|punnett\s*square|sex[-\s]*linked(\s*inheritance)?|incomplete\s*dominance)$/i },
-  { app: "bio", preset: "hw", ko: "하디–바인베르크 · 유전적 부동", en: "Hardy–Weinberg & genetic drift", w: 600, h: 700, alias: /^(하디[-–\s]*바인베르크(\s*(법칙|평형))?|유전적\s*부동|유전자\s*부동|병목\s*효과|창시자\s*효과|집단\s*유전학?|hardy[-–\s]*weinberg(\s*(equilibrium|principle))?|genetic\s*drift|bottleneck\s*effect|founder\s*effect|population\s*genetics)$/i },
-  { app: "bio", preset: "animalcell", ko: "3D 세포 · 동물 세포", en: "3D cell · Animal cell", w: 600, h: 700, alias: /^((3d\s*)?세포(\s*구조)?|동물\s*세포|소기관|세포\s*소기관|(3d\s*)?cell(\s*structure)?|animal\s*cell|organelles?)$/i },
-  { app: "bio", preset: "plantcell", ko: "3D 세포 · 식물 세포", en: "3D cell · Plant cell", w: 600, h: 700, alias: /^(식물\s*세포|plant\s*cell)$/i },
-  { app: "bio", preset: "bacterium", ko: "3D 세포 · 세균", en: "3D cell · Bacterium", w: 600, h: 700, alias: /^(세균(\s*세포)?|박테리아|원핵\s*세포|bacteri(um|a|al\s*cell)|prokaryotic\s*cell|prokaryote)$/i },
-  { app: "bio", preset: "ap", ko: "활동 전위 (호지킨–헉슬리)", en: "Action potential (Hodgkin–Huxley)", w: 600, h: 720, alias: /^(활동\s*전위|막\s*전위|호지킨[-–\s]*헉슬리|뉴런|신경\s*세포|action\s*potential|hodgkin[-–\s]*huxley|neurons?|nerve\s*impulse)$/i },
-  { app: "bio", preset: "myelin", ko: "도약 전도 · 말이집", en: "Saltatory conduction · myelin", w: 600, h: 420, alias: /^(도약\s*전도|말이집|수초|랑비에\s*결절|흥분\s*전도|saltatory\s*conduction|myelin(ated\s*axon)?|nodes?\s*of\s*ranvier|nerve\s*conduction)$/i },
-  { app: "bio", preset: "synapse", ko: "시냅스", en: "Synapse", w: 600, h: 700, alias: /^(시냅스|흥분\s*전달|신경\s*전달\s*물질|synapses?|synaptic\s*transmission|neurotransmitters?)$/i },
 ];
 
 export function parseSim(input: string): SimPreset | null {
