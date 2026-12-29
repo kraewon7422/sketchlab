@@ -22,9 +22,26 @@ export function loadRDKit(): Promise<MainModule> {
  * explicitH: 수소를 원자로 꺼내 놓는다 (완전 구조식).
  */
 export function moleculeJson(rd: MainModule, smiles: string, explicitH: boolean): string | null {
+  return depict(rd, smiles, explicitH)?.json ?? null;
+}
+
+/** 그림에 필요한 것 한 번에 — 좌표 JSON + 입체 쐐기 + R/S·E/Z + 정규 SMILES(이름 찾기용) */
+export interface Depiction {
+  json: string;
+  /** [입체 중심 원자, 다른 끝, 쐐기 종류] — molblock의 결합 입체 표시 (1 = 쐐기, 6 = 점선 쐐기) */
+  wedges: Array<[number, number, "wedge" | "hash"]>;
+  /** [원자, "R" | "S"] */
+  cip: Array<[number, string]>;
+  /** [원자, 원자, "E" | "Z"] */
+  ez: Array<[number, number, string]>;
+  canonical: string;
+}
+
+export function depict(rd: MainModule, smiles: string, explicitH: boolean): Depiction | null {
   let mol = rd.get_mol(smiles);
   if (!mol) return null;
   try {
+    const canonical = mol.get_smiles();
     if (explicitH) {
       const withH = rd.get_mol(mol.add_hs());
       mol.delete();
@@ -42,7 +59,27 @@ export function moleculeJson(rd: MainModule, smiles: string, explicitH: boolean)
     } catch {
       /* 다듬기 생략 */
     }
-    return mol.get_json();
+    const json = mol.get_json();
+    const wedges: Depiction["wedges"] = [];
+    const lines = mol.get_molblock().split("\n");
+    const counts = lines[3] ?? "";
+    const nAtoms = Number(counts.slice(0, 3));
+    const nBonds = Number(counts.slice(3, 6));
+    for (let i = 0; i < nBonds; i++) {
+      const l = lines[4 + nAtoms + i] ?? "";
+      const flag = Number(l.slice(9, 12));
+      if (flag === 1 || flag === 6) wedges.push([Number(l.slice(0, 3)) - 1, Number(l.slice(3, 6)) - 1, flag === 1 ? "wedge" : "hash"]);
+    }
+    let cip: Depiction["cip"] = [];
+    let ez: Depiction["ez"] = [];
+    try {
+      const t = JSON.parse(mol.get_stereo_tags()) as { CIP_atoms?: Array<[number, string]>; CIP_bonds?: Array<[number, number, string]> };
+      cip = (t.CIP_atoms ?? []).map(([a, l]) => [a, l.replace(/[()]/g, "")]);
+      ez = (t.CIP_bonds ?? []).map(([a, b, l]) => [a, b, l.replace(/[()]/g, "")]);
+    } catch {
+      /* 입체 표시 생략 */
+    }
+    return { json, wedges, cip, ez, canonical };
   } finally {
     mol?.delete();
   }

@@ -2,7 +2,9 @@ import type { SceneIR } from "@sketchlab/shared";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { nameMolecule, parseSmiles, toSmiles, valid, type El, type Mol } from "../chem/iupac";
 import { layoutMolecule, type AtomLabel, type ChemDrawing } from "../chem/layout";
-import { loadRDKit, moleculeJson } from "../chem/rdkit";
+import { depict, loadRDKit } from "../chem/rdkit";
+import { nameByStructure } from "../chem/names";
+import { moleculeProps, type MolProps } from "../chem/props";
 import type { ObjectItem } from "../ink/types";
 import { sessionStore } from "../store/session";
 import { btn, onBtn } from "./figureKit";
@@ -24,13 +26,31 @@ const cache = new Map<string, Promise<ChemDrawing>>();
 
 export function chemDrawing(data: ChemIR["data"], bond: number): Promise<ChemDrawing> {
   const full = data.style === "full";
-  const k = `${data.smiles}|${full}|${data.aromaticCircle}|${bond}`;
+  const stereo = !!data.showStereo;
+  const k = `${data.smiles}|${full}|${data.aromaticCircle}|${bond}|${stereo}`;
   let p = cache.get(k);
   if (!p) {
     p = loadRDKit().then((rd) => {
-      const json = moleculeJson(rd, data.smiles, full);
-      if (!json) throw new Error(`구조식을 읽지 못했어요: ${data.smiles}`);
-      return layoutMolecule(json, { ...chem, bond, showCarbons: full, aromaticCircle: data.aromaticCircle });
+      const dp = depict(rd, data.smiles, full);
+      if (!dp) throw new Error(`구조식을 읽지 못했어요: ${data.smiles}`);
+      const drawing = layoutMolecule(dp.json, {
+        ...chem,
+        bond,
+        showCarbons: full,
+        aromaticCircle: data.aromaticCircle,
+        wedges: dp.wedges,
+        ...(stereo ? { stereoLabels: { cip: dp.cip, ez: dp.ez } } : {}),
+      });
+      drawing.canonical = dp.canonical;
+      const known = nameByStructure(dp.canonical, (smi) => {
+        const m = rd.get_mol(smi);
+        if (!m) return null;
+        const c = m.get_smiles();
+        m.delete();
+        return c;
+      });
+      if (known) drawing.knownName = known;
+      return drawing;
     });
     p.catch(() => cache.delete(k));
     cache.set(k, p);
@@ -118,7 +138,18 @@ function ChemBox({ item, ir, interactive }: { item: ObjectItem; ir: ChemIR; inte
   const d = state.drawing;
   const size = bond * chem.fontScale;
   // 관용명 캡션에 이미 IUPAC 이름이 들어 있으면 다시 쓰지 않는다
-  const showName = !!naming && !(ir.data.commonName ?? "").includes(naming.en) && !(ir.data.commonName ?? "").includes(naming.ko);
+  // 캡션: 넣을 때 붙은 이름, 없으면 구조로 찾은 목록 이름 (직접 고친 분자가 아는 물질이 되면 이름이 뜬다)
+  const caption = ir.data.commonName ?? d?.knownName;
+  const showName = !!naming && !(caption ?? "").includes(naming.en) && !(caption ?? "").includes(naming.ko);
+  const [props, setProps] = useState<MolProps | null>(null);
+  useEffect(() => {
+    if (!ir.data.showProps) return;
+    let alive = true;
+    void loadRDKit().then((rd) => alive && setProps(moleculeProps(rd, ir.data.smiles)));
+    return () => {
+      alive = false;
+    };
+  }, [ir.data.showProps, ir.data.smiles]);
 
   const boxRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -220,6 +251,16 @@ function ChemBox({ item, ir, interactive }: { item: ObjectItem; ir: ChemIR; inte
               <circle key={`c${i}`} cx={c.c[0]} cy={c.c[1]} r={c.r} />
             ))}
           </g>
+          <Wedges d={d} bond={bond} />
+          {d.stereo.length > 0 && (
+            <g fill={ACCENT} fontFamily={chem.font} fontStyle="italic" fontSize={size * 0.78} textAnchor="middle" dominantBaseline="central">
+              {d.stereo.map((t, i) => (
+                <text key={`s${i}`} x={t.at[0]} y={t.at[1]}>
+                  ({t.text})
+                </text>
+              ))}
+            </g>
+          )}
           <g fill={theme.color.ink} fontFamily={chem.font} fontSize={size}>
             {d.labels.map((l, i) => (
               <Label key={i} l={l} size={size} />
@@ -276,14 +317,13 @@ function ChemBox({ item, ir, interactive }: { item: ObjectItem; ir: ChemIR; inte
           {state.error ?? "구조식 준비 중…"}
         </div>
       )}
-      {d && ir.data.commonName && (
-        <div style={{ textAlign: "center", marginTop: theme.space[1], fontSize: 15, whiteSpace: "nowrap" }}>{ir.data.commonName}</div>
-      )}
+      {d && caption && <div style={{ textAlign: "center", marginTop: theme.space[1], fontSize: 15, whiteSpace: "nowrap" }}>{caption}</div>}
       {d && showName && naming && (
-        <div style={{ textAlign: "center", marginTop: 2, fontSize: ir.data.commonName ? 13 : 15, color: ir.data.commonName ? theme.color.asymptote : theme.color.ink, whiteSpace: "nowrap" }}>
+        <div style={{ textAlign: "center", marginTop: 2, fontSize: caption ? 13 : 15, color: caption ? theme.color.asymptote : theme.color.ink, whiteSpace: "nowrap" }}>
           {naming.ko} <span style={{ color: theme.color.asymptote }}>({naming.en})</span>
         </div>
       )}
+      {d && ir.data.showProps && props && <PropsCard p={props} width={d.width} iupac={naming?.en} />}
       {d && why && naming && (
         <ol style={{ margin: "6px auto 0", paddingLeft: 20, maxWidth: Math.max(260, d.width), fontSize: 12.5, lineHeight: 1.55, color: theme.color.ink, wordBreak: "keep-all" }}>
           {naming.steps.map((s, k) => (
@@ -331,6 +371,69 @@ function ChemBox({ item, ir, interactive }: { item: ObjectItem; ir: ChemIR; inte
           {edit && !naming && <div style={{ fontSize: 12, color: theme.color.danger, textAlign: "center" }}>이 모양은 아직 이름을 짓지 못해요 (에테르·에스터 등)</div>}
         </div>
       )}
+    </div>
+  );
+}
+
+/** 입체 쐐기: 채운 삼각형(앞으로) · 점선 쐐기(뒤로) — 좁은 끝이 입체 중심 */
+function Wedges({ d, bond }: { d: ChemDrawing; bond: number }) {
+  if (!d.wedges.length) return null;
+  const half = bond * 0.11;
+  return (
+    <g>
+      {d.wedges.map((w, i) => {
+        const dx = w.to[0] - w.from[0];
+        const dy = w.to[1] - w.from[1];
+        const L = Math.hypot(dx, dy) || 1;
+        const nx = (-dy / L) * half;
+        const ny = (dx / L) * half;
+        if (w.kind === "wedge") {
+          return <polygon key={i} points={`${w.from[0]},${w.from[1]} ${w.to[0] + nx},${w.to[1] + ny} ${w.to[0] - nx},${w.to[1] - ny}`} fill={theme.color.ink} stroke={theme.color.ink} strokeWidth={chem.lineWidth * 0.5} strokeLinejoin="round" />;
+        }
+        const n = Math.max(4, Math.round(L / (bond * 0.12)));
+        const ticks = [];
+        for (let k = 1; k <= n; k++) {
+          const t = k / n;
+          const cx = w.from[0] + dx * t;
+          const cy = w.from[1] + dy * t;
+          ticks.push(<line key={k} x1={cx + nx * t} y1={cy + ny * t} x2={cx - nx * t} y2={cy - ny * t} />);
+        }
+        return (
+          <g key={i} stroke={theme.color.ink} strokeWidth={chem.lineWidth * 0.8} strokeLinecap="round">
+            {ticks}
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+const fmt = (n: number, d = 1) => (Math.round(n * 10 ** d) / 10 ** d).toLocaleString("ko-KR");
+
+/** 물성 카드 — 계산한 값과 PubChem 값(출처 표시) */
+function PropsCard({ p, width, iupac }: { p: MolProps; width: number; iupac?: string | undefined }) {
+  const rows: Array<[string, string]> = [["분자식", p.formula], ["분자량", `${fmt(p.mw, 2)} g/mol`]];
+  if (p.state) rows.push(["25 °C 상태", p.state]);
+  if (p.mp != null) rows.push(["녹는점", `${p.mp} °C`]);
+  if (p.bp != null) rows.push(["끓는점", `${p.bp} °C`]);
+  if (p.groups.length) rows.push(["작용기", p.groups.join(" · ")]);
+  if (p.rings) rows.push(["고리", p.aromaticRings ? `${p.rings}개 (방향족 ${p.aromaticRings})` : `${p.rings}개`]);
+  if (p.stereoCenters) rows.push(["입체 중심", `${p.stereoCenters}개 (키랄)`]);
+  rows.push(["수소 결합", `주개 ${p.hbd} · 받개 ${p.hba}`]);
+  rows.push(["logP", `${fmt(p.logP, 2)} ${p.logP > 1 ? "(기름에 잘 녹음)" : p.logP < 0 ? "(물에 잘 녹음)" : ""}`.trim()]);
+  const name = iupac ?? p.iupac;
+  if (name) rows.push(["IUPAC", name]);
+  return (
+    <div style={{ margin: "8px auto 0", maxWidth: Math.max(240, Math.min(360, width + 40)), border: `1px solid ${theme.color.sub}`, borderRadius: 10, padding: "6px 10px", fontSize: 12.5, lineHeight: 1.5, color: theme.color.ink }}>
+      <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", columnGap: 10 }}>
+        {rows.map(([k, v]) => (
+          <div key={k} style={{ display: "contents" }}>
+            <span style={{ color: theme.color.asymptote, whiteSpace: "nowrap" }}>{k}</span>
+            <span style={{ wordBreak: k === "IUPAC" ? "break-word" : "keep-all", overflowWrap: "anywhere" }}>{v}</span>
+          </div>
+        ))}
+      </div>
+      {(p.mp != null || p.bp != null) && <div style={{ marginTop: 4, fontSize: 11, color: theme.color.asymptote }}>녹는점·끓는점: PubChem 실험값 (CID {p.cid})</div>}
     </div>
   );
 }

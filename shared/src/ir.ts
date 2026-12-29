@@ -283,6 +283,14 @@ const Chem = z.object({
   /** E7: "벤젠 (benzene)" 같은 관용명 캡션 */
   commonName: z.string().optional(),
   highlights: z.array(z.number().int()).optional(),
+  /** 물성 카드 (분자식·분자량·작용기·녹는점·끓는점 …) 보이기 */
+  showProps: z.boolean().optional(),
+  /** 입체 중심 R/S·이중결합 E/Z 글자 */
+  showStereo: z.boolean().optional(),
+  /** 3D 공-막대 모형으로 보기 (돌려 볼 수 있다) */
+  show3d: z.boolean().optional(),
+  /** 3D 회전 상태 */
+  view: z.object({ yaw: z.number(), pitch: z.number() }).optional(),
 });
 
 /** 화학 반응식 — mhchem `\ce{...}` 의 안쪽 문자열 */

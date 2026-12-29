@@ -25,6 +25,14 @@ export interface ChemDrawing {
   lines: Array<[P2, P2]>;
   labels: AtomLabel[];
   circles: Array<{ c: P2; r: number }>;
+  /** 입체 쐐기 — 좁은 끝(입체 중심)에서 넓은 끝으로. wedge = 앞으로 나옴(채운 삼각형), hash = 뒤로 들어감(점선 쐐기) */
+  wedges: Array<{ from: P2; to: P2; kind: "wedge" | "hash" }>;
+  /** RDKit 정규 SMILES — 그린 분자가 목록의 어느 분자인지 찾을 때 (chemDrawing이 채운다) */
+  canonical?: string;
+  /** 목록에 있는 물질이면 그 이름 */
+  knownName?: string;
+  /** R/S·E/Z 글자 (opt.stereoLabels를 줬을 때만) */
+  stereo: Array<{ at: P2; text: string }>;
   /** 원자 자리 (SMILES 차례 = RDKit 차례, 완전 구조식이면 H가 뒤에 붙는다) — 번호 붙이기·톡 편집용 */
   atoms: P2[];
   width: number;
@@ -42,6 +50,10 @@ export interface LayoutOptions {
   innerTrim: number;
   labelGap: number;
   circleRatio: number;
+  /** 입체 쐐기 [입체 중심, 다른 끝, 종류] (rdkit.ts depict) */
+  wedges?: ReadonlyArray<readonly [number, number, "wedge" | "hash"]>;
+  /** R/S·E/Z 글자를 쓴다 */
+  stereoLabels?: { cip: ReadonlyArray<readonly [number, string]>; ez: ReadonlyArray<readonly [number, number, string]> };
 }
 
 const SYMBOLS = (
@@ -143,7 +155,19 @@ export function layoutMolecule(json: string, opt: LayoutOptions): ChemDrawing {
   };
 
   const lines: Array<[P2, P2]> = [];
+  const wedges: ChemDrawing["wedges"] = [];
+  const wedgeOf = new Map<string, readonly [number, number, "wedge" | "hash"]>();
+  for (const w of opt.wedges ?? []) {
+    wedgeOf.set(`${w[0]}-${w[1]}`, w);
+    wedgeOf.set(`${w[1]}-${w[0]}`, w);
+  }
   bonds.forEach((b, bi) => {
+    const w = b.order === 1 ? wedgeOf.get(`${b.a}-${b.b}`) : undefined;
+    if (w) {
+      const [from, to] = trimmed(w[0], w[1]);
+      wedges.push({ from, to, kind: w[2] });
+      return;
+    }
     const pa = pos[b.a] as P2;
     const pb = pos[b.b] as P2;
     const d = sub(pb, pa);
@@ -222,6 +246,33 @@ export function layoutMolecule(json: string, opt: LayoutOptions): ChemDrawing {
     return { c, r: apothem * opt.circleRatio };
   });
 
+  // R/S는 원자 옆(이웃이 적은 쪽), E/Z는 이중결합 가운데 바깥쪽
+  const stereo: ChemDrawing["stereo"] = [];
+  if (opt.stereoLabels) {
+    for (const [ai, text] of opt.stereoLabels.cip) {
+      const p = pos[ai];
+      if (!p) continue;
+      let v: P2 = [0, 0];
+      for (const m of nbrs[ai] ?? []) v = add(v, sub(p, pos[m] as P2));
+      const L = len(v);
+      const u: P2 = L > 1e-6 ? mul(v, 1 / L) : [0, -1];
+      stereo.push({ at: add(p, mul(u, opt.bond * 0.55)), text });
+    }
+    for (const [a, b, text] of opt.stereoLabels.ez) {
+      const pa = pos[a];
+      const pb = pos[b];
+      if (!pa || !pb) continue;
+      const d = sub(pb, pa);
+      const L = len(d) || 1;
+      let n: P2 = [-d[1] / L, d[0] / L];
+      // 이웃이 몰린 반대쪽
+      let s = 0;
+      for (const m of [...(nbrs[a] ?? []), ...(nbrs[b] ?? [])]) if (m !== a && m !== b) s += cross(d, sub(pos[m] as P2, pa));
+      if (s > 0) n = mul(n, -1);
+      stereo.push({ at: add(mul(add(pa, pb), 0.5), mul(n, opt.bond * 0.45)), text });
+    }
+  }
+
   // 여백: 기호·수소가 삐져나갈 자리
   const margin = opt.bond * 0.75;
   const xs = pos.map((p) => p[0]);
@@ -233,6 +284,8 @@ export function layoutMolecule(json: string, opt: LayoutOptions): ChemDrawing {
     lines: lines.map(([p, q]) => [shift(p), shift(q)]),
     labels: labels.map((l) => ({ ...l, at: shift(l.at) })),
     circles: circles.map((c) => ({ ...c, c: shift(c.c) })),
+    wedges: wedges.map((w) => ({ ...w, from: shift(w.from), to: shift(w.to) })),
+    stereo: stereo.map((t) => ({ ...t, at: shift(t.at) })),
     atoms: pos.map(shift),
     width: Math.max(...xs) + margin - minX,
     height: Math.max(...ys) + margin - minY,

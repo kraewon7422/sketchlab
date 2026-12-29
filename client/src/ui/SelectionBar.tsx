@@ -1,4 +1,4 @@
-import { Atom, BringToFront, ChartSpline, Circle, ClipboardPaste, Copy, CopyPlus, Dices, Download, EllipsisVertical, ListChecks, Lock, LockOpen, Palette, Pencil, Scissors, SendToBack, Share2, Sigma, Trash2 } from "lucide-react";
+import { Atom, Box, BringToFront, ChartSpline, Circle, ClipboardPaste, Copy, CopyPlus, Dices, Download, EllipsisVertical, FlaskConical, ListChecks, Lock, LockOpen, Orbit, Palette, Pencil, Scissors, SendToBack, Share2, Sigma, Trash2 } from "lucide-react";
 import { useStore } from "zustand";
 import { aiConfigured } from "../ai/settings";
 import { canRecolor, canTransformFreely, rotOf, scaleAbout, selectionBox, type Affine } from "../ink/editing";
@@ -380,14 +380,22 @@ export function SelectionBar({ onMessage, onEditText }: { onMessage: (message: s
   const plotData = item?.kind === "object" && item.ir.kind === "plot2d" ? item.ir.data : null;
   const chemData = item?.kind === "object" && item.ir.kind === "chem" ? item.ir.data : null;
   /** 화학 구조식 표시 설정 (Undo 1단위) */
-  const chemToggle = (patch: "circle" | "full") => {
+  const chemToggle = (patch: "circle" | "full" | "props" | "stereo" | "3d") => {
     if (!item || item.kind !== "object" || item.ir.kind !== "chem") return;
     const before = item.ir;
+    const d = before.data;
     const data =
       patch === "circle"
-        ? { ...before.data, aromaticCircle: !before.data.aromaticCircle }
-        : { ...before.data, style: before.data.style === "full" ? ("skeletal" as const) : ("full" as const) };
-    sessionStore.getState().commitObjectIR(item.id, before, { ...before, data }, patch === "circle" ? "방향족 원 표기" : "구조식 종류");
+        ? { ...d, aromaticCircle: !d.aromaticCircle }
+        : patch === "full"
+          ? { ...d, style: d.style === "full" ? ("skeletal" as const) : ("full" as const) }
+          : patch === "props"
+            ? { ...d, showProps: !d.showProps }
+            : patch === "stereo"
+              ? { ...d, showStereo: !d.showStereo }
+              : { ...d, show3d: !d.show3d };
+    const label = { circle: "방향족 원 표기", full: "구조식 종류", props: "물성 보기", stereo: "R/S 표시", "3d": "3D 보기" }[patch];
+    sessionStore.getState().commitObjectIR(item.id, before, { ...before, data }, label);
   };
 
   const button = (label: string, Icon: typeof Copy, onClick: () => void, danger = false, pressed?: boolean) => (
@@ -518,6 +526,9 @@ export function SelectionBar({ onMessage, onEditText }: { onMessage: (message: s
           {plotData && button("이름", Sigma, () => toggle("showCaption", "식 표시"), false, plotData.showCaption)}
           {chemData && button("원", Circle, () => chemToggle("circle"), false, chemData.aromaticCircle)}
           {chemData && button("모든 원자", Atom, () => chemToggle("full"), false, chemData.style === "full")}
+          {chemData && button("물성", FlaskConical, () => chemToggle("props"), false, !!chemData.showProps)}
+          {chemData && button("R/S", Orbit, () => chemToggle("stereo"), false, !!chemData.showStereo)}
+          {chemData && button("3D", Box, () => chemToggle("3d"), false, !!chemData.show3d)}
           {!locked && item?.kind === "object" && item.ir.kind === "text" && onEditText && button("편집", Pencil, () => onEditText(item.id))}
           {!locked && button("잘라내기", Scissors, () => onMessage(`${cutItems(ids)}개 잘라냈어요 · 빈 곳을 길게 눌러 붙여넣기`))}
           {button("복사", Copy, copy)}
