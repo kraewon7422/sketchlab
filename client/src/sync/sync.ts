@@ -4,6 +4,7 @@ import { debugLog } from "../debug";
 import { getDB, SESSION } from "../store/db";
 import { libraryStore, removeFolder, type Folder, type NoteMeta } from "../store/library";
 import type { Remote, RemoteLibrary, RemoteNote, SyncMeta } from "./remote";
+import { tr } from "../i18n";
 
 /**
  * 동기화 (9단계) — 기기의 노트 보관함 ↔ 사용자 자신의 Google Drive (drive.ts). 노트 단위, 바뀐 노트만 오간다.
@@ -150,7 +151,7 @@ export async function syncWith(remote: Remote): Promise<SyncReport> {
           // 둘 다 고쳤다: 이 기기 것을 사본으로 남기고 클라우드 것을 받는다
           const { blob } = await buildNoteZip(id);
           const copyId = await importNoteFile(blob, L.title, L.folderId);
-          renameNote(copyId, `${L.title} (충돌 사본)`.slice(0, 80));
+          renameNote(copyId, `${L.title} ${tr("(충돌 사본)", "(conflicted copy)")}`.slice(0, 80));
           report.copies++;
           await download(id, R, true);
           continue;
@@ -255,17 +256,17 @@ export async function syncNow(): Promise<void> {
       return;
     }
     if (!navigator.onLine) {
-      syncStore.setState({ status: "idle", message: "인터넷이 없어서 다음에 동기화해요" });
+      syncStore.setState({ status: "idle", message: tr("인터넷이 없어서 다음에 동기화해요", "You're offline · Will sync later") });
       return;
     }
-    syncStore.setState({ status: "syncing", message: "동기화하는 중…" });
+    syncStore.setState({ status: "syncing", message: tr("동기화하는 중…", "Syncing…") });
     try {
       const r = await syncWith(remote);
-      const parts = [r.uploaded && `올림 ${r.uploaded}`, r.downloaded && `받음 ${r.downloaded}`, r.deleted && `지움 ${r.deleted}`, r.copies && `충돌 사본 ${r.copies}`].filter(Boolean);
-      syncStore.setState({ status: "idle", lastAt: Date.now(), message: parts.length ? parts.join(" · ") : "모두 최신이에요" });
+      const parts = [r.uploaded && tr(`올림 ${r.uploaded}`, `${r.uploaded} uploaded`), r.downloaded && tr(`받음 ${r.downloaded}`, `${r.downloaded} downloaded`), r.deleted && tr(`지움 ${r.deleted}`, `${r.deleted} deleted`), r.copies && tr(`충돌 사본 ${r.copies}`, `${r.copies} conflicted ${r.copies === 1 ? "copy" : "copies"}`)].filter(Boolean);
+      syncStore.setState({ status: "idle", lastAt: Date.now(), message: parts.length ? parts.join(" · ") : tr("모두 최신이에요", "Everything's up to date") });
     } catch (e) {
       if (e instanceof drive.NeedsAuth) syncStore.setState({ status: "reconnect", message: "" });
-      else syncStore.setState({ status: "error", message: e instanceof Error ? e.message : "동기화하지 못했어요" });
+      else syncStore.setState({ status: "error", message: e instanceof Error ? e.message : tr("동기화하지 못했어요", "Couldn't sync") });
     }
   })().finally(() => {
     running = null;
@@ -288,7 +289,7 @@ export async function connect(): Promise<string | null> {
   try {
     await drive.connectDrive(!drive.driveState());
   } catch (e) {
-    return e instanceof Error ? e.message : "연결하지 못했어요";
+    return e instanceof Error ? e.message : tr("연결하지 못했어요", "Couldn't connect");
   }
   syncStore.setState({ name: drive.driveState()?.name ?? "", status: "idle", message: "" });
   void syncNow();

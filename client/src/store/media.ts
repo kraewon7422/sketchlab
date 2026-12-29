@@ -1,6 +1,7 @@
 import { debugLog } from "../debug";
 import type { CanvasItem } from "../ink/types";
 import { getDB, MEDIA } from "./db";
+import { tr } from "../i18n";
 
 /**
  * 사진·PDF 쪽 그림 파일 — 쪽 안에 글자(data URL)로 박아 두지 않고 따로 된 파일(Blob)로 한 번만 저장한다.
@@ -22,7 +23,7 @@ export const newMediaId = (): string => `m${Date.now().toString(36)}${(++counter
 
 export async function putMedia(blob: Blob, w: number, h: number, id: string = newMediaId()): Promise<string> {
   const db = getDB();
-  if (!db) throw new Error("이 기기에서는 사진을 저장할 수 없어요");
+  if (!db) throw new Error(tr("이 기기에서는 사진을 저장할 수 없어요", "Photos can't be saved on this device"));
   await (await db).put(MEDIA, { blob, w, h, createdAt: Date.now() } satisfies MediaRecord, id);
   return id;
 }
@@ -66,7 +67,7 @@ export function mediaUrl(id: string): Promise<string | null> {
 
 export function dataUrlToBlob(src: string): Blob {
   const m = /^data:([^;,]+)(;base64)?,(.*)$/s.exec(src);
-  if (!m) throw new Error("data URL이 아니에요");
+  if (!m) throw new Error(tr("data URL이 아니에요", "Not a data URL"));
   const bytes = m[2] ? Uint8Array.from(atob(m[3] as string), (c) => c.charCodeAt(0)) : new TextEncoder().encode(decodeURIComponent(m[3] as string));
   return new Blob([bytes], { type: m[1] });
 }

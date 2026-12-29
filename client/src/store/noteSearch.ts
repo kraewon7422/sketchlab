@@ -2,6 +2,7 @@ import type { CanvasItem, ObjectItem } from "../ink/types";
 import { itemsKey, pagesStore } from "./pages";
 import { loadItems } from "./persistence";
 import { sessionStore } from "./session";
+import { tr } from "../i18n";
 
 /**
  * 노트 전체에서 찾기 (8단계) — 모든 쪽의 글 상자·수식·코드·표·그래프·구조식… 의 글자를 모아 찾는다.
@@ -27,31 +28,40 @@ export interface SearchHit extends SearchEntry {
   why?: string;
 }
 
-const KIND_LABEL: Record<string, string> = {
-  text: "글",
-  formula: "수식",
-  plot2d: "그래프",
-  space3d: "공간 그림",
-  solid3d: "입체도형",
-  chem: "구조식",
-  chemEq: "반응식",
-  table: "표",
-  venn: "벤 다이어그램",
-  code: "코드",
-  tensor: "텐서",
-  topology: "위상수학",
-  nnet: "신경망",
-  circuit: "회로",
-  naming: "이름 퍼즐",
-  image: "사진",
-  shape2d: "도형",
+/** 객체 종류 이름 [한국어, English] */
+const KIND_NAMES: Record<string, readonly [string, string]> = {
+  text: ["글", "Text"],
+  formula: ["수식", "Formula"],
+  plot2d: ["그래프", "Graph"],
+  space3d: ["공간 그림", "3D figure"],
+  solid3d: ["입체도형", "Solid"],
+  chem: ["구조식", "Structure"],
+  chemEq: ["반응식", "Reaction"],
+  table: ["표", "Table"],
+  venn: ["벤 다이어그램", "Venn diagram"],
+  code: ["코드", "Code"],
+  tensor: ["텐서", "Tensor"],
+  topology: ["위상수학", "Topology"],
+  nnet: ["신경망", "Neural net"],
+  circuit: ["회로", "Circuit"],
+  naming: ["이름 퍼즐", "Naming puzzle"],
+  image: ["사진", "Photo"],
+  shape2d: ["도형", "Shape"],
 };
+
+/** 화면에 보이는 객체 종류 이름 (지금 언어) */
+export function kindLabel(kind: string): string {
+  const n = KIND_NAMES[kind];
+  return n ? tr(n[0], n[1]) : kind;
+}
 
 /** 객체 → 찾을 글자 (객체 종류 이름도 함께 — "그래프"로 찾으면 그래프가 나오게) */
 export function textOf(item: CanvasItem): string | null {
   if (item.kind !== "object") return null;
   const ir = item.ir;
-  const name = KIND_LABEL[ir.kind] ?? "";
+  // 찾을 글자에는 두 언어 이름을 다 넣는다 ("그래프"로도 "graph"로도 찾게)
+  const kn = KIND_NAMES[ir.kind];
+  const name = kn ? `${kn[0]} ${kn[1].toLowerCase()}` : "";
   switch (ir.kind) {
     case "text":
       // 검산 표시(✓ ✗ ?)는 찾지 않는다
@@ -165,7 +175,7 @@ export async function buildIndex(): Promise<SearchEntry[]> {
     for (const it of items) {
       const text = textOf(it)?.replace(/\s+/g, " ").trim();
       if (!text || it.kind !== "object") continue;
-      out.push({ pageId: p.id, pageTitle: p.title, pageNo: i + 1, itemId: it.id, label: KIND_LABEL[it.ir.kind] ?? it.ir.kind, text: text.slice(0, 2000), bbox: it.bbox });
+      out.push({ pageId: p.id, pageTitle: p.title, pageNo: i + 1, itemId: it.id, label: kindLabel(it.ir.kind), text: text.slice(0, 2000), bbox: it.bbox });
     }
   }
   return out;
@@ -179,7 +189,7 @@ export async function aiSearch(entries: readonly SearchEntry[], query: string, s
   const prompt = `Question: ${query}\n\nNotebook items (number | page | kind | content):\n${list.map((e, i) => `${i} | p${e.pageNo} | ${e.label} | ${e.text.slice(0, 180)}`).join("\n")}`;
   const a = await askJson({
     name: "search",
-    system: "You help a student find things in their own math/science notebook. Pick up to 6 items most relevant to the question, best first. Only use numbers from the list. \"why\" is a very short Korean reason (under 25 characters).",
+    system: `You help a student find things in their own math/science notebook. Pick up to 6 items most relevant to the question, best first. Only use numbers from the list. "why" is a very short ${tr("Korean", "English")} reason (under ${tr("25", "40")} characters).`,
     prompt,
     schema,
     ...(signal ? { signal } : {}),
