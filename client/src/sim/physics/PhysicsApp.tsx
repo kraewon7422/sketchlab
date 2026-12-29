@@ -11,7 +11,7 @@ import { C, SimVisible, useElementSize, useOnScreen } from "./ui";
  *   상태: data.state = JSON {mode, modes:{역학:…, 유체:…}} — 모드마다 자기 상태를 save()로 남긴다 (Undo 1단계).
  */
 
-export type ModeKey = "mechanics" | "fluid" | "thermo" | "em" | "optics" | "waves" | "quantum" | "solid" | "nuclear";
+export type ModeKey = "mechanics" | "fluid" | "thermo" | "em" | "optics" | "waves" | "quantum" | "solid";
 
 const MODES: Array<{ key: ModeKey; ko: string; en: string }> = [
   { key: "mechanics", ko: "역학", en: "Mechanics" },
@@ -22,7 +22,6 @@ const MODES: Array<{ key: ModeKey; ko: string; en: string }> = [
   { key: "waves", ko: "파동", en: "Waves" },
   { key: "quantum", ko: "양자", en: "Quantum" },
   { key: "solid", ko: "고체", en: "Solid state" },
-  { key: "nuclear", ko: "핵·천체", en: "Nuclear & astro" },
 ];
 
 const VIEWS: Record<ModeKey, ComponentType<ModeProps>> = {
@@ -34,7 +33,6 @@ const VIEWS: Record<ModeKey, ComponentType<ModeProps>> = {
   waves: lazy(() => import("./modes/WavesMode")),
   quantum: lazy(() => import("./modes/QuantumMode")),
   solid: lazy(() => import("./modes/SolidMode")),
-  nuclear: lazy(() => import("./modes/NuclearMode")),
 };
 
 interface Saved {

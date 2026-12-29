@@ -6,7 +6,7 @@ export type Example = [label: string, input: string];
 /** 예시 하나: [이름, 입력] (두 언어 이름이 같을 때) · [한국어 이름, English label, 입력] */
 type RawExample = readonly [label: string, input: string] | readonly [ko: string, en: string, input: string];
 
-export type FieldKey = "graph" | "algebra" | "geometry" | "physics" | "chem" | "computer" | "proofs";
+export type FieldKey = "graph" | "algebra" | "geometry" | "physics" | "chem" | "astro" | "computer" | "proofs";
 
 interface RawGroup {
   field: FieldKey;
@@ -23,6 +23,7 @@ const RAW_FIELDS: Array<{ key: FieldKey; ko: string; en: string }> = [
   { key: "geometry", ko: "기하·공간", en: "Geometry" },
   { key: "physics", ko: "물리", en: "Physics" },
   { key: "chem", ko: "화학", en: "Chemistry" },
+  { key: "astro", ko: "천문·지구", en: "Astronomy & Earth" },
   { key: "computer", ko: "컴퓨터", en: "Computing" },
   { key: "proofs", ko: "수학 정리", en: "Theorems" },
 ];
@@ -201,18 +202,6 @@ const RAW: RawGroup[] = [
   },
   {
     field: "physics",
-    title: ["핵·천체", "Nuclear & astro"],
-    examples: [
-      ["핵분열", "Nuclear fission", "핵분열"],
-      ["핵융합", "Nuclear fusion", "핵융합"],
-      ["pp 연쇄 (태양)", "pp chain (Sun)", "양성자-양성자 연쇄"],
-      ["핵전지", "Nuclear battery", "핵전지"],
-      ["초신성", "Supernova", "초신성"],
-      ["태양 전지", "Solar cell", "태양 전지"],
-    ],
-  },
-  {
-    field: "physics",
     title: ["혼돈·파동·원자", "Chaos, waves & atoms"],
     examples: [
       ["로렌츠 끌개", "Lorenz attractor", "로렌츠 끌개"],
@@ -268,6 +257,50 @@ const RAW: RawGroup[] = [
       ["고분자", "Polymers", "폴리에틸렌"],
       ["펜로즈 타일링", "Penrose tiling", "펜로즈 타일링"],
       ["정이십면체 준결정", "Icosahedral quasicrystal", "정이십면체 준결정"],
+    ],
+  },
+
+  // ── 천문·지구 (천문학 상자 · 3D 지구 상자)
+  {
+    field: "astro",
+    title: ["천체", "Sun, Moon and planets"],
+    examples: [
+      ["태양", "The Sun", "태양"],
+      ["지구 (우주에서)", "Earth from space", "행성 지구"],
+      ["달의 위상", "Moon phases", "달"],
+      ["화성", "Mars", "화성"],
+      ["목성", "Jupiter", "목성"],
+      ["토성", "Saturn", "토성"],
+      ["태양계·케플러 법칙", "Solar System · Kepler's laws", "태양계"],
+    ],
+  },
+  {
+    field: "astro",
+    title: ["별·성단·성운", "Stars, clusters, nebulae"],
+    examples: [
+      ["별의 색과 크기", "Star colour and size", "별"],
+      ["HR도", "HR diagram", "HR도"],
+      ["프록시마 센타우리", "Proxima Centauri", "프록시마 센타우리"],
+      ["산개 성단 (플레이아데스)", "Open cluster (Pleiades)", "플레이아데스"],
+      ["구상 성단 (M13)", "Globular cluster (M13)", "구상 성단"],
+      ["오리온 성운", "Orion Nebula", "오리온 성운"],
+      ["고리 성운", "Ring Nebula", "고리 성운"],
+      ["게 성운", "Crab Nebula", "게 성운"],
+      ["은하", "Galaxies", "은하"],
+    ],
+  },
+  {
+    field: "astro",
+    title: ["지구 과학", "Earth science"],
+    examples: [
+      ["3D 지구", "3D Earth", "3D 지구"],
+      ["대기 대순환", "Global winds", "대기 대순환"],
+      ["표층 해류", "Ocean currents", "해류"],
+      ["심층 순환", "Deep ocean circulation", "심층 순환"],
+      ["엘니뇨·라니냐", "El Niño · La Niña", "엘니뇨"],
+      ["계절과 공전", "Seasons and the orbit", "계절"],
+      ["온실 효과", "Greenhouse effect", "온실 효과"],
+      ["조석", "Tides", "조석"],
     ],
   },
 
