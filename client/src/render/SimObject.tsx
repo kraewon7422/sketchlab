@@ -49,9 +49,17 @@ function SimBox({ item, ir, interactive }: { item: ObjectItem; ir: SimIR; intera
       if (h > 0 && Math.abs(b.maxY - b.minY - h) > 2) sessionStore.getState().fitObjectBox(item.id, { minX: item.transform.x, minY: item.transform.y, maxX: item.transform.x + W, maxY: item.transform.y + h });
     };
     fit();
-    const ro = new ResizeObserver(fit);
+    // 다음 프레임에 맞춘다 — 같은 프레임에 높이를 바꾸면 "ResizeObserver loop" 경고가 난다
+    let raf = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(fit);
+    });
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
   });
 
   const props: SimAppProps = {

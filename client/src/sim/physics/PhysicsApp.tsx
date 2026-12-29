@@ -11,7 +11,7 @@ import { C, SimVisible, useElementSize, useOnScreen } from "./ui";
  *   상태: data.state = JSON {mode, modes:{역학:…, 유체:…}} — 모드마다 자기 상태를 save()로 남긴다 (Undo 1단계).
  */
 
-export type ModeKey = "mechanics" | "fluid" | "thermo" | "em" | "optics" | "quantum" | "solid";
+export type ModeKey = "mechanics" | "fluid" | "thermo" | "em" | "optics" | "waves" | "quantum" | "solid";
 
 const MODES: Array<{ key: ModeKey; ko: string; en: string }> = [
   { key: "mechanics", ko: "역학", en: "Mechanics" },
@@ -19,6 +19,7 @@ const MODES: Array<{ key: ModeKey; ko: string; en: string }> = [
   { key: "thermo", ko: "열역학", en: "Thermo" },
   { key: "em", ko: "전자기", en: "E&M" },
   { key: "optics", ko: "광학", en: "Optics" },
+  { key: "waves", ko: "파동", en: "Waves" },
   { key: "quantum", ko: "양자", en: "Quantum" },
   { key: "solid", ko: "고체", en: "Solid state" },
 ];
@@ -29,6 +30,7 @@ const VIEWS: Record<ModeKey, ComponentType<ModeProps>> = {
   thermo: lazy(() => import("./modes/ThermoMode")),
   em: lazy(() => import("./modes/EMMode")),
   optics: lazy(() => import("./modes/OpticsMode")),
+  waves: lazy(() => import("./modes/WavesMode")),
   quantum: lazy(() => import("./modes/QuantumMode")),
   solid: lazy(() => import("./modes/SolidMode")),
 };
@@ -47,6 +49,20 @@ const MAX_W = 1600;
 const isMode = (k: unknown): k is ModeKey => typeof k === "string" && MODES.some((m) => m.key === k);
 
 /**
+ * 처음 놓을 때의 상태 — 예시 이름 "모드/세부탭" 또는 "모드/세부탭:보기" 를 그 화면으로 연다.
+ *   예) "quantum/hyd" → 양자 · 수소 원자,  "quantum/tunnel:box" → 양자 · 슈뢰딩거 · 상자 속 입자
+ */
+function startFrom(preset: string | undefined): Saved {
+  const [m, sub] = (preset ?? "").split("/");
+  const mode: ModeKey = isMode(m) ? m : "mechanics";
+  if (!sub || !isMode(m)) return { mode, modes: {} };
+  const [tab, view] = sub.split(":");
+  const inner: Record<string, unknown> = { tab };
+  if (view) inner[tab!] = { view };
+  return { mode, modes: { [mode]: inner } };
+}
+
+/**
  * 되돌리기(Undo)·다시하기가 data.state를 바꾸면, 안의 탭들은 처음 읽은 상태를 들고 있으므로
  * 우리가 쓴 값이 아닐 때 통째로 다시 연다 (key 바꾸기).
  */
@@ -62,7 +78,7 @@ export default function PhysicsApp(sim: SimAppProps): ReactElement {
 
 function PhysicsInner({ sim, onWrote }: { sim: SimAppProps; onWrote: (state: string) => void }): ReactElement {
   const { data, interactive } = sim;
-  const [first] = useState(() => readState<Saved>(data, { mode: isMode(data.preset) ? data.preset : "mechanics", modes: {} }));
+  const [first] = useState(() => readState<Saved>(data, startFrom(data.preset)));
   const [mode, setMode] = useState<ModeKey>(isMode(first.mode) ? first.mode : "mechanics");
   const modesRef = useRef<Partial<Record<ModeKey, unknown>>>(first.modes ?? {});
   const [liveH, setLiveH] = useState<number | null>(null);
