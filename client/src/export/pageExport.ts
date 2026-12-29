@@ -7,7 +7,6 @@ import { sheetIndexAt, sheetRect, type Rect } from "../store/paper";
 import { sessionStore } from "../store/session";
 import { viewportStore } from "../store/viewport";
 import { blobToDataUrl, embeddedKatexCss, embeddedPageFontsCss, toPng, type ExportResult, type Rendered } from "./exportImage";
-import { tr } from "../i18n";
 
 /**
  * 쪽 전체 내보내기 (제안 #6) — 그 쪽의 손글씨·도형·배경·그래프·구조식·글 상자를 이미지 한 장으로.
@@ -131,7 +130,7 @@ const fileName = (ext: string) => `${currentPage().title.replace(/[\\/:*?"<>|]/g
 export async function downloadPagePng(): Promise<ExportResult> {
   try {
     const r = await pageToSvg(sheetInView() ?? undefined);
-    if (!r) return { ok: false, message: tr("빈 쪽이에요", "This page is empty") };
+    if (!r) return { ok: false, message: "빈 쪽이에요" };
     const png = await toPng(r, "white", 2);
     const a = document.createElement("a");
     a.href = URL.createObjectURL(png);
@@ -140,23 +139,23 @@ export async function downloadPagePng(): Promise<ExportResult> {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-    return { ok: true, message: tr("쪽 전체를 이미지로 저장했어요", "Saved the whole page as an image") };
+    return { ok: true, message: "쪽 전체를 이미지로 저장했어요" };
   } catch (e) {
-    return { ok: false, message: e instanceof Error ? e.message : tr("저장하지 못했어요", "Couldn't save") };
+    return { ok: false, message: e instanceof Error ? e.message : "저장하지 못했어요" };
   }
 }
 
 export async function sharePage(): Promise<ExportResult> {
   try {
     const r = await pageToSvg(sheetInView() ?? undefined);
-    if (!r) return { ok: false, message: tr("빈 쪽이에요", "This page is empty") };
+    if (!r) return { ok: false, message: "빈 쪽이에요" };
     const file = new File([await toPng(r, "white", 2)], fileName("png"), { type: "image/png" });
-    if (!navigator.canShare?.({ files: [file] })) return { ok: false, message: tr("이 기기는 공유 시트를 지원하지 않아요 · 이미지 저장을 써 주세요", "Sharing isn't supported on this device · Use Save image instead") };
+    if (!navigator.canShare?.({ files: [file] })) return { ok: false, message: "이 기기는 공유 시트를 지원하지 않아요 · 이미지 저장을 써 주세요" };
     await navigator.share({ files: [file] });
-    return { ok: true, message: tr("공유했어요", "Shared") };
+    return { ok: true, message: "공유했어요" };
   } catch (e) {
     if (e instanceof DOMException && e.name === "AbortError") return { ok: true, message: "" };
-    return { ok: false, message: tr("공유하지 못했어요", "Couldn't share") };
+    return { ok: false, message: "공유하지 못했어요" };
   }
 }
 
@@ -166,7 +165,7 @@ export async function sharePage(): Promise<ExportResult> {
  */
 export async function printPagePdf(): Promise<ExportResult> {
   const w = window.open("", "_blank");
-  if (!w) return { ok: false, message: tr("새 창이 막혔어요 · 이미지 저장을 써 주세요", "The new window was blocked · Use Save image instead") };
+  if (!w) return { ok: false, message: "새 창이 막혔어요 · 이미지 저장을 써 주세요" };
   try {
     // 종이 모드: 장마다 PDF 한 쪽 (여백 없이 종이 그대로) · 캔버스: 내용 전체를 한 장
     const paper = paperOf(currentPage());
@@ -178,7 +177,7 @@ export async function printPagePdf(): Promise<ExportResult> {
     }
     if (urls.length === 0) {
       w.close();
-      return { ok: false, message: tr("빈 쪽이에요", "This page is empty") };
+      return { ok: false, message: "빈 쪽이에요" };
     }
     const title = currentPage().title.replace(/</g, "&lt;");
     const pageCss = paper ? `@page{size:${paper.w}px ${paper.h}px;margin:0}` : "@page{margin:12mm}";
@@ -194,9 +193,9 @@ export async function printPagePdf(): Promise<ExportResult> {
       w.print();
     };
     void Promise.all(imgs.map((im) => (im.complete ? Promise.resolve() : new Promise((res) => (im.onload = res))))).then(go);
-    return { ok: true, message: tr("인쇄 창에서 'PDF로 저장'을 고르세요", "In the print dialog, choose \"Save as PDF\"") };
+    return { ok: true, message: "인쇄 창에서 'PDF로 저장'을 고르세요" };
   } catch (e) {
     w.close();
-    return { ok: false, message: e instanceof Error ? e.message : tr("PDF를 만들지 못했어요", "Couldn't create the PDF") };
+    return { ok: false, message: e instanceof Error ? e.message : "PDF를 만들지 못했어요" };
   }
 }

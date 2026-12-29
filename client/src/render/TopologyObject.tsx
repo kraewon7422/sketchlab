@@ -8,7 +8,6 @@ import { sessionStore } from "../store/session";
 import { isFresh } from "./Shape2DView";
 import { theme } from "./theme";
 import { useTurntable } from "./useTurntable";
-import { tr } from "../i18n";
 
 /**
  * 위상수학: 도넛 ↔ 머그잔. 그림은 math/topology.ts가 화소로 그린다 (CPU 광선 진행).
@@ -73,7 +72,7 @@ function TopologyBox({ item, ir, interactive }: { item: ObjectItem; ir: TopoIR; 
     const start = before.current;
     before.current = null;
     const now = current();
-    if (start && now.data.t !== start.data.t) sessionStore.getState().commitObjectIR(item.id, start, now, tr("도넛 ↔ 컵", "Donut ↔ cup"));
+    if (start && now.data.t !== start.data.t) sessionStore.getState().commitObjectIR(item.id, start, now, "도넛 ↔ 컵");
   };
   const stop = () => {
     if (anim.current !== null) cancelAnimationFrame(anim.current);
@@ -124,20 +123,20 @@ function TopologyBox({ item, ir, interactive }: { item: ObjectItem; ir: TopoIR; 
         <div data-export-skip style={{ display: "grid", gridTemplateColumns: "auto auto 1fr auto", alignItems: "center", gap: 8, pointerEvents: "auto", marginTop: 4 }}>
           <button
             type="button"
-            aria-label={playing ? tr("멈추기", "Pause") : tr("움직여 보기", "Play")}
+            aria-label={playing ? "멈추기" : "움직여 보기"}
             onClick={play}
             style={{ width: 36, height: 36, borderRadius: 999, border: "none", background: theme.color.accent, color: "#fff", display: "grid", placeItems: "center", cursor: "pointer" }}
           >
             {playing ? <Pause size={16} /> : <Play size={16} />}
           </button>
-          <span style={{ fontSize: 13, color: theme.color.asymptote }}>{tr("도넛", "Donut")}</span>
+          <span style={{ fontSize: 13, color: theme.color.asymptote }}>도넛</span>
           <input
             type="range"
             min={0}
             max={1}
             step={0.01}
             value={t}
-            aria-label={tr("도넛에서 컵까지", "Donut to cup")}
+            aria-label="도넛에서 컵까지"
             style={{ width: "100%", accentColor: theme.color.accent, touchAction: "pan-x" }}
             onPointerDown={() => {
               stop();
@@ -151,7 +150,7 @@ function TopologyBox({ item, ir, interactive }: { item: ObjectItem; ir: TopoIR; 
             onPointerCancel={commit}
             onKeyUp={commit}
           />
-          <span style={{ fontSize: 13, color: theme.color.asymptote }}>{tr("컵", "Cup")}</span>
+          <span style={{ fontSize: 13, color: theme.color.asymptote }}>컵</span>
         </div>
       )}
     </div>

@@ -1,10 +1,9 @@
 import { deleteItems, flushSaves, loadItems, saveItems } from "./persistence";
-import { defaultPageTitle, itemsKey, pagesStore, paperOf, type Background, type PageMeta } from "./pages";
+import { itemsKey, pagesStore, paperOf, type Background, type PageMeta } from "./pages";
 import { A4, paperBounds, relayoutItems, sheetsNeeded, type Layout, type Paper } from "./paper";
 import type { CanvasItem } from "../ink/types";
 import { sessionStore, type SessionState } from "./session";
 import { viewportStore } from "./viewport";
-import { tr } from "../i18n";
 
 /**
  * 쪽 다루기 — 새 쪽·넘기기·이름·순서·지우기·배경.
@@ -45,7 +44,7 @@ export async function addPage(): Promise<void> {
   const current = s.pages.find((p) => p.id === s.currentId);
   const page: PageMeta = {
     id: newPageId(),
-    title: defaultPageTitle(s.pages.length + 1),
+    title: `${s.pages.length + 1}쪽`,
     background: current?.background ?? "blank", // 새 쪽은 지금 쪽 배경을 이어 받는다
     createdAt: Date.now(),
   };
@@ -56,7 +55,7 @@ export async function addPage(): Promise<void> {
 
 export function renamePage(id: string, title: string): void {
   const s = pagesStore.getState();
-  const t = title.trim() || tr("제목 없음", "Untitled");
+  const t = title.trim() || "제목 없음";
   pagesStore.getState().set(s.pages.map((p) => (p.id === id ? { ...p, title: t } : p)));
 }
 

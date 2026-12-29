@@ -1,6 +1,5 @@
 import type { CodeOutput } from "@sketchlab/shared";
 import type { WebR } from "webr";
-import { tr } from "../i18n";
 
 /**
  * R을 기기 안에서 (webR — R을 웹어셈블리로). 처음 한 번 R(약 20 MB)을 webr.r-wasm.org에서 받는다.
@@ -80,7 +79,7 @@ export async function runR(code: string, onLoading: () => void, onRunning: () =>
       if (png) items.push(png);
     }
   } catch (e) {
-    items.push({ t: "text", text: (e instanceof Error ? e.message : String(e)).replace(/^Error:\s*/, tr("오류: ", "Error: ")).slice(0, 4000), error: true });
+    items.push({ t: "text", text: (e instanceof Error ? e.message : String(e)).replace(/^Error:\s*/, "오류: ").slice(0, 4000), error: true });
   } finally {
     await shelter.purge();
   }

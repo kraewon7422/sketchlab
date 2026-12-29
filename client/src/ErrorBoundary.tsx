@@ -1,6 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { debugLog } from "./debug";
-import { tr } from "./i18n";
 import { theme } from "./render/theme";
 
 interface Props {
@@ -56,7 +55,7 @@ export class ErrorBoundary extends Component<Props, State> {
         }}
       >
         <p style={{ fontWeight: 600, marginBottom: theme.space[2] }}>
-          {tr("이 부분을 표시하지 못했어요", "Couldn't show this part")}
+          이 부분을 표시하지 못했어요
         </p>
         <p style={{ color: theme.color.danger, fontSize: 14, marginBottom: theme.space[4] }}>
           {error.message}
@@ -74,7 +73,7 @@ export class ErrorBoundary extends Component<Props, State> {
             cursor: "pointer",
           }}
         >
-          {tr("다시 시도", "Try again")}
+          다시 시도
         </button>
       </div>
     );

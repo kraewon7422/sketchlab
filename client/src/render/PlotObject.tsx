@@ -19,7 +19,6 @@ import { mirrorLatex, numbersToParams, paramsToNumbers, shiftLatex, shiftNames, 
 import { sessionStore } from "../store/session";
 import { isFresh } from "./Shape2DView";
 import { plot, stroke, theme } from "./theme";
-import { tr } from "../i18n";
 
 /**
  * 그래프·수식 객체 (마스터스펙 v4 §11). 이 모듈은 lazy 청크 — Compute Engine·KaTeX가 여기서만 실린다.
@@ -108,7 +107,7 @@ function TupperBox({ item, k, caption, showCaption }: { item: ObjectItem; k: str
         </div>
       )}
       <div data-export-skip style={{ marginTop: 2, textAlign: "center", fontSize: 12, color: theme.color.asymptote }}>
-        k = {k.length > 24 ? tr(`${k.slice(0, 10)}…${k.slice(-10)} (${k.length}자리)`, `${k.slice(0, 10)}…${k.slice(-10)} (${k.length} digits)`) : k}
+        k = {k.length > 24 ? `${k.slice(0, 10)}…${k.slice(-10)} (${k.length}자리)` : k}
       </div>
     </div>
   );
@@ -237,7 +236,7 @@ function PlotBox({ item, ir, interactive }: { item: ObjectItem; ir: PlotIR; inte
       const { on: _on, ...rest } = b;
       return b.on ? rest : { ...rest, on: true };
     });
-    sessionStore.getState().commitObjectIR(item.id, now, { ...now, data: { ...now.data, bars } }, tr("막대 고르기", "Select bars"));
+    sessionStore.getState().commitObjectIR(item.id, now, { ...now, data: { ...now.data, bars } }, "막대 고르기");
   };
 
   /** 구간 끝 끌기 — 끄는 동안은 미리보기, 놓으면 한 번 기록 */
@@ -269,7 +268,7 @@ function PlotBox({ item, ir, interactive }: { item: ObjectItem; ir: PlotIR; inte
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
       const end = apply(ev.clientX);
-      sessionStore.getState().commitObjectIR(item.id, start, end, dist ? tr("확률 구간", "Probability interval") : tr("정적분 구간", "Integral bounds"));
+      sessionStore.getState().commitObjectIR(item.id, start, end, dist ? "확률 구간" : "정적분 구간");
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
@@ -300,8 +299,8 @@ function PlotBox({ item, ir, interactive }: { item: ObjectItem; ir: PlotIR; inte
           const toP = numbersToParams(only.latex, names);
           const sh = only.kind === "explicit" ? shiftNames(only.latex, names) : null;
           return {
-            toParams: toP && names.length < 4 ? () => void rebuild(toP.latex, Object.fromEntries(toP.params.map((p) => [p.name, p])), tr("계수 조정", "Add sliders")) : null,
-            toNumbers: names.length ? () => void rebuild(paramsToNumbers(only.latex, data.params ?? []), {}, tr("숫자로 되돌리기", "Back to numbers")) : null,
+            toParams: toP && names.length < 4 ? () => void rebuild(toP.latex, Object.fromEntries(toP.params.map((p) => [p.name, p])), "계수 조정") : null,
+            toNumbers: names.length ? () => void rebuild(paramsToNumbers(only.latex, data.params ?? []), {}, "숫자로 되돌리기") : null,
             canShift: !!sh && (names.length <= 2 || names.includes(sh.h)),
             // 정적분: 지금 보이는 범위 안의 깔끔한 구간으로 시작 (손잡이로 바꾼다)
           integral:
@@ -311,18 +310,18 @@ function PlotBox({ item, ir, interactive }: { item: ObjectItem; ir: PlotIR; inte
                   if (now.data.shade?.length) {
                     const { shade: _s, ...rest } = now.data;
                     void _s;
-                    sessionStore.getState().commitObjectIR(item.id, now, { ...now, data: { ...rest } }, tr("정적분 끄기", "Integral off"));
+                    sessionStore.getState().commitObjectIR(item.id, now, { ...now, data: { ...rest } }, "정적분 끄기");
                     return;
                   }
                   const step = niceStep((view.xmax - view.xmin) / 8);
                   const a = Math.round((view.xmin + (view.xmax - view.xmin) * 0.3) / step) * step;
                   const b = Math.round((view.xmin + (view.xmax - view.xmin) * 0.7) / step) * step;
-                  sessionStore.getState().commitObjectIR(item.id, now, { ...now, data: { ...now.data, shade: [{ fn: 0, from: a, to: b === a ? a + step : b, against: "axis", showValue: true }] } }, tr("정적분", "Integral"));
+                  sessionStore.getState().commitObjectIR(item.id, now, { ...now, data: { ...now.data, shade: [{ fn: 0, from: a, to: b === a ? a + step : b, against: "axis", showValue: true }] } }, "정적분");
                 }
               : null,
           mirror: (how: Mirror) => {
               const m = mirrorLatex(only.latex, how);
-              if (m) rebuild(m, {}, tr("대칭이동", "Reflect"));
+              if (m) rebuild(m, {}, "대칭이동");
             },
           };
         })()
@@ -373,7 +372,7 @@ function PlotBox({ item, ir, interactive }: { item: ObjectItem; ir: PlotIR; inte
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
-      sessionStore.getState().commitObjectIR(item.id, start, at(ev), tr("평행이동", "Translate"));
+      sessionStore.getState().commitObjectIR(item.id, start, at(ev), "평행이동");
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
@@ -595,15 +594,12 @@ function PlotBox({ item, ir, interactive }: { item: ObjectItem; ir: PlotIR; inte
         {drawn.error && <div style={{ color: theme.color.danger, fontSize: 13, marginTop: theme.space[1] }}>{drawn.error}</div>}
         {picked.length > 0 && (
           <div style={{ fontSize: 13, color: theme.color.accent, marginTop: 2 }}>
-            {tr(`고른 막대 ${picked.length}개 · 합 `, `${picked.length} ${picked.length === 1 ? "bar" : "bars"} selected · sum `)}
-            {fmtSum(picked.reduce((a, b) => a + b.h, 0))}
-            {tr(" · 평균 ", " · mean ")}
-            {fmtSum(picked.reduce((a, b) => a + b.h, 0) / picked.length)}
+            고른 막대 {picked.length}개 · 합 {fmtSum(picked.reduce((a, b) => a + b.h, 0))} · 평균 {fmtSum(picked.reduce((a, b) => a + b.h, 0) / picked.length)}
           </div>
         )}
         {interactive && (dist || (data.bars ?? []).length > 0) && (
           <div data-export-skip style={{ fontSize: 12, color: theme.color.asymptote, marginTop: 2 }}>
-            {continuous ? tr("축 위의 동그라미를 끌어 구간을 바꿔요", "Drag the dots on the axis to change the interval") : tr("막대를 톡톡 눌러 고르면 확률(합)을 구해요", "Tap bars to select them and add up the probability")}
+            {continuous ? "축 위의 동그라미를 끌어 구간을 바꿔요" : "막대를 톡톡 눌러 고르면 확률(합)을 구해요"}
           </div>
         )}
       </div>
@@ -614,45 +610,45 @@ function PlotBox({ item, ir, interactive }: { item: ObjectItem; ir: PlotIR; inte
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, justifyContent: "center" }}>
             {tools.toParams && (
               <button type="button" style={toolBtn(false)} onClick={tools.toParams}>
-                {tr("계수 조정", "Add sliders")}
+                계수 조정
               </button>
             )}
             {tools.toNumbers && (
               <button type="button" style={toolBtn(false)} onClick={tools.toNumbers}>
-                {tr("숫자로 되돌리기", "Back to numbers")}
+                숫자로 되돌리기
               </button>
             )}
             {tools.integral && (
               <button type="button" style={toolBtn(!!range)} onClick={tools.integral}>
-                {range ? tr("정적분 끄기", "Integral off") : tr("정적분 (넓이)", "Integral (area)")}
+                {range ? "정적분 끄기" : "정적분 (넓이)"}
               </button>
             )}
             {tools.canShift && (
               <button type="button" style={toolBtn(moving)} onClick={() => setMoving((v) => !v)}>
-                {moving ? tr("옮기기 끝", "Done moving") : tr("끌어서 평행이동", "Drag to translate")}
+                {moving ? "옮기기 끝" : "끌어서 평행이동"}
               </button>
             )}
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, justifyContent: "center", alignItems: "center", fontSize: 12.5, color: theme.color.asymptote }}>
-            {tr("대칭이동", "Reflect")}
-            {mirrors().map(([how, label]) => (
+            대칭이동
+            {MIRRORS.map(([how, label]) => (
               <button key={how} type="button" style={toolBtn(false)} onClick={() => tools.mirror(how)}>
                 {label}
               </button>
             ))}
           </div>
-          {moving && <div style={{ fontSize: 12, color: theme.color.asymptote }}>{tr("그래프 판을 끌면 x축으로 h, y축으로 k만큼 옮겨져요", "Drag the graph to shift it by h along x and k along y")}</div>}
-          {range && !dist && <div style={{ fontSize: 12, color: theme.color.asymptote }}>{tr("축 위의 동그라미를 끌어 정적분의 시작과 끝을 바꿔요", "Drag the dots on the axis to set the integral's bounds")}</div>}
+          {moving && <div style={{ fontSize: 12, color: theme.color.asymptote }}>그래프 판을 끌면 x축으로 h, y축으로 k만큼 옮겨져요</div>}
+          {range && !dist && <div style={{ fontSize: 12, color: theme.color.asymptote }}>축 위의 동그라미를 끌어 정적분의 시작과 끝을 바꿔요</div>}
         </div>
       )}
     </div>
   );
 }
 
-const mirrors = (): Array<[Mirror, string]> => [
-  ["xAxis", tr("x축", "x-axis")],
-  ["yAxis", tr("y축", "y-axis")],
-  ["origin", tr("원점", "Origin")],
+const MIRRORS: Array<[Mirror, string]> = [
+  ["xAxis", "x축"],
+  ["yAxis", "y축"],
+  ["origin", "원점"],
   ["yEqualsX", "y=x"],
 ];
 const toolBtn = (on: boolean) =>
@@ -787,7 +783,7 @@ function renderCurves(data: PlotData, view: View, W: number, H: number, params: 
       );
       out.curves.push({ d: pathFrom(runs, box.x, box.y), color });
     } else {
-      out.error = tr("그래프로 그릴 수 없는 식이에요", "This expression can't be graphed");
+      out.error = "그래프로 그릴 수 없는 식이에요";
     }
   });
 
@@ -867,7 +863,7 @@ function Sliders({ item, ir }: { item: ObjectItem; ir: PlotIR }) {
     const start = before.current;
     before.current = null;
     const now = current();
-    if (start && now !== start) sessionStore.getState().commitObjectIR(item.id, start, now, tr("계수 변경", "Change parameter"));
+    if (start && now !== start) sessionStore.getState().commitObjectIR(item.id, start, now, "계수 변경");
   };
 
   return (
@@ -963,8 +959,8 @@ function ParamRow({
           max={p.max}
           step={p.step}
           value={p.value}
-          aria-label={tr(`계수 ${p.name}`, `Parameter ${p.name}`)}
-          title={tr("꾹 누르고 있으면 범위가 −100 ~ 100까지 넓어져요", "Press and hold to widen the range to −100 … 100")}
+          aria-label={`계수 ${p.name}`}
+          title="꾹 누르고 있으면 범위가 −100 ~ 100까지 넓어져요"
           style={{ width: "100%", accentColor: theme.color.accent, touchAction: "pan-x" }}
           onPointerDown={(e) => {
             onBegin();
@@ -986,14 +982,14 @@ function ParamRow({
         />
         <span style={{ display: "flex", justifyContent: "space-between", marginTop: -2 }}>
           <span style={small}>{round2(p.min)}</span>
-          {growing && <span style={{ ...small, color: theme.color.accent }}>{tr("범위 넓히는 중…", "Widening range…")}</span>}
+          {growing && <span style={{ ...small, color: theme.color.accent }}>범위 넓히는 중…</span>}
           <span style={small}>{round2(p.max)}</span>
         </span>
       </div>
       <input
         type="text"
         inputMode="decimal"
-        aria-label={tr(`계수 ${p.name} 값 입력`, `Value of ${p.name}`)}
+        aria-label={`계수 ${p.name} 값 입력`}
         value={draft ?? String(round2(p.value))}
         onFocus={(e) => {
           setDraft(String(round2(p.value)));

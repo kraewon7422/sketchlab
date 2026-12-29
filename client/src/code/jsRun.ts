@@ -1,5 +1,5 @@
 import type { CodeOutput } from "@sketchlab/shared";
-import { Collector, formatValue, shareTopLevel, wtr } from "./output";
+import { Collector, formatValue, shareTopLevel } from "./output";
 
 /**
  * JavaScript 셀 실행 — 작업자(Web Worker) 안에서 부른다 (화면이 멈추지 않게, 오래 걸리면 통째로 끝낼 수 있게).
@@ -38,7 +38,7 @@ export async function runJs(code: string, stdin = ""): Promise<CodeOutput[]> {
     if (result && typeof (result as { then?: unknown }).then === "function") result = await result;
     if (result !== undefined) col.text(formatValue(result));
   } catch (e) {
-    col.text(e instanceof Error ? `${e.name}: ${e.message}` : wtr(`오류: ${formatValue(e)}`, `Error: ${formatValue(e)}`), true);
+    col.text(e instanceof Error ? `${e.name}: ${e.message}` : `오류: ${formatValue(e)}`, true);
   } finally {
     Object.assign(cons, saved);
   }

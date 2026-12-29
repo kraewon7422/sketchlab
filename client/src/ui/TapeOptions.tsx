@@ -1,6 +1,5 @@
-import { tr } from "../i18n";
 import { useState, type ReactElement } from "react";
-import { tapePatterns } from "../ink/tape";
+import { TAPE_PATTERNS } from "../ink/tape";
 import { tapeBackground, TapePatternDef } from "../render/TapeObject";
 import { penOpts, theme } from "../render/theme";
 import { penStore, usePen } from "../store/pen";
@@ -44,7 +43,7 @@ export function TapeOptions(): ReactElement {
 
   return (
     <div style={{ display: "grid", gap: theme.space[3] }}>
-      <strong style={{ fontSize: 14 }}>{tr("마스킹 테이프", "Masking tape")}</strong>
+      <strong style={{ fontSize: 14 }}>마스킹 테이프</strong>
 
       {/* 미리보기 — 자유롭게 그은 테이프 (실제 테이프와 같은 무늬) */}
       {(() => {
@@ -65,12 +64,12 @@ export function TapeOptions(): ReactElement {
 
       <label style={{ display: "grid", gap: 4, fontSize: 14 }}>
         <span style={{ display: "flex", justifyContent: "space-between" }}>
-          <span>{tr("폭", "Width")}</span>
+          <span>폭</span>
           <span style={{ color: theme.color.asymptote }}>{Math.round(width)}px</span>
         </span>
         <input
           type="range"
-          aria-label={tr("테이프 폭", "Tape width")}
+          aria-label="테이프 폭"
           min={min}
           max={max}
           step={1}
@@ -82,12 +81,12 @@ export function TapeOptions(): ReactElement {
 
       <label style={{ display: "flex", alignItems: "center", gap: theme.space[2], fontSize: 13 }}>
         <input type="checkbox" checked={straight} onChange={(e) => penStore.getState().set({ straightTape: e.target.checked })} style={{ width: 18, height: 18, accentColor: theme.color.accent }} />
-        {tr("직선 자동 보정 (곧게 그으면 곧은 테이프로)", "Auto-straighten (a straight swipe lays straight tape)")}
+        직선 자동 보정 (곧게 그으면 곧은 테이프로)
       </label>
 
       <div style={{ display: "flex", gap: 4, padding: 3, borderRadius: 999, background: "#F3F4F6" }}>
-        {tabBtn("color", tr("색상", "Color"))}
-        {tabBtn("pattern", tr("패턴", "Pattern"))}
+        {tabBtn("color", "색상")}
+        {tabBtn("pattern", "패턴")}
       </div>
 
       {tab === "color" ? (
@@ -114,7 +113,7 @@ export function TapeOptions(): ReactElement {
         </>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6 }}>
-          {tapePatterns().map(([k, label]) => {
+          {TAPE_PATTERNS.map(([k, label]) => {
             const on = pattern === k;
             return (
               <button
@@ -158,11 +157,10 @@ export function TapeOptions(): ReactElement {
           cursor: tapeIds ? "pointer" : "default",
         }}
       >
-        {tr("이 쪽의 테이프 모두 지우기", "Remove all tape on this page")}
-        {tapeIds ? ` (${tapeIds.split(",").length})` : ""}
+        이 쪽의 테이프 모두 지우기{tapeIds ? ` (${tapeIds.split(",").length})` : ""}
       </button>
       <span style={{ fontSize: 12, color: theme.color.asymptote, marginTop: -theme.space[2] }}>
-        {tr("펜처럼 그어 붙이기 · 톡 = 벗기기/붙이기 · 지우개로 문지르면 떼어져요 · 옮기려면 올가미 · 모두 지우기도 되돌릴 수 있어요", "Draw it on like a pen · Tap to peel or stick · Rub with the eraser to remove · Use the lasso to move · Remove all can be undone")}
+        펜처럼 그어 붙이기 · 톡 = 벗기기/붙이기 · 지우개로 문지르면 떼어져요 · 옮기려면 올가미 · 모두 지우기도 되돌릴 수 있어요
       </span>
     </div>
   );

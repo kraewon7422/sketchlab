@@ -1,4 +1,3 @@
-import { tr } from "../i18n";
 import {
   Bold,
   Italic,
@@ -19,10 +18,6 @@ import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { theme } from "../render/theme";
 import { useTextEdit } from "../store/textEdit";
 import { activeFormats, onFormatChange, run, setColor, setFontFamily, setFontSize, setHighlight, toggleChecklist, type Cmd } from "./richText";
-
-/** 글씨체 이름 (theme의 이름은 한국어) */
-const FONT_EN: Record<string, string> = { gothic: "Sans", myeongjo: "Serif", pen: "Handwriting", mono: "Mono" };
-const fontName = (f: { key: string; label: string }): string => tr(f.label, FONT_EN[f.key] ?? f.label);
 
 /**
  * 글 상자 서식 패널 — 삼성노트의 텍스트 패널처럼.
@@ -113,16 +108,16 @@ export function TextPanel(): ReactElement {
 
   return (
     <div style={{ display: "grid", gap: theme.space[2] }}>
-      <strong style={{ fontSize: 14 }}>{tr("글 상자", "Text box")}</strong>
-      {!editing && <p style={{ margin: 0, fontSize: 13, color: theme.color.asymptote, lineHeight: 1.6 }}>{tr("페이지를 누르면 글 상자가 생겨요. 이미 있는 글 상자를 누르면 고칠 수 있어요.", "Tap the page to add a text box. Tap an existing one to edit it.")}</p>}
+      <strong style={{ fontSize: 14 }}>글 상자</strong>
+      {!editing && <p style={{ margin: 0, fontSize: 13, color: theme.color.asymptote, lineHeight: 1.6 }}>페이지를 누르면 글 상자가 생겨요. 이미 있는 글 상자를 누르면 고칠 수 있어요.</p>}
 
-      {section(tr("글씨체", "Font"))}
+      {section("글씨체")}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6 }}>
         {theme.textFonts.map((f) => (
           <button
             key={f.key}
             type="button"
-            aria-label={tr(`글씨체 ${f.label}`, `Font: ${fontName(f)}`)}
+            aria-label={`글씨체 ${f.label}`}
             aria-pressed={font === f.key}
             onPointerDown={keep}
             onMouseDown={keep}
@@ -145,59 +140,59 @@ export function TextPanel(): ReactElement {
             }}
           >
             <span style={{ fontFamily: f.css, fontSize: f.key === "pen" ? 22 : 17, lineHeight: 1.2 }}>가 Aa</span>
-            <span style={{ fontSize: 11 }}>{fontName(f)}</span>
+            <span style={{ fontSize: 11 }}>{f.label}</span>
           </button>
         ))}
       </div>
 
-      {section(tr("글자 크기", "Text size"))}
+      {section("글자 크기")}
       <div style={{ display: "flex", alignItems: "center", gap: theme.space[2] }}>
-        {icon(tr("작게", "Smaller"), <Minus size={18} />, () => changeSize(-1))}
+        {icon("작게", <Minus size={18} />, () => changeSize(-1))}
         <span style={{ minWidth: 44, textAlign: "center", fontSize: 15 }}>{size}px</span>
-        {icon(tr("크게", "Larger"), <Plus size={18} />, () => changeSize(1))}
+        {icon("크게", <Plus size={18} />, () => changeSize(1))}
       </div>
 
       <div style={{ display: "flex", gap: 2 }}>
-        {icon(tr("굵게", "Bold"), <Bold size={18} />, cmd("bold"), fmt.bold)}
-        {icon(tr("기울임", "Italic"), <Italic size={18} />, cmd("italic"), fmt.italic)}
-        {icon(tr("밑줄", "Underline"), <Underline size={18} />, cmd("underline"), fmt.underline)}
-        {icon(tr("취소선", "Strikethrough"), <Strikethrough size={18} />, cmd("strikeThrough"), fmt.strikeThrough)}
+        {icon("굵게", <Bold size={18} />, cmd("bold"), fmt.bold)}
+        {icon("기울임", <Italic size={18} />, cmd("italic"), fmt.italic)}
+        {icon("밑줄", <Underline size={18} />, cmd("underline"), fmt.underline)}
+        {icon("취소선", <Strikethrough size={18} />, cmd("strikeThrough"), fmt.strikeThrough)}
       </div>
 
-      {section(tr("글자 색", "Text color"))}
+      {section("글자 색")}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(8, 26px)", gap: 8 }}>
-        {TEXT_COLORS.map((c) => dot(c, tr(`글자 색 ${c}`, `Text color ${c}`), () => setColor(c)))}
+        {TEXT_COLORS.map((c) => dot(c, `글자 색 ${c}`, () => setColor(c)))}
       </div>
       <label style={{ display: "flex", alignItems: "center", gap: theme.space[2], fontSize: 13 }}>
-        {tr("직접 고르기", "Custom")}
+        직접 고르기
         <input
           type="color"
-          aria-label={tr("글자 색 직접 고르기", "Custom text color")}
+          aria-label="글자 색 직접 고르기"
           disabled={!editing}
           onChange={(e) => setColor(e.target.value)}
           style={{ width: 40, height: 28, padding: 0, border: "none", background: "transparent" }}
         />
       </label>
 
-      {section(tr("형광 (글자 배경)", "Highlight (text background)"))}
+      {section("형광 (글자 배경)")}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-        {HIGHLIGHTS.map((c) => dot(c, c === "transparent" ? tr("형광 없애기", "No highlight") : tr(`형광 ${c}`, `Highlight ${c}`), () => setHighlight(c), true))}
+        {HIGHLIGHTS.map((c) => dot(c, c === "transparent" ? "형광 없애기" : `형광 ${c}`, () => setHighlight(c), true))}
       </div>
 
-      {section(tr("목록", "Lists"))}
+      {section("목록")}
       <div style={{ display: "flex", gap: 2 }}>
-        {icon(tr("체크 목록", "Checklist"), <ListChecks size={18} />, toggleChecklist)}
-        {icon(tr("글머리 목록", "Bulleted list"), <List size={18} />, cmd("insertUnorderedList"))}
-        {icon(tr("번호 목록", "Numbered list"), <ListOrdered size={18} />, cmd("insertOrderedList"))}
+        {icon("체크 목록", <ListChecks size={18} />, toggleChecklist)}
+        {icon("글머리 목록", <List size={18} />, cmd("insertUnorderedList"))}
+        {icon("번호 목록", <ListOrdered size={18} />, cmd("insertOrderedList"))}
       </div>
 
-      {section(tr("정렬", "Alignment"))}
+      {section("정렬")}
       <div style={{ display: "flex", gap: 2 }}>
-        {icon(tr("왼쪽 정렬", "Align left"), <TextAlignStart size={18} />, cmd("justifyLeft"))}
-        {icon(tr("가운데 정렬", "Center"), <TextAlignCenter size={18} />, cmd("justifyCenter"))}
-        {icon(tr("오른쪽 정렬", "Align right"), <TextAlignEnd size={18} />, cmd("justifyRight"))}
-        {icon(tr("들여쓰기", "Indent"), <ListIndentIncrease size={18} />, cmd("indent"))}
-        {icon(tr("내어쓰기", "Outdent"), <ListIndentDecrease size={18} />, cmd("outdent"))}
+        {icon("왼쪽 정렬", <TextAlignStart size={18} />, cmd("justifyLeft"))}
+        {icon("가운데 정렬", <TextAlignCenter size={18} />, cmd("justifyCenter"))}
+        {icon("오른쪽 정렬", <TextAlignEnd size={18} />, cmd("justifyRight"))}
+        {icon("들여쓰기", <ListIndentIncrease size={18} />, cmd("indent"))}
+        {icon("내어쓰기", <ListIndentDecrease size={18} />, cmd("outdent"))}
       </div>
     </div>
   );

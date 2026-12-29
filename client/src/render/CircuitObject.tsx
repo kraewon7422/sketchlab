@@ -32,7 +32,6 @@ import { viewportStore } from "../store/viewport";
 import { btn, onBtn } from "./figureKit";
 import { isFresh } from "./Shape2DView";
 import { theme } from "./theme";
-import { tr } from "../i18n";
 
 /**
  * 회로도 — 부품을 끌어 옮기고, 단자(작은 원)에서 다른 단자로 끌어 전선을 잇는다.
@@ -44,29 +43,28 @@ import { tr } from "../i18n";
 
 type CircuitIR = Extract<SceneIR, { kind: "circuit" }>;
 
-/** 부품 이름 — 언어에 따라 (부를 때마다 만든다) */
-const names = (): Record<PartType, string> => ({
-  battery: tr("전지", "Battery"),
-  ac: tr("교류 전원", "AC source"),
-  switch: tr("스위치", "Switch"),
-  resistor: tr("저항", "Resistor"),
-  rheostat: tr("가변저항", "Rheostat"),
-  capacitor: tr("축전기", "Capacitor"),
-  inductor: tr("코일", "Inductor"),
-  bulb: tr("전구", "Bulb"),
-  ammeter: tr("전류계", "Ammeter"),
-  voltmeter: tr("전압계", "Voltmeter"),
-  diode: tr("다이오드", "Diode"),
+const NAMES: Record<PartType, string> = {
+  battery: "전지",
+  ac: "교류 전원",
+  switch: "스위치",
+  resistor: "저항",
+  rheostat: "가변저항",
+  capacitor: "축전기",
+  inductor: "코일",
+  bulb: "전구",
+  ammeter: "전류계",
+  voltmeter: "전압계",
+  diode: "다이오드",
   led: "LED",
-  zener: tr("제너 다이오드", "Zener diode"),
-  npn: tr("NPN 트랜지스터", "NPN transistor"),
-  pnp: tr("PNP 트랜지스터", "PNP transistor"),
-  fuse: tr("퓨즈", "Fuse"),
-  motor: tr("모터", "Motor"),
-  ground: tr("접지", "Ground"),
-  node: tr("마디", "Node"),
-  in: tr("입력", "Input"),
-  out: tr("출력", "Output"),
+  zener: "제너 다이오드",
+  npn: "NPN 트랜지스터",
+  pnp: "PNP 트랜지스터",
+  fuse: "퓨즈",
+  motor: "모터",
+  ground: "접지",
+  node: "마디",
+  in: "입력",
+  out: "출력",
   and: "AND",
   or: "OR",
   not: "NOT",
@@ -74,11 +72,9 @@ const names = (): Record<PartType, string> => ({
   nor: "NOR",
   xor: "XOR",
   xnor: "XNOR",
-  dff: tr("D 플립플롭", "D flip-flop"),
-  clock: tr("클록", "Clock"),
-});
-/** 문장 속 부품 이름 — "Battery" → "battery", NPN·LED·AND는 그대로 */
-const lowerName = (n: string) => (/^[A-Z][a-z]/.test(n) ? n[0]!.toLowerCase() + n.slice(1) : n);
+  dff: "D 플립플롭",
+  clock: "클록",
+};
 
 /** 값 −/+ 로 고르는 단계 */
 const STEPS: Partial<Record<PartType, number[]>> = {
@@ -97,7 +93,7 @@ const STEPS: Partial<Record<PartType, number[]>> = {
 };
 /** LED 색 */
 const LED_HEX: Record<LedColor, string> = { red: "#FF3B30", yellow: "#FFC400", green: "#22C55E", blue: "#2F7BFF", white: "#9EC5FF" };
-const ledName = (): Record<LedColor, string> => ({ red: tr("빨강", "Red"), yellow: tr("노랑", "Yellow"), green: tr("초록", "Green"), blue: tr("파랑", "Blue"), white: tr("흰색", "White") });
+const LED_NAME: Record<LedColor, string> = { red: "빨강", yellow: "노랑", green: "초록", blue: "파랑", white: "흰색" };
 const FREQS = [0.2, 0.5, 1, 2, 5];
 /** 부품 크기 단계 */
 const PART_SIZES = [0.5, 0.75, 1, 1.5, 2];
@@ -322,7 +318,7 @@ function CircuitBox({ item, ir, interactive }: { item: ObjectItem; ir: CircuitIR
     if (d.kind === "wireMove") {
       // 전선 옮기기: 놓은 격자 점을 지나게
       const w = data.wires[d.idx];
-      if (w) commit({ ...data, wires: data.wires.map((x, i) => (i === d.idx ? { ...x, via: [d.gx, d.gy] as [number, number] } : x)) }, tr("전선 옮기기", "Move wire"));
+      if (w) commit({ ...data, wires: data.wires.map((x, i) => (i === d.idx ? { ...x, via: [d.gx, d.gy] as [number, number] } : x)) }, "전선 옮기기");
       setSel({ wire: d.idx });
       return;
     }
@@ -330,13 +326,13 @@ function CircuitBox({ item, ir, interactive }: { item: ObjectItem; ir: CircuitIR
       const p = data.parts.find((q) => q.id === d.id);
       if (!p) return;
       if (d.moved) {
-        if (p.x !== d.gx || p.y !== d.gy) patchPart(p.id, { x: d.gx, y: d.gy }, tr(`${names()[p.type]} 옮기기`, `Move ${lowerName(names()[p.type])}`));
+        if (p.x !== d.gx || p.y !== d.gy) patchPart(p.id, { x: d.gx, y: d.gy }, `${NAMES[p.type]} 옮기기`);
         setSel({ part: p.id });
         return;
       }
       // 톡: 스위치·입력은 켜고 끄기, 나머지는 고르기
       if (p.type === "switch" || p.type === "in") {
-        patchPart(p.id, { on: !p.on }, p.type === "switch" ? tr("스위치", "Toggle switch") : tr("입력 바꾸기", "Toggle input"));
+        patchPart(p.id, { on: !p.on }, p.type === "switch" ? "스위치" : "입력 바꾸기");
         setSel({ part: p.id });
       } else setSel((s) => (s?.part === p.id ? null : { part: p.id }));
       return;
@@ -344,7 +340,7 @@ function CircuitBox({ item, ir, interactive }: { item: ObjectItem; ir: CircuitIR
     if (d.kind === "wire") {
       const to = nearestTerm(g.gx, g.gy, d.from);
       if (to) {
-        if (!data.wires.some((w) => (w.a === d.from && w.b === to) || (w.a === to && w.b === d.from))) commit({ ...data, wires: [...data.wires, { a: d.from, b: to }] }, tr("전선 잇기", "Connect wire"));
+        if (!data.wires.some((w) => (w.a === d.from && w.b === to) || (w.a === to && w.b === d.from))) commit({ ...data, wires: [...data.wires, { a: d.from, b: to }] }, "전선 잇기");
         return;
       }
       // 빈 칸 → 그 자리에 마디를 만들고 잇는다 (단자에서 조금이라도 끌었을 때만)
@@ -355,7 +351,7 @@ function CircuitBox({ item, ir, interactive }: { item: ObjectItem; ir: CircuitIR
       const ft = fp ? terminals(fp)[Number(fk)] : undefined;
       if (ft && (ft[0] !== gx || ft[1] !== gy)) {
         const id = newId(data, "node");
-        commit({ ...data, parts: [...data.parts, { id, type: "node", x: gx, y: gy }], wires: [...data.wires, { a: d.from, b: `${id}:0` }] }, tr("전선 잇기", "Connect wire"));
+        commit({ ...data, parts: [...data.parts, { id, type: "node", x: gx, y: gy }], wires: [...data.wires, { a: d.from, b: `${id}:0` }] }, "전선 잇기");
       }
       return;
     }
@@ -395,18 +391,18 @@ function CircuitBox({ item, ir, interactive }: { item: ObjectItem; ir: CircuitIR
     const scale = cs * (w + 1);
     const grow = cs * (h - data.h);
     const b = item.bbox;
-    sessionStore.getState().resizeObject(item.id, { ...now, data: { ...now.data, w, h } }, scale, { minX: b.minX, minY: b.minY, maxX: b.minX + scale, maxY: b.maxY + grow }, dw + dh > 0 ? tr("판 넓히기", "Enlarge board") : tr("판 줄이기", "Shrink board"));
+    sessionStore.getState().resizeObject(item.id, { ...now, data: { ...now.data, w, h } }, scale, { minX: b.minX, minY: b.minY, maxX: b.minX + scale, maxY: b.maxY + grow }, dw + dh > 0 ? "판 넓히기" : "판 줄이기");
   };
 
   const removePart = (id: string) => {
-    commit({ ...data, parts: data.parts.filter((p) => p.id !== id), wires: data.wires.filter((w) => !w.a.startsWith(`${id}:`) && !w.b.startsWith(`${id}:`)) }, tr("부품 지우기", "Delete part"));
+    commit({ ...data, parts: data.parts.filter((p) => p.id !== id), wires: data.wires.filter((w) => !w.a.startsWith(`${id}:`) && !w.b.startsWith(`${id}:`)) }, "부품 지우기");
     setSel(null);
   };
   const addPart = (type: PartType) => {
     const id = newId(data, type);
     const spot = freeCell(data, type);
     const part: Part = { id, type, x: spot[0], y: spot[1], ...(DEFAULTS[type] !== undefined ? { value: DEFAULTS[type] } : {}), ...(type === "rheostat" ? { pos: 0.5 } : {}), ...(type === "ac" || type === "clock" ? { freq: 1 } : {}), ...(type === "led" ? { color: "red" as const } : {}), ...(type === "in" || type === "out" ? { label: nextLabel(data, type) } : {}) };
-    commit({ ...data, parts: [...data.parts, part] }, tr(`${names()[type]} 더하기`, `Add ${lowerName(names()[type])}`));
+    commit({ ...data, parts: [...data.parts, part] }, `${NAMES[type]} 더하기`);
     setSel({ part: id });
   };
 
@@ -542,7 +538,7 @@ function CircuitBox({ item, ir, interactive }: { item: ObjectItem; ir: CircuitIR
 
       {/* 설명 줄 */}
       <div style={{ textAlign: "center", fontSize: 12.5, color: theme.color.asymptote, marginTop: 4, wordBreak: "keep-all", lineHeight: 1.5 }}>
-        {electric ? <ElectricSummary data={data} r={r} selPart={selPart} /> : tr("1인 전선은 빨갛게 — 입력을 톡 해 0·1을 바꿔 보세요", "Wires at 1 turn red — tap an input to flip it between 0 and 1")}
+        {electric ? <ElectricSummary data={data} r={r} selPart={selPart} /> : "1인 전선은 빨갛게 — 입력을 톡 해 0·1을 바꿔 보세요"}
       </div>
 
       {interactive && (
@@ -550,19 +546,19 @@ function CircuitBox({ item, ir, interactive }: { item: ObjectItem; ir: CircuitIR
           {/* 고른 것 */}
           {selPart && (
             <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 6 }}>
-              <b style={{ fontSize: 13, color: theme.color.ink }}>{selPart.label ?? names()[selPart.type]}</b>
+              <b style={{ fontSize: 13, color: theme.color.ink }}>{selPart.label ?? NAMES[selPart.type]}</b>
               {STEPS[selPart.type] && (
                 <ValueStep
                   value={selPart.value ?? DEFAULTS[selPart.type] ?? 1}
                   steps={STEPS[selPart.type] as number[]}
                   show={valueText(selPart)}
-                  onChange={(v) => patchPart(selPart.id, { value: v }, tr(`${names()[selPart.type]} 값`, `${names()[selPart.type]} value`))}
+                  onChange={(v) => patchPart(selPart.id, { value: v }, `${NAMES[selPart.type]} 값`)}
                 />
               )}
-              {(selPart.type === "ac" || selPart.type === "clock") && <ValueStep value={selPart.freq ?? 1} steps={FREQS} show={`${selPart.freq ?? 1} Hz`} onChange={(v) => patchPart(selPart.id, { freq: v }, tr("주파수", "Frequency"))} />}
+              {(selPart.type === "ac" || selPart.type === "clock") && <ValueStep value={selPart.freq ?? 1} steps={FREQS} show={`${selPart.freq ?? 1} Hz`} onChange={(v) => patchPart(selPart.id, { freq: v }, "주파수")} />}
               {selPart.type === "led" &&
                 (Object.keys(LED_HEX) as LedColor[]).map((c) => (
-                  <button key={c} type="button" aria-label={`${ledName()[c]} LED`} title={tr(`${ledName()[c]} · 문턱 ${LED_VF[c]} V`, `${ledName()[c]} · threshold ${LED_VF[c]} V`)} onClick={() => patchPart(selPart.id, { color: c }, tr("LED 색", "LED color"))} style={{ ...btn, padding: 0, width: 26, minWidth: 26, display: "inline-grid", placeItems: "center", outline: (selPart.color ?? "red") === c ? `2px solid ${theme.color.accent}` : undefined }}>
+                  <button key={c} type="button" aria-label={`${LED_NAME[c]} LED`} title={`${LED_NAME[c]} · 문턱 ${LED_VF[c]} V`} onClick={() => patchPart(selPart.id, { color: c }, "LED 색")} style={{ ...btn, padding: 0, width: 26, minWidth: 26, display: "inline-grid", placeItems: "center", outline: (selPart.color ?? "red") === c ? `2px solid ${theme.color.accent}` : undefined }}>
                     <span style={{ width: 14, height: 14, borderRadius: 7, background: LED_HEX[c], border: "1px solid #0002" }} />
                   </button>
                 ))}
@@ -575,33 +571,33 @@ function CircuitBox({ item, ir, interactive }: { item: ObjectItem; ir: CircuitIR
                     setReading(null);
                   }}
                 >
-                  {tr("새것으로 갈기", "Replace")}
+                  새것으로 갈기
                 </button>
               )}
               {(selPart.type === "switch" || selPart.type === "in") && (
-                <button type="button" style={selPart.on ? onBtn : btn} onClick={() => patchPart(selPart.id, { on: !selPart.on }, selPart.type === "switch" ? tr("스위치", "Toggle switch") : tr("입력 바꾸기", "Toggle input"))}>
-                  {selPart.type === "switch" ? (selPart.on ? tr("닫힘 (켜짐)", "Closed (on)") : tr("열림 (꺼짐)", "Open (off)")) : selPart.on ? "1" : "0"}
+                <button type="button" style={selPart.on ? onBtn : btn} onClick={() => patchPart(selPart.id, { on: !selPart.on }, selPart.type === "switch" ? "스위치" : "입력 바꾸기")}>
+                  {selPart.type === "switch" ? (selPart.on ? "닫힘 (켜짐)" : "열림 (꺼짐)") : selPart.on ? "1" : "0"}
                 </button>
               )}
               {selPart.type !== "node" && (
-                <ValueStep value={selPart.size ?? 1} steps={PART_SIZES} show={tr(`크기 ${Math.round((selPart.size ?? 1) * 100)}%`, `Size ${Math.round((selPart.size ?? 1) * 100)}%`)} onChange={(v) => patchPart(selPart.id, { size: v }, tr("부품 크기", "Part size"))} />
+                <ValueStep value={selPart.size ?? 1} steps={PART_SIZES} show={`크기 ${Math.round((selPart.size ?? 1) * 100)}%`} onChange={(v) => patchPart(selPart.id, { size: v }, "부품 크기")} />
               )}
               {selPart.type !== "node" && (
-                <button type="button" style={btn} onClick={() => patchPart(selPart.id, { rot: ((selPart.rot ?? 0) + 1) % 4 }, tr("돌리기", "Rotate"))}>
-                  ↻ {tr("돌리기", "Rotate")}
+                <button type="button" style={btn} onClick={() => patchPart(selPart.id, { rot: ((selPart.rot ?? 0) + 1) % 4 }, "돌리기")}>
+                  ↻ 돌리기
                 </button>
               )}
               <button type="button" style={btn} onClick={() => removePart(selPart.id)}>
-                {tr("지우기", "Delete")}
+                지우기
               </button>
             </div>
           )}
           {selPart?.type === "rheostat" && (
             <label style={{ display: "grid", gridTemplateColumns: "auto 1fr auto", gap: 8, alignItems: "center", fontSize: 12.5, color: theme.color.ink }}>
-              {tr("미끄럼", "Slider")}
+              미끄럼
               <input
                 type="range"
-                aria-label={tr("가변저항 미끄럼 위치", "Rheostat slider position")}
+                aria-label="가변저항 미끄럼 위치"
                 min={0}
                 max={1}
                 step={0.01}
@@ -610,8 +606,8 @@ function CircuitBox({ item, ir, interactive }: { item: ObjectItem; ir: CircuitIR
                   const now = current(item);
                   if (now) sessionStore.getState().previewObjectIR(item.id, { ...now, data: { ...now.data, parts: now.data.parts.map((q) => (q.id === selPart.id ? { ...q, pos: Number(e.target.value) } : q)) } });
                 }}
-                onPointerUp={(e) => patchPart(selPart.id, { pos: Number(e.currentTarget.value) }, tr("가변저항", "Rheostat"))}
-                onKeyUp={(e) => patchPart(selPart.id, { pos: Number(e.currentTarget.value) }, tr("가변저항", "Rheostat"))}
+                onPointerUp={(e) => patchPart(selPart.id, { pos: Number(e.currentTarget.value) }, "가변저항")}
+                onKeyUp={(e) => patchPart(selPart.id, { pos: Number(e.currentTarget.value) }, "가변저항")}
                 style={{ width: "100%", accentColor: theme.color.accent, touchAction: "pan-x" }}
               />
               <span style={{ fontVariantNumeric: "tabular-nums" }}>{Math.round((selPart.pos ?? 0.5) * 100)}%</span>
@@ -623,29 +619,29 @@ function CircuitBox({ item, ir, interactive }: { item: ObjectItem; ir: CircuitIR
                 type="button"
                 style={btn}
                 onClick={() => {
-                  commit({ ...data, wires: data.wires.filter((_, k) => k !== sel?.wire) }, tr("전선 지우기", "Delete wire"));
+                  commit({ ...data, wires: data.wires.filter((_, k) => k !== sel?.wire) }, "전선 지우기");
                   setSel(null);
                 }}
               >
-                {tr("전선 지우기", "Delete wire")}
+                전선 지우기
               </button>
               {selWire.via && (
                 <button
                   type="button"
                   style={btn}
-                  onClick={() => commit({ ...data, wires: data.wires.map((w, k) => (k === sel?.wire ? { a: w.a, b: w.b } : w)) }, tr("전선 곧게", "Straighten wire"))}
+                  onClick={() => commit({ ...data, wires: data.wires.map((w, k) => (k === sel?.wire ? { a: w.a, b: w.b } : w)) }, "전선 곧게")}
                 >
-                  {tr("전선 곧게", "Straighten wire")}
+                  전선 곧게
                 </button>
               )}
-              <span style={{ fontSize: 12, color: theme.color.asymptote, alignSelf: "center" }}>{tr("전선을 끌면 옮겨져요", "Drag a wire to move it")}</span>
+              <span style={{ fontSize: 12, color: theme.color.asymptote, alignSelf: "center" }}>전선을 끌면 옮겨져요</span>
             </div>
           )}
           {/* 부품 더하기 */}
           <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 5 }}>
             {(electric ? ELECTRIC_PARTS : LOGIC_PARTS).map((t) => (
               <button key={t} type="button" style={{ ...btn, fontSize: 12, padding: "2px 8px" }} onClick={() => addPart(t)}>
-                + {names()[t]}
+                + {NAMES[t]}
               </button>
             ))}
           </div>
@@ -653,60 +649,60 @@ function CircuitBox({ item, ir, interactive }: { item: ObjectItem; ir: CircuitIR
             {electric && (
               <>
                 <button type="button" style={btn} onClick={() => setRunning((v) => !v)}>
-                  {running ? <Pause size={14} /> : <Play size={14} />} {running ? tr("멈춤", "Pause") : tr("흐르게", "Run")}
+                  {running ? <Pause size={14} /> : <Play size={14} />} {running ? "멈춤" : "흐르게"}
                 </button>
                 {dynamic && (
                   <button type="button" style={btn} onClick={resetSim}>
-                    <RotateCcw size={14} /> {tr("처음부터 (방전)", "Reset (discharge)")}
+                    <RotateCcw size={14} /> 처음부터 (방전)
                   </button>
                 )}
               </>
             )}
-            <button type="button" style={btn} onClick={() => zoomDiagram(1 / 1.2)} aria-label={tr("회로도 작게", "Zoom out")}>
-              {tr("회로도 작게", "Zoom out")}
+            <button type="button" style={btn} onClick={() => zoomDiagram(1 / 1.2)} aria-label="회로도 작게">
+              회로도 작게
             </button>
-            <button type="button" style={btn} onClick={() => zoomDiagram(1.2)} aria-label={tr("회로도 크게", "Zoom in")}>
-              {tr("회로도 크게", "Zoom in")}
+            <button type="button" style={btn} onClick={() => zoomDiagram(1.2)} aria-label="회로도 크게">
+              회로도 크게
             </button>
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 6, fontSize: 12.5, color: theme.color.ink }}>
-            {tr("판 크기", "Board size")}
+            판 크기
             <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-              {tr("가로", "W")}
-              <button type="button" style={{ ...btn, padding: 0, opacity: canShrinkW ? 1 : 0.4 }} disabled={!canShrinkW} onClick={() => resizeBoard(-2, 0)} aria-label={tr("판 가로 줄이기", "Narrow the board")}>
+              가로
+              <button type="button" style={{ ...btn, padding: 0, opacity: canShrinkW ? 1 : 0.4 }} disabled={!canShrinkW} onClick={() => resizeBoard(-2, 0)} aria-label="판 가로 줄이기">
                 −
               </button>
               <b style={{ fontVariantNumeric: "tabular-nums", minWidth: 18, textAlign: "center" }}>{data.w}</b>
-              <button type="button" style={{ ...btn, padding: 0, opacity: data.w >= 78 ? 0.4 : 1 }} disabled={data.w >= 78} onClick={() => resizeBoard(2, 0)} aria-label={tr("판 가로 넓히기", "Widen the board")}>
+              <button type="button" style={{ ...btn, padding: 0, opacity: data.w >= 78 ? 0.4 : 1 }} disabled={data.w >= 78} onClick={() => resizeBoard(2, 0)} aria-label="판 가로 넓히기">
                 +
               </button>
             </span>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-              {tr("세로", "H")}
-              <button type="button" style={{ ...btn, padding: 0, opacity: canShrinkH ? 1 : 0.4 }} disabled={!canShrinkH} onClick={() => resizeBoard(0, -2)} aria-label={tr("판 세로 줄이기", "Shorten the board")}>
+              세로
+              <button type="button" style={{ ...btn, padding: 0, opacity: canShrinkH ? 1 : 0.4 }} disabled={!canShrinkH} onClick={() => resizeBoard(0, -2)} aria-label="판 세로 줄이기">
                 −
               </button>
               <b style={{ fontVariantNumeric: "tabular-nums", minWidth: 18, textAlign: "center" }}>{data.h}</b>
-              <button type="button" style={{ ...btn, padding: 0, opacity: data.h >= 58 ? 0.4 : 1 }} disabled={data.h >= 58} onClick={() => resizeBoard(0, 2)} aria-label={tr("판 세로 넓히기", "Lengthen the board")}>
+              <button type="button" style={{ ...btn, padding: 0, opacity: data.h >= 58 ? 0.4 : 1 }} disabled={data.h >= 58} onClick={() => resizeBoard(0, 2)} aria-label="판 세로 넓히기">
                 +
               </button>
             </span>
-            <button type="button" style={{ ...btn, opacity: data.w >= 78 && data.h >= 58 ? 0.4 : 1 }} disabled={data.w >= 78 && data.h >= 58} onClick={() => resizeBoard(4, 4)} aria-label={tr("판 둘 다 넓히기", "Enlarge the board both ways")}>
-              + {tr("넓히기", "Enlarge")}
+            <button type="button" style={{ ...btn, opacity: data.w >= 78 && data.h >= 58 ? 0.4 : 1 }} disabled={data.w >= 78 && data.h >= 58} onClick={() => resizeBoard(4, 4)} aria-label="판 둘 다 넓히기">
+              + 넓히기
             </button>
             <button
               type="button"
               style={btn}
               onClick={() => {
-                commit({ ...data, parts: [], wires: [] }, tr("회로 비우기", "Clear circuit"));
+                commit({ ...data, parts: [], wires: [] }, "회로 비우기");
                 resetSim();
                 setSel(null);
               }}
             >
-              {tr("모두 지우기", "Clear all")}
+              모두 지우기
             </button>
           </div>
-          <div style={{ textAlign: "center", fontSize: 12, color: theme.color.asymptote, wordBreak: "keep-all" }}>{tr("부품은 끌어서 옮기고, 작은 원(단자)에서 다른 단자로 끌면 전선이 이어져요", "Drag parts to move them. Drag from a small circle (terminal) to another terminal to add a wire.")}</div>
+          <div style={{ textAlign: "center", fontSize: 12, color: theme.color.asymptote, wordBreak: "keep-all" }}>부품은 끌어서 옮기고, 작은 원(단자)에서 다른 단자로 끌면 전선이 이어져요</div>
         </div>
       )}
     </div>
@@ -1013,7 +1009,7 @@ function PartText({ p, X, Y, cs, reading, lv }: { p: Part; X: (g: number) => num
       return p.label ? side(p.label, theme.color.asymptote) : null;
     case "led": {
       // 빛 화살표 바깥쪽에
-      const s = p.label ?? `${ledName()[p.color ?? "red"]} LED`;
+      const s = p.label ?? `${LED_NAME[p.color ?? "red"]} LED`;
       return vertical ? text(cx + cs * 1.7, cy, s, "start", theme.color.asymptote) : text(cx, cy - cs * 1.8, s, "middle", theme.color.asymptote);
     }
     case "motor":
@@ -1065,7 +1061,7 @@ function PartText({ p, X, Y, cs, reading, lv }: { p: Part; X: (g: number) => num
     case "xor":
     case "xnor":
     case "not":
-      return text(cx + (p.type === "not" ? -cs * 0.3 : 0), cy + (vertical ? 0 : 0), names()[p.type], "middle", theme.color.asymptote, 600, fs * 0.72);
+      return text(cx + (p.type === "not" ? -cs * 0.3 : 0), cy + (vertical ? 0 : 0), NAMES[p.type], "middle", theme.color.asymptote, 600, fs * 0.72);
     case "dff": {
       if (vertical) return text(cx, cy, "D FF", "middle", theme.color.asymptote, 600, fs * 0.8);
       const f = fs * 0.78;
@@ -1091,11 +1087,11 @@ function ValueStep({ value, steps, show, onChange }: { value: number; steps: num
   });
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12.5, color: theme.color.ink }}>
-      <button type="button" aria-label={tr("값 줄이기", "Decrease value")} disabled={k <= 0} onClick={() => onChange(steps[k - 1] as number)} style={{ ...btn, padding: 0, opacity: k <= 0 ? 0.4 : 1 }}>
+      <button type="button" aria-label="값 줄이기" disabled={k <= 0} onClick={() => onChange(steps[k - 1] as number)} style={{ ...btn, padding: 0, opacity: k <= 0 ? 0.4 : 1 }}>
         −
       </button>
       <b style={{ minWidth: 52, textAlign: "center", fontVariantNumeric: "tabular-nums" }}>{show}</b>
-      <button type="button" aria-label={tr("값 늘리기", "Increase value")} disabled={k >= steps.length - 1} onClick={() => onChange(steps[k + 1] as number)} style={{ ...btn, padding: 0, opacity: k >= steps.length - 1 ? 0.4 : 1 }}>
+      <button type="button" aria-label="값 늘리기" disabled={k >= steps.length - 1} onClick={() => onChange(steps[k + 1] as number)} style={{ ...btn, padding: 0, opacity: k >= steps.length - 1 ? 0.4 : 1 }}>
         +
       </button>
     </span>
@@ -1105,14 +1101,13 @@ function ValueStep({ value, steps, show, onChange }: { value: number; steps: num
 function ElectricSummary({ data, r, selPart }: { data: CircuitData; r?: ElectricReading; selPart?: Part }): ReactElement {
   const b = (x: ReactNode) => <b style={{ color: theme.color.ink }}>{x}</b>;
   if (selPart && r && r.broken[selPart.id])
-    return <span style={{ color: "#C0392B" }}>{selPart.type === "fuse" ? tr(`퓨즈가 끊어졌어요 — ${valueText(selPart)}보다 큰 전류가 흘러서 회로를 지켰어요`, `The fuse blew — more than ${valueText(selPart)} flowed, so it protected the circuit`) : selPart.type === "led" ? tr("LED가 타 버렸어요 — 저항을 함께 이어 전류를 줄여 주세요 (보통 20 mA)", "The LED burned out — add a resistor in series to limit the current (about 20 mA)") : tr("다이오드가 타 버렸어요 — 전류가 너무 컸어요", "The diode burned out — the current was too high")}{tr(" · 새것으로 갈아 보세요", " · Try replacing it")}</span>;
+    return <span style={{ color: "#C0392B" }}>{selPart.type === "fuse" ? `퓨즈가 끊어졌어요 — ${valueText(selPart)}보다 큰 전류가 흘러서 회로를 지켰어요` : selPart.type === "led" ? "LED가 타 버렸어요 — 저항을 함께 이어 전류를 줄여 주세요 (보통 20 mA)" : "다이오드가 타 버렸어요 — 전류가 너무 컸어요"} · 새것으로 갈아 보세요</span>;
   if (selPart && r?.part[selPart.id] && (selPart.type === "npn" || selPart.type === "pnp")) {
     const pr = r.part[selPart.id] as { i: number; v: number };
     const m = r.mode[selPart.id] ?? 0;
     return (
       <span>
-        {tr("베이스 전류", "Base current")} {b(si(Math.abs(r.ib[selPart.id] ?? 0), "A"))} · {tr("컬렉터 전류", "Collector current")} {b(si(Math.abs(pr.i), "A"))} ·{" "}
-        {m === 0 ? tr("차단 — 베이스에 전류가 없어 꺼져 있어요", "Cutoff — no base current, so it is off") : m === 1 ? tr("활성 — 컬렉터 전류 = β × 베이스 전류 (증폭)", "Active — collector current = β × base current (amplifying)") : tr("포화 — 스위치처럼 완전히 켜졌어요", "Saturated — fully on, like a closed switch")}
+        베이스 전류 {b(si(Math.abs(r.ib[selPart.id] ?? 0), "A"))} · 컬렉터 전류 {b(si(Math.abs(pr.i), "A"))} · {m === 0 ? "차단 — 베이스에 전류가 없어 꺼져 있어요" : m === 1 ? `활성 — 컬렉터 전류 = β × 베이스 전류 (증폭)` : "포화 — 스위치처럼 완전히 켜졌어요"}
       </span>
     );
   }
@@ -1122,8 +1117,7 @@ function ElectricSummary({ data, r, selPart }: { data: CircuitData; r?: Electric
     const vf = selPart.type === "led" ? LED_VF[selPart.color ?? "red"] : 0.7;
     return (
       <span>
-        {tr("전압", "Voltage")} {b(si(Math.abs(pr.v), "V"))} · {tr("전류", "Current")} {b(si(Math.abs(pr.i), "A"))} ·{" "}
-        {m === 1 ? tr("켜짐 — 순방향 (삼각형 → 막대 쪽으로 흘러요)", "On — forward biased (flows from triangle to bar)") : m === 2 ? tr(`항복 — 거꾸로 걸린 전압을 ${valueText(selPart)}로 붙잡아요`, `Breakdown — holds the reverse voltage at ${valueText(selPart)}`) : tr(`꺼짐 — 역방향이거나 문턱 전압 ${vf} V보다 낮아요`, `Off — reverse biased or below the ${vf} V threshold`)}
+        전압 {b(si(Math.abs(pr.v), "V"))} · 전류 {b(si(Math.abs(pr.i), "A"))} · {m === 1 ? "켜짐 — 순방향 (삼각형 → 막대 쪽으로 흘러요)" : m === 2 ? `항복 — 거꾸로 걸린 전압을 ${valueText(selPart)}로 붙잡아요` : `꺼짐 — 역방향이거나 문턱 전압 ${vf} V보다 낮아요`}
       </span>
     );
   }
@@ -1131,11 +1125,11 @@ function ElectricSummary({ data, r, selPart }: { data: CircuitData; r?: Electric
     const pr = r.part[selPart.id] as { i: number; v: number; p: number };
     return (
       <span>
-        {selPart.label ?? names()[selPart.type]}: {tr("전압", "voltage")} <b style={{ color: theme.color.ink }}>{si(Math.abs(pr.v), "V")}</b> · {tr("전류", "current")} <b style={{ color: theme.color.ink }}>{si(Math.abs(pr.i), "A")}</b>
+        {selPart.label ?? NAMES[selPart.type]}: 전압 <b style={{ color: theme.color.ink }}>{si(Math.abs(pr.v), "V")}</b> · 전류 <b style={{ color: theme.color.ink }}>{si(Math.abs(pr.i), "A")}</b>
         {selPart.type !== "voltmeter" && selPart.type !== "ammeter" && selPart.type !== "switch" && (
           <>
             {" "}
-            · {tr("전력", "power")} <b style={{ color: theme.color.ink }}>{si(Math.abs(pr.p), "W")}</b>
+            · 전력 <b style={{ color: theme.color.ink }}>{si(Math.abs(pr.p), "W")}</b>
           </>
         )}
       </span>
@@ -1148,18 +1142,12 @@ function ElectricSummary({ data, r, selPart }: { data: CircuitData; r?: Electric
     const tau = (rs[0]?.value ?? 10) * (caps[0]?.value ?? 100) * 1e-6;
     return (
       <span>
-        {tr("시간 상수", "Time constant")} τ = RC = <b style={{ color: theme.color.ink }}>{tau < 1 ? `${(tau * 1000).toPrecision(3)} ms` : `${tau.toPrecision(3)} s`}</b>{" "}
-        {tr("— τ마다 남은 차이의 63 %가 채워져요 · 주황 점 = 전류 (+ → −)", "— each τ closes 63 % of the remaining gap · orange dots = current (+ → −)")}
+        시간 상수 τ = RC = <b style={{ color: theme.color.ink }}>{tau < 1 ? `${(tau * 1000).toPrecision(3)} ms` : `${tau.toPrecision(3)} s`}</b> — τ마다 남은 차이의 63 %가 채워져요 · 주황 점 = 전류 (+ → −)
       </span>
     );
   }
-  if (r && Object.keys(r.broken).length > 0) return <span style={{ color: "#C0392B" }}>{tr("탄 부품이 있어요 (빨간 ×) — 톡 해서 이유를 보고 새것으로 갈아 보세요", "A part burned out (red ×) — tap it to see why, then replace it")}</span>;
-  return (
-    <span>
-      {hasAc ? tr("교류: 전류의 방향이 계속 바뀌어요", "AC: the current keeps reversing") : tr("직류", "DC")}
-      {tr(" · 주황 점 = 전류의 방향 (+ → −) · 부품을 톡 하면 전압·전류", " · orange dots = current direction (+ → −) · tap a part for its voltage and current")}
-    </span>
-  );
+  if (r && Object.keys(r.broken).length > 0) return <span style={{ color: "#C0392B" }}>탄 부품이 있어요 (빨간 ×) — 톡 해서 이유를 보고 새것으로 갈아 보세요</span>;
+  return <span>{hasAc ? "교류: 전류의 방향이 계속 바뀌어요" : "직류"} · 주황 점 = 전류의 방향 (+ → −) · 부품을 톡 하면 전압·전류</span>;
 }
 
 /** 계기·교류 전원의 최근 6초 그래프 (값마다 따로 크기를 맞춘다) */
@@ -1184,10 +1172,10 @@ function Scope({ hist, meters, W }: { hist: Array<{ t: number; v: number[] }>; m
       <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "2px 12px", fontSize: 11.5, color: theme.color.asymptote, marginTop: 2 }}>
         {meters.map((m, k) => (
           <span key={m.id} style={{ color: m.type === "ac" ? ZERO : METER[k % METER.length] }}>
-            ━ {m.type === "ac" ? tr("전원 전압", "Source voltage") : `${m.label ?? names()[m.type]} ${m.type === "ammeter" ? tr("전류", "current") : tr("전압", "voltage")}`}
+            ━ {m.type === "ac" ? "전원 전압" : `${m.label ?? NAMES[m.type]} ${m.type === "ammeter" ? "전류" : "전압"}`}
           </span>
         ))}
-        <span>{tr("· 최근 6초", "· last 6 s")}</span>
+        <span>· 최근 6초</span>
       </div>
     </div>
   );
@@ -1195,15 +1183,11 @@ function Scope({ hist, meters, W }: { hist: Array<{ t: number; v: number[] }>; m
 
 function LogicTable({ data, table, oscillating }: { data: CircuitData; table: ReturnType<typeof truthTable>; oscillating: boolean }): ReactElement | null {
   const clock = data.parts.find((p) => p.type === "clock");
-  if (clock && !oscillating) return <div style={{ textAlign: "center", fontSize: 12.5, color: theme.color.ink, marginTop: 6, wordBreak: "keep-all" }}>{tr(`클록이 1초에 ${clock.freq ?? 1}번 0 → 1 → 0으로 바뀌어요 — 플립플롭의 CLK에 이으면 박자마다 값을 저장해요`, `The clock goes 0 → 1 → 0 ${clock.freq ?? 1} times a second — wire it to a flip-flop's CLK to store a value on each tick`)}</div>;
-  if (oscillating) return <div style={{ textAlign: "center", fontSize: 12.5, color: ONE, marginTop: 6 }}>{tr("값이 계속 바뀌어요 (발진) — 출력이 자기 입력으로 바로 돌아오는 고리가 있어요", "The values keep flipping (oscillation) — an output loops straight back into its own input")}</div>;
+  if (clock && !oscillating) return <div style={{ textAlign: "center", fontSize: 12.5, color: theme.color.ink, marginTop: 6, wordBreak: "keep-all" }}>클록이 1초에 {clock.freq ?? 1}번 0 → 1 → 0으로 바뀌어요 — 플립플롭의 CLK에 이으면 박자마다 값을 저장해요</div>;
+  if (oscillating) return <div style={{ textAlign: "center", fontSize: 12.5, color: ONE, marginTop: 6 }}>값이 계속 바뀌어요 (발진) — 출력이 자기 입력으로 바로 돌아오는 고리가 있어요</div>;
   if (!table) {
     if (!data.parts.some((p) => p.type === "in") || !data.parts.some((p) => p.type === "out")) return null;
-    return <div style={{ textAlign: "center", fontSize: 12.5, color: theme.color.ink, marginTop: 6, wordBreak: "keep-all" }}>
-        {tr("기억 회로 — 같은 입력이라도 ", "Memory circuit — the same inputs can give different outputs depending on the ")}
-        <b>{tr("그전 상태", "previous state")}</b>
-        {tr("에 따라 출력이 달라요 (입력을 떼도 값이 남아요)", " (the value stays even after the input is released)")}
-      </div>;
+    return <div style={{ textAlign: "center", fontSize: 12.5, color: theme.color.ink, marginTop: 6, wordBreak: "keep-all" }}>기억 회로 — 같은 입력이라도 <b>그전 상태</b>에 따라 출력이 달라요 (입력을 떼도 값이 남아요)</div>;
   }
   const ins = data.parts.filter((p) => p.type === "in").sort((a, b) => (a.label ?? a.id).localeCompare(b.label ?? b.id));
   const nowRow = ins.reduce((m, p) => m * 2 + (p.on ? 1 : 0), 0);
