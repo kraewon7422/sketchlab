@@ -6,15 +6,19 @@ import { Slider } from "../../../render/figureKit";
 import { ACCENT, bar, fitCanvas, fix, GRID, INK, mathText, MUTED, ORANGE, readout, sliders, uiText, useLoop } from "../engines/b-kit";
 import { barrierT, EU_EV, packetT, TU_S, Tunnel, wellStates } from "../engines/b-quantum";
 import { chip, controls, Stage, useStage, type SubProps } from "./b-quantum-kit";
+import { BoxView, DrawView, OscView, StepView } from "./b-quantum-schrod";
+import { selectPill } from "../ui";
 
 /**
  * 터널링 — 전자 파속이 사각 장벽에 부딪힌다 (시간 의존 슈뢰딩거 방정식, 분할 단계 FFT).
  *   E < V₀여도 일부가 장벽을 뚫고 지나간다. 측정한 투과율을 해석해 T(E)와 비교.
  * 속박 상태 — 유한 사각 우물의 에너지 준위와 고유 함수 (수치 대각화).
+ * 상자 · 조화 진동자 · 계단 · 직접 그리기 — b-quantum-schrod.tsx (크랭크–니콜슨).
  */
 
+export type TunnelView = "scatter" | "bound" | "box" | "sho" | "step" | "draw";
 export interface TunnelP {
-  view: "scatter" | "bound";
+  view: TunnelView;
   /** 전자 에너지 (eV) */
   E: number;
   /** 장벽 높이 (eV) */
@@ -24,25 +28,61 @@ export interface TunnelP {
   /** 우물 깊이 (eV) · 폭 (Å) */
   wV0: number;
   wa: number;
+  /** 상자: 폭 (Å) · 겹친 상태 (n = 1~5 비트) · 파속으로 시작 */
+  boxL: number;
+  boxMask: number;
+  boxPacket: boolean;
+  /** 조화 진동자: ħω (eV) · 처음 위치 (ℓ 단위) · 압축 상태 */
+  hw: number;
+  x0: number;
+  squeeze: boolean;
+  /** 계단: E · V₀ (eV) */
+  sE: number;
+  sV0: number;
+  /** 그리기: 전자 에너지 (eV) · 퍼텐셜 칸 (eV, 48개) */
+  dE: number;
+  dV: number[] | null;
 }
-export const TUNNEL0: TunnelP = { view: "scatter", E: 3, V0: 4, a: 3, wV0: 12, wa: 8 };
+export const TUNNEL0: TunnelP = { view: "scatter", E: 3, V0: 4, a: 3, wV0: 12, wa: 8, boxL: 10, boxMask: 3, boxPacket: false, hw: 0.5, x0: 2.5, squeeze: false, sE: 4, sV0: 3, dE: 3, dV: null };
 
 const LEVEL_COLORS = [ACCENT, ORANGE, "#059669", "#7C3AED", "#DB2777", "#0891B2", "#CA8A04", "#4B5563"];
 
 export default function Tunnelling(props: SubProps<TunnelP>): ReactElement {
-  return props.p.view === "scatter" ? <Scatter {...props} /> : <Bound {...props} />;
+  const chips = <ViewChips {...props} />;
+  switch (props.p.view) {
+    case "bound":
+      return <Bound {...props} />;
+    case "box":
+      return <BoxView {...props} viewChips={chips} />;
+    case "sho":
+      return <OscView {...props} viewChips={chips} />;
+    case "step":
+      return <StepView {...props} viewChips={chips} />;
+    case "draw":
+      return <DrawView {...props} viewChips={chips} />;
+    default:
+      return <Scatter {...props} />;
+  }
 }
 
+/** 보기 고르기 — 알약이 여섯이라 작은 선택 상자로 */
 function ViewChips({ p, set, interactive }: SubProps<TunnelP>) {
+  const names: Record<TunnelView, string> = {
+    scatter: tr("장벽 투과", "Barrier"),
+    bound: tr("유한 우물", "Finite well"),
+    box: tr("상자 속 입자", "Particle in a box"),
+    sho: tr("조화 진동자", "Harmonic oscillator"),
+    step: tr("계단 퍼텐셜", "Potential step"),
+    draw: tr("직접 그리기", "Draw your own"),
+  };
   return (
-    <>
-      <button type="button" style={chip(p.view === "scatter")} disabled={!interactive} onClick={() => set({ view: "scatter" }, true, tr("장벽 투과", "Barrier"))}>
-        {tr("장벽 투과", "Barrier")}
-      </button>
-      <button type="button" style={chip(p.view === "bound")} disabled={!interactive} onClick={() => set({ view: "bound" }, true, tr("속박 상태", "Bound states"))}>
-        {tr("속박 상태", "Bound states")}
-      </button>
-    </>
+    <select aria-label={tr("퍼텐셜", "Potential")} value={p.view} disabled={!interactive} onChange={(e) => set({ view: e.target.value as TunnelView }, true, names[e.target.value as TunnelView])} style={selectPill}>
+      {(Object.keys(names) as TunnelView[]).map((v) => (
+        <option key={v} value={v}>
+          {names[v]}
+        </option>
+      ))}
+    </select>
   );
 }
 

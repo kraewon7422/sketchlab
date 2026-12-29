@@ -24,7 +24,7 @@ const RAW_FIELDS: Array<{ key: FieldKey; ko: string; en: string }> = [
   { key: "physics", ko: "물리", en: "Physics" },
   { key: "chem", ko: "화학", en: "Chemistry" },
   { key: "computer", ko: "컴퓨터", en: "Computing" },
-  { key: "proofs", ko: "수학 정리", en: "Theorems" },
+  { key: "proofs", ko: "새 증명", en: "New proofs" },
 ];
 
 /**
@@ -194,6 +194,7 @@ const RAW: RawGroup[] = [
       ["열역학", "Thermodynamics", "열역학"],
       ["전자기", "Electromagnetism", "전자기"],
       ["광학", "Optics", "광학"],
+      ["파동", "Waves", "파동"],
       ["양자", "Quantum", "양자"],
       ["고체 물리", "Solid state", "고체 물리"],
     ],
@@ -305,7 +306,7 @@ const RAW: RawGroup[] = [
   // ── 새 증명 (최근 증명·해결된 문제)
   {
     field: "proofs",
-    title: ["최근 증명 (2023–2026)", "Recently proved (2023–2026)"],
+    title: ["최근 증명된 정리", "Recently proved"],
     examples: [
       ["리만 가설 (2026, Claude)", "Riemann hypothesis (2026, Claude)", "리만 가설"],
       ["카케야 추측 4차원 (2026)", "Kakeya conjecture, 4D (2026)", "카케야 4차원"],
@@ -313,18 +314,6 @@ const RAW: RawGroup[] = [
       ["소파 옮기기 문제 (2024)", "Moving sofa problem (2024)", "소파 문제"],
       ["BB(5) (2024)", "BB(5) (2024)", "bb5"],
       ["아인슈타인 타일 (2023)", "Einstein tile (2023)", "아인슈타인 타일"],
-    ],
-  },
-  {
-    field: "proofs",
-    title: ["고전 정리", "Classic theorems"],
-    examples: [
-      ["중심극한정리", "Central limit theorem", "중심극한정리"],
-      ["뷔퐁의 바늘 (π)", "Buffon's needle (π)", "뷔퐁의 바늘"],
-      ["바젤 문제 π²/6", "Basel problem π²/6", "바젤 문제"],
-      ["대수학의 기본 정리", "Fundamental theorem of algebra", "대수학의 기본 정리"],
-      ["나폴레옹 정리", "Napoleon's theorem", "나폴레옹 정리"],
-      ["픽의 정리", "Pick's theorem", "픽의 정리"],
     ],
   },
 ];

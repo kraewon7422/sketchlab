@@ -1,3 +1,5 @@
+import { wavelengthRGB } from "./b-kit";
+
 /**
  * 광학 샌드박스 엔진 — 화면 없는 광선 추적.
  *   요소: 광원(광선·평행광·점광원·물체), 얇은 렌즈, 평면·구면 거울, 유리(직사각형·반원), 프리즘, 광섬유
@@ -594,3 +596,76 @@ export function imageOf(o: El, e: El): Img | null {
   const sy = uy * b;
   return { a, b, m, real: b > 0, bx: e.x + sx + vx * yb * m, by: e.y + sy + vy * yb * m, tx: e.x + sx + vx * yt * m, ty: e.y + sy + vy * yt * m };
 }
+
+// ─────────────────────────────── 얇은 막 간섭 · 편광 (파동 광학)
+
+/**
+ * 얇은 막 한 겹의 반사율 (정확한 에어리 식, s·p 평균): 공기 n0 → 막 nf (두께 t nm) → 바닥 ns.
+ *   r = (r₀₁ + r₁₂ e^{2iδ}) / (1 + r₀₁ r₁₂ e^{2iδ}),  δ = 2π nf t cos θf / λ
+ *   두 반사파의 길 차이 2 nf t cos θf 와 (굴절률이 큰 쪽에서 반사될 때의) 반 파장 뒤집힘이 색을 정한다.
+ */
+export function thinFilmR(nm: number, t: number, nf: number, ns: number, n0 = 1, theta0 = 0): number {
+  const s0 = n0 * Math.sin(theta0);
+  const cf2 = 1 - (s0 / nf) ** 2;
+  const cs2 = 1 - (s0 / ns) ** 2;
+  if (cf2 <= 0) return 1; // 막 안으로 못 들어감
+  const c0 = Math.cos(theta0);
+  const cf = Math.sqrt(cf2);
+  const cs = Math.sqrt(Math.max(0, cs2));
+  const d = (2 * Math.PI * nf * t * cf) / nm;
+  const one = (r01: number, r12: number) => {
+    // |(r01 + r12 e^{2iδ}) / (1 + r01 r12 e^{2iδ})|²
+    const c = Math.cos(2 * d);
+    const s = Math.sin(2 * d);
+    const nr = r01 + r12 * c;
+    const ni = r12 * s;
+    const dr = 1 + r01 * r12 * c;
+    const di = r01 * r12 * s;
+    return (nr * nr + ni * ni) / (dr * dr + di * di);
+  };
+  const rs = one((n0 * c0 - nf * cf) / (n0 * c0 + nf * cf), (nf * cf - ns * cs) / (nf * cf + ns * cs));
+  const rp = one((nf * c0 - n0 * cf) / (nf * c0 + n0 * cf), (ns * cf - nf * cs) / (ns * cf + nf * cs));
+  return (rs + rp) / 2;
+}
+
+/**
+ * 반사광의 색 (흰빛 아래): 가시광 파장마다 R × 그 색을 더한 값 (0~1 근처, 대략 평균 반사율 크기).
+ * 비누막 R은 수 %라 그대로는 어둡다 — 그리는 쪽에서 띠 전체의 가장 밝은 값으로 나눠 펴서 쓴다.
+ */
+export function filmColor(t: number, nf: number, ns: number, theta0 = 0, out: [number, number, number] = [0, 0, 0]): [number, number, number] {
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  let wr = 0;
+  let wg = 0;
+  let wb = 0;
+  const c: [number, number, number] = [0, 0, 0];
+  for (let nm = 400; nm <= 700; nm += 10) {
+    wavelengthRGB(nm, c);
+    const R = thinFilmR(nm, t, nf, ns, 1, theta0);
+    r += R * c[0];
+    g += R * c[1];
+    b += R * c[2];
+    wr += c[0];
+    wg += c[1];
+    wb += c[2];
+  }
+  out[0] = r / wr;
+  out[1] = g / wg;
+  out[2] = b / wb;
+  return out;
+}
+
+/** 말뤼스 법칙: 편광판 각도들(도)을 차례로 지난 세기 (처음 = 편광 안 된 빛 1) */
+export function malusChain(angles: readonly number[]): number {
+  if (angles.length === 0) return 1;
+  let I = 0.5; // 첫 편광판이 절반을 거른다
+  for (let i = 1; i < angles.length; i++) {
+    const d = ((angles[i]! - angles[i - 1]!) * Math.PI) / 180;
+    I *= Math.cos(d) ** 2;
+  }
+  return I;
+}
+
+/** 브루스터 각 tan θ_B = n₂/n₁ (라디안) */
+export const brewster = (n1: number, n2: number) => Math.atan(n2 / n1);

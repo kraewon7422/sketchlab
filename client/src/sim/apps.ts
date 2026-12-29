@@ -25,7 +25,8 @@ export const SIM_PRESETS: SimPreset[] = [
   { app: "physics", preset: "thermo", ko: "물리 샌드박스 · 열역학", en: "Physics sandbox · Thermodynamics", w: 760, h: 600, alias: /^(열역학|열기관|카르노(\s*기관)?|스털링(\s*기관)?|thermodynamics|heat\s*engines?|carnot(\s*engine)?|stirling(\s*engine)?)$/i },
   { app: "physics", preset: "em", ko: "물리 샌드박스 · 전자기", en: "Physics sandbox · Electromagnetism", w: 760, h: 600, alias: /^(전자기(학)?|전기장|자기장|electromagnetism|electric\s*field|magnetic\s*field)$/i },
   { app: "physics", preset: "optics", ko: "물리 샌드박스 · 광학", en: "Physics sandbox · Optics", w: 760, h: 600, alias: /^(광학|프리즘|렌즈|optics|prism|lens)$/i },
-  { app: "physics", preset: "quantum", ko: "물리 샌드박스 · 양자", en: "Physics sandbox · Quantum", w: 760, h: 600, alias: /^(양자(역학)?|광전\s*효과|이중\s*슬릿|양자\s*터널링|콤프턴(\s*효과)?|전자\s*회절|quantum(\s*mechanics)?|photoelectric(\s*effect)?|double\s*slit|tunneling|compton(\s*effect)?|electron\s*diffraction)$/i },
+  { app: "physics", preset: "waves", ko: "물리 샌드박스 · 파동", en: "Physics sandbox · Waves", w: 760, h: 600, alias: /^(파동(\s*샌드박스)?|물결\s*통|물결파|정상파|도플러(\s*효과)?|파동\s*간섭|waves?|ripple\s*tank|standing\s*waves?|doppler(\s*effect)?|wave\s*interference)$/i },
+  { app: "physics", preset: "quantum", ko: "물리 샌드박스 · 양자", en: "Physics sandbox · Quantum", w: 760, h: 600, alias: /^(양자(역학)?|광전\s*효과|이중\s*슬릿|양자\s*터널링|콤프턴(\s*효과)?|전자\s*회절|quantum(\s*mechanics)?|photoelectric(\s*effect)?|double\s*slit|tunneling|compton(\s*effect)?|electron\s*diffraction|슈뢰딩거(\s*방정식)?|수소\s*원자|상자\s*속\s*입자|조화\s*진동자|schr(ö|o|oe)dinger(\s*equation)?|hydrogen\s*atom|particle\s*in\s*a\s*box|quantum\s*harmonic\s*oscillator)$/i },
   { app: "physics", preset: "solid", ko: "물리 샌드박스 · 고체", en: "Physics sandbox · Solid state", w: 760, h: 600, alias: /^(고체(\s*물리(학)?)?|띠\s*구조|에너지\s*띠|solid[-\s]*state(\s*physics)?|band\s*structure|phonons?)$/i },
   // ── 4차원 도형 (hyperslice)
   { app: "hyper4d", preset: "tesseract", ko: "4차원 도형 · 테서랙트", en: "4D shape · Tesseract", w: 520, h: 600, alias: /^(4\s*차원(\s*도형)?|사차원(\s*도형)?|테서랙트|초입방체|4d(\s*shapes?)?|tesseract|hypercube)$/i },
@@ -56,13 +57,6 @@ export const SIM_PRESETS: SimPreset[] = [
   { app: "theorem", preset: "sofa", ko: "소파 옮기기 문제 (2024 해결)", en: "Moving sofa problem (solved 2024)", w: 560, h: 520, alias: /^((움직이는\s*)?소파(\s*(옮기기\s*)?문제)?|moving\s*sofa(\s*problem)?)$/i },
   { app: "theorem", preset: "hat", ko: "아인슈타인 타일 · 모자 (2023)", en: "Einstein tile · the hat (2023)", w: 560, h: 520, alias: /^(아인슈타인\s*타일|모자\s*타일|비주기\s*타일|einstein\s*tile|hat\s*tile|aperiodic\s*monotile)$/i },
   { app: "theorem", preset: "riemann", ko: "리만 가설 · 2026 증명 발표 (Claude)", en: "Riemann hypothesis · proof announced 2026 (Claude)", w: 560, h: 560, alias: /^(리만\s*가설|riemann\s*hypothesis)$/i },
-  // 고전 정리 — 상자 하나에 정리 하나
-  { app: "theorem", preset: "clt", ko: "중심극한정리", en: "Central limit theorem", w: 560, h: 520, alias: /^(중심\s*극한\s*정리|central\s*limit(\s*theorem)?|clt)$/i },
-  { app: "theorem", preset: "buffon", ko: "뷔퐁의 바늘", en: "Buffon's needle", w: 560, h: 520, alias: /^((뷔퐁|뷰퐁|버폰)(의)?\s*바늘(\s*문제)?|buffon'?s?\s*needle)$/i },
-  { app: "theorem", preset: "basel", ko: "바젤 문제 · Σ1/n² = π²/6", en: "Basel problem · Σ1/n² = π²/6", w: 560, h: 480, alias: /^(바젤\s*문제|basel(\s*problem)?)$/i },
-  { app: "theorem", preset: "fta", ko: "대수학의 기본 정리", en: "Fundamental theorem of algebra", w: 560, h: 480, alias: /^(대수학의\s*기본\s*정리|fundamental\s*theorem\s*of\s*algebra)$/i },
-  { app: "theorem", preset: "napoleon", ko: "나폴레옹 정리", en: "Napoleon's theorem", w: 560, h: 560, alias: /^(나폴레옹(의)?\s*정리|napoleon'?s?\s*theorem)$/i },
-  { app: "theorem", preset: "pick", ko: "픽의 정리", en: "Pick's theorem", w: 560, h: 480, alias: /^(픽(의)?\s*정리|pick'?s?\s*theorem)$/i },
   // ── 재료·결정 (결정 구조·압전체·MOF/COF·고분자·준결정 — 한 상자 안에서 위쪽 분류로 갈아탄다)
   { app: "material", preset: "nacl", ko: "재료·결정 · 염화 나트륨 결정", en: "Materials · NaCl crystal", w: 600, h: 820, alias: /^(재료(\s*·?\s*결정)?|결정\s*구조|단위\s*세포|materials?|crystal\s*structures?|unit\s*cell|nacl(\s*(결정|crystal))?|암염|소금\s*결정|rock\s*salt)$/i },
   { app: "material", preset: "cscl", ko: "재료·결정 · 염화 세슘", en: "Materials · CsCl", w: 600, h: 820, alias: /^(cscl(\s*(결정|crystal))?|염화\s*세슘(\s*결정)?|caesium\s*chloride|cesium\s*chloride)$/i },

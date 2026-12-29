@@ -11,7 +11,7 @@ import { C, useElementSize } from "./ui";
  *   상태: data.state = JSON {mode, modes:{역학:…, 유체:…}} — 모드마다 자기 상태를 save()로 남긴다 (Undo 1단계).
  */
 
-export type ModeKey = "mechanics" | "fluid" | "thermo" | "em" | "optics" | "quantum" | "solid";
+export type ModeKey = "mechanics" | "fluid" | "thermo" | "em" | "optics" | "waves" | "quantum" | "solid";
 
 const MODES: Array<{ key: ModeKey; ko: string; en: string }> = [
   { key: "mechanics", ko: "역학", en: "Mechanics" },
@@ -19,6 +19,7 @@ const MODES: Array<{ key: ModeKey; ko: string; en: string }> = [
   { key: "thermo", ko: "열역학", en: "Thermo" },
   { key: "em", ko: "전자기", en: "E&M" },
   { key: "optics", ko: "광학", en: "Optics" },
+  { key: "waves", ko: "파동", en: "Waves" },
   { key: "quantum", ko: "양자", en: "Quantum" },
   { key: "solid", ko: "고체", en: "Solid state" },
 ];
@@ -29,6 +30,7 @@ const VIEWS: Record<ModeKey, ComponentType<ModeProps>> = {
   thermo: lazy(() => import("./modes/ThermoMode")),
   em: lazy(() => import("./modes/EMMode")),
   optics: lazy(() => import("./modes/OpticsMode")),
+  waves: lazy(() => import("./modes/WavesMode")),
   quantum: lazy(() => import("./modes/QuantumMode")),
   solid: lazy(() => import("./modes/SolidMode")),
 };
