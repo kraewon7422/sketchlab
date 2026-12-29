@@ -40,8 +40,10 @@ const FigureObject = lazy(() => import("./FigureObject"));
 const CircuitObject = lazy(() => import("./CircuitObject"));
 /** 유기 화합물 이름 퍼즐 (구조식은 RDKit — 퍼즐을 처음 열 때) */
 const NamingObject = lazy(() => import("./NamingObject"));
+/** 시뮬레이션 상자 (물리 샌드박스·4차원 도형·튜링 기계·정리) — 앱마다 다시 lazy */
+const SimObject = lazy(() => import("./SimObject"));
 
-const OVERLAY_KINDS = new Set(["plot2d", "formula", "chemEq", "solid3d", "space3d", "chem", "text", "venn", "table", "tensor", "topology", "nnet", "code", "figure", "circuit", "naming"]);
+const OVERLAY_KINDS = new Set(["plot2d", "formula", "chemEq", "solid3d", "space3d", "chem", "text", "venn", "table", "tensor", "topology", "nnet", "code", "figure", "circuit", "naming", "sim"]);
 
 /**
  * 객체 하나를 감싼다 — 손으로 다루는 부분(슬라이더·돌리기·톡) 위에서도 고를 수 있게:
@@ -162,6 +164,8 @@ export function ObjectOverlays({ interactive }: { interactive: boolean }): React
               <NamingObject key={item.id} item={item} interactive={interactive && !selection.includes(item.id)} />
             ) : item.ir.kind === "circuit" ? (
               <CircuitObject key={item.id} item={item} interactive={interactive && !selection.includes(item.id)} />
+            ) : item.ir.kind === "sim" ? (
+              <SimObject key={item.id} item={item} interactive={interactive && !selection.includes(item.id)} />
             ) : item.ir.kind === "code" ? (
               <CodeObject key={item.id} item={item} interactive={interactive && !selection.includes(item.id)} />
             ) : (

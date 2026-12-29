@@ -14,6 +14,9 @@ import { parseTensor } from "../math/tensor";
 import { paramCount, parseNNet } from "../math/nnet";
 import { TOPOLOGY } from "../math/build";
 import { figureNote, figureTitle, parseFigure } from "../math/figures";
+import { parseSim } from "../sim/apps";
+import { simSize } from "../render/SimObject";
+import { tr } from "../i18n";
 import { parseSpecial, SPECIAL_LATEX } from "../math/special";
 import { measureKatex } from "../math/measure";
 import { SOLID_NAMES } from "../solid/mesh";
@@ -103,6 +106,8 @@ export default function FormulaSheet({ onClose, area, onOpenAiSettings }: Formul
       return { html: "", note: `신경망 ${layers.join("–")} · 층 ${layers.length}개 · 가중치 ${pc.weights}개 + 편향 ${pc.biases}개` };
     }
     if (TOPOLOGY.test(text)) return { html: "", note: "위상수학 · 도넛이 머그잔으로 (구멍 1개는 그대로) — 재생 단추·슬라이더" };
+    const sim = parseSim(text);
+    if (sim) return { html: "", note: tr(sim.ko, sim.en) };
     const fig = parseFigure(text);
     if (fig) return { html: "", note: `${figureTitle(fig)} · ${figureNote(fig)}` };
     const curve = parseSpecial(text);
@@ -218,6 +223,16 @@ export default function FormulaSheet({ onClose, area, onOpenAiSettings }: Formul
       const pos = freeSpot(nw, nh, area);
       const nid = sessionStore.getState().addObject(r.ir, { x: pos.x, y: pos.y, scale: nw }, { minX: pos.x, minY: pos.y, maxX: pos.x + nw, maxY: pos.y + nh });
       markFresh(nid);
+      onClose();
+      return;
+    }
+    if (r.ir.kind === "sim") {
+      // 시뮬레이션 상자: 앱마다 처음 크기 (폭은 손잡이로 키울 수 있다)
+      const { w: sw0, h: sh } = simSize(r.ir.data);
+      const sw = Math.min(sw0, area.width - theme.space[6] * 2);
+      const pos = freeSpot(sw, sh, area);
+      const sid = sessionStore.getState().addObject(r.ir, { x: pos.x, y: pos.y, scale: sw }, { minX: pos.x, minY: pos.y, maxX: pos.x + sw, maxY: pos.y + sh });
+      markFresh(sid);
       onClose();
       return;
     }

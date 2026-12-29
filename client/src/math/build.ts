@@ -15,6 +15,7 @@ import { parseSpecial, SPECIAL_LATEX, type SpecialName } from "./special";
 import { parseFigure } from "./figures";
 import { circuitFromInput } from "./circuitExamples";
 import { todaySeed } from "../chem/namingPuzzle";
+import { parseSim } from "../sim/apps";
 
 /** 도넛 ↔ 머그잔 (위상수학) */
 export const TOPOLOGY = /^\s*(?:위상수학|위상|토폴로지|topology|도넛\s*(?:↔|<->|-|와|과)?\s*(?:컵|머그잔?)|donut\s*(?:↔|<->|-|and)?\s*(?:cup|mug))\s*$/i;
@@ -56,6 +57,9 @@ export function buildFromInput(input: string): BuildResult {
   const layers = parseNNet(input);
   if (layers) return { ok: true, analysis: { kind: "formula", latex: input }, ir: { ...meta(), kind: "nnet", data: { layers, showLabels: true } } };
   if (TOPOLOGY.test(input)) return { ok: true, analysis: { kind: "formula", latex: input }, ir: { ...meta(), kind: "topology", data: { t: 0 } } };
+  // 시뮬레이션 상자 (물리 샌드박스·4차원 도형·튜링 기계·정리)
+  const sim = parseSim(input);
+  if (sim) return { ok: true, analysis: { kind: "formula", latex: input }, ir: { ...meta(), kind: "sim", data: { app: sim.app, preset: sim.preset, h: sim.h } } };
   // 유명한 그림 (뫼비우스 띠·만델브로·라이프 게임 …)
   const fig = parseFigure(input);
   if (fig) return { ok: true, analysis: { kind: "formula", latex: input }, ir: { ...meta(), kind: "figure", data: fig } };

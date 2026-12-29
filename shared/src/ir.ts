@@ -484,6 +484,19 @@ const Code = z.object({
     .optional(),
 });
 
+/**
+ * 시뮬레이션 상자 — 물리 샌드박스·4차원 도형·튜링 기계·새로 증명된 정리 등 "앱 하나가 통째로 든" 객체.
+ * 앱마다 상태 모양이 달라서 state는 JSON 문자열로 둔다 (앱이 스스로 검사·이전한다).
+ *   app: 어떤 앱인지 · preset: 처음 장면 이름 · state: 앱 상태(JSON) · h: 상자 높이 px(폭은 transform.scale)
+ */
+export const SIM_APPS = ["physics", "hyper4d", "turing", "theorem"] as const;
+const Sim = z.object({
+  app: z.enum(SIM_APPS),
+  preset: z.string().max(40).optional(),
+  h: z.number().positive().max(4000).optional(),
+  state: z.string().max(400_000).optional(),
+});
+
 // ─────────────────────────────────────────────────────────── 조립
 
 const meta = {
@@ -510,6 +523,7 @@ export const SceneIRSchema = z.discriminatedUnion("kind", [
   z.object({ ...meta, kind: z.literal("topology"), data: Topology }),
   z.object({ ...meta, kind: z.literal("nnet"), data: NNet }),
   z.object({ ...meta, kind: z.literal("code"), data: Code }),
+  z.object({ ...meta, kind: z.literal("sim"), data: Sim }),
   z.object({ ...meta, kind: z.literal("figure"), data: Figure }),
   z.object({ ...meta, kind: z.literal("circuit"), data: Circuit }),
   z.object({ ...meta, kind: z.literal("naming"), data: NamingPuzzle }),
