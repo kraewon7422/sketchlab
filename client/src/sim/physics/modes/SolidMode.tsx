@@ -6,13 +6,14 @@ import { shell, subTab, tabRow } from "../engines/b-kit";
 import type { ModeProps } from "../modeTypes";
 import { BandView, BraggView, PNView, type BandState, type BraggState, type PNState } from "./b-solid-bands";
 import { DispersionView, LatticeView, type DispState, type LatState } from "./b-solid-lattice";
+import { SOLAR0, SolarView, type SolarState } from "./b-solid-solar";
 
 /**
- * 고체 물리 — 격자 진동(포논) · 분산 관계 · 에너지 띠 · p–n 접합 · 브래그 회절
+ * 고체 물리 — 격자 진동(포논) · 분산 관계 · 에너지 띠 · p–n 접합 · 태양 전지 · 브래그 회절
  * 상태는 화면마다 한 조각씩, 놓을 때·탭을 바꿀 때만 저장한다.
  */
 
-type Tab = "lattice" | "disp" | "band" | "pn" | "bragg";
+type Tab = "lattice" | "disp" | "band" | "pn" | "solar" | "bragg";
 
 interface SolidState {
   tab: Tab;
@@ -20,6 +21,7 @@ interface SolidState {
   disp: DispState;
   band: BandState;
   pn: PNState;
+  solar: SolarState;
   bragg: BraggState;
 }
 
@@ -29,19 +31,21 @@ const DEF: SolidState = {
   disp: { diatomic: false, kk: 0.5, K: 1, ratio: 2.5, optical: false },
   band: { mat: "si", eg: 1.12, T: 300, dope: "i", logN: 16 },
   pn: { bias: 0, logNa: 16, logNd: 16, T: 300 },
+  solar: SOLAR0,
   bragg: { theta: 20, d: 2.82, lam: 1.54, N: 6 },
 };
 
 function load(saved: unknown): SolidState {
   if (!saved || typeof saved !== "object") return DEF;
   const s = saved as Partial<SolidState>;
-  const tabs: Tab[] = ["lattice", "disp", "band", "pn", "bragg"];
+  const tabs: Tab[] = ["lattice", "disp", "band", "pn", "solar", "bragg"];
   return {
     tab: s.tab && tabs.includes(s.tab) ? s.tab : DEF.tab,
     lat: { ...DEF.lat, ...s.lat },
     disp: { ...DEF.disp, ...s.disp },
     band: { ...DEF.band, ...s.band },
     pn: { ...DEF.pn, ...s.pn },
+    solar: { ...DEF.solar, ...s.solar },
     bragg: { ...DEF.bragg, ...s.bragg },
   };
 }
@@ -66,6 +70,7 @@ export default function SolidMode({ width, height, interactive, saved, save }: M
     ["disp", tr("분산 관계", "Dispersion")],
     ["band", tr("에너지 띠", "Energy bands")],
     ["pn", tr("p–n 접합", "p–n junction")],
+    ["solar", tr("태양 전지", "Solar cell")],
     ["bragg", tr("브래그 회절", "Bragg diffraction")],
   ];
 
@@ -88,6 +93,7 @@ export default function SolidMode({ width, height, interactive, saved, save }: M
       {st.tab === "disp" && <DispersionView st={st.disp} set={slice("disp")} {...common} />}
       {st.tab === "band" && <BandView st={st.band} set={slice("band")} {...common} />}
       {st.tab === "pn" && <PNView st={st.pn} set={slice("pn")} {...common} />}
+      {st.tab === "solar" && <SolarView st={st.solar} set={slice("solar")} {...common} />}
       {st.tab === "bragg" && <BraggView st={st.bragg} set={slice("bragg")} {...common} />}
     </div>
   );

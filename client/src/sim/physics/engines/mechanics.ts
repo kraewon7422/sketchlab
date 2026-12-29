@@ -2,7 +2,7 @@
  * 2D 강체 역학 엔진 (순수 함수 · DOM 없음) — 단위 SI, y는 위쪽, 바닥 y=0.
  *   물체: 공(원) · 상자(회전하는 직사각형) · 깃털(가볍고 공기 저항 큼) · 고정 물체(태양 등)
  *   고정 지형: 경사면·벽(볼록 다각형), 상자 테두리(바닥·양옆·천장 반평면)
- *   연결: 막대(길이 고정) · 줄(당기기만) · 용수철(훅의 법칙 + 감쇠) · 도르래(고정점에 걸친 줄 — 두 쪽 길이의 합이 일정)
+ *   연결: 막대(길이 고정) · 줄(당기기만) · 용수철(훅의 법칙 + 감쇠)
  *   힘: 균일 중력 · 중심 중력(궤도) · 공기 저항(1차 + 2차) · 마우스 끌기 용수철
  *   충돌: 순차 충격량(법선 + 마찰, 반발 계수) + 위치 보정. 고정 시간 간격(1/240 s)이라 결과가 늘 같다.
  *   되감기: History가 1/60 s마다 상태를 링 버퍼에 남기고, 그대로 되돌려 놓는다.
@@ -36,8 +36,6 @@ export interface Body {
   /** 항력 계수 × 단면적 (m²) */
   cdA: number;
   fixed?: boolean;
-  /** 비교용 흐린 쌍둥이 (다른 물체와 부딪치지 않는다 — 공기 저항 장면의 진공 공) */
-  ghost?: boolean;
   /** 밖에서 계속 주는 가속도 (m/s²) — 일정한 힘 F = m·a_ext (로켓·손으로 미는 힘) */
   ax?: number;
   ay?: number;
@@ -60,7 +58,7 @@ export interface Anchor {
 
 export interface Link {
   id: number;
-  kind: "rod" | "rope" | "spring" | "pulley";
+  kind: "rod" | "rope" | "spring";
   /** 물체 또는 고정점 id */
   a: number;
   b: number;
@@ -69,10 +67,6 @@ export interface Link {
   k: number;
   /** 감쇠 N·s/m */
   c: number;
-  /** 도르래: 바퀴 가운데 고정점 id (kind "pulley") — 줄 a쪽은 바퀴 왼쪽 끝, b쪽은 오른쪽 끝에서 내려온다 */
-  via?: number;
-  /** 도르래 바퀴 반지름 (m) */
-  pr?: number;
 }
 
 export interface Params {
@@ -176,27 +170,7 @@ export function removeNode(w: World, id: number): void {
   w.bodies = w.bodies.filter((b) => b.id !== id);
   w.anchors = w.anchors.filter((a) => a.id !== id);
   w.solids = w.solids.filter((s) => s.id !== id);
-  w.links = w.links.filter((l) => l.id !== id && l.a !== id && l.b !== id && l.via !== id);
-}
-
-/** 도르래 줄이 바퀴에서 떨어지는 두 점 [P1x, P1y, P2x, P2y] (바퀴 왼쪽·오른쪽 끝) */
-export function pulleyPoints(w: World, l: Link): [number, number, number, number] | null {
-  const a = w.anchors.find((q) => q.id === l.via);
-  if (!a) return null;
-  const r = l.pr ?? 0.25;
-  return [a.x - r, a.y, a.x + r, a.y];
-}
-
-/** 도르래 하나 — 바퀴 위 고정점 via, 반지름 pr. 줄 길이 = 지금 두 쪽 길이의 합 */
-export function addPulley(w: World, via: number, a: number, b: number, pr = 0.25): Link | null {
-  const l: Link = { id: w.nextId++, kind: "pulley", a, b, len: 0, k: 0, c: 0, via, pr };
-  const P = pulleyPoints(w, l);
-  const pa = nodePos(w, a);
-  const pb = nodePos(w, b);
-  if (!P || !pa || !pb) return null;
-  l.len = Math.hypot(pa[0] - P[0], pa[1] - P[1]) + Math.hypot(pb[0] - P[2], pb[1] - P[3]);
-  w.links.push(l);
-  return l;
+  w.links = w.links.filter((l) => l.id !== id && l.a !== id && l.b !== id);
 }
 
 function signedArea(p: number[]): number {
@@ -459,7 +433,7 @@ export function collide(w: World): Contact[] {
     const A = bs[i] as Body;
     for (let j = i + 1; j < bs.length; j++) {
       const B = bs[j] as Body;
-      if ((A.fixed && B.fixed) || A.ghost || B.ghost) continue;
+      if (A.fixed && B.fixed) continue;
       const reach = (A.shape === "circle" ? A.r : Math.hypot(A.hw, A.hh)) + (B.shape === "circle" ? B.r : Math.hypot(B.hw, B.hh));
       if (Math.abs(A.x - B.x) > reach || Math.abs(A.y - B.y) > reach) continue;
       if (linked(w, A.id, B.id)) continue;
@@ -553,7 +527,7 @@ interface Joint {
 function jointsOf(w: World): Joint[] {
   const js: Joint[] = [];
   for (const l of w.links) {
-    if (l.kind === "spring" || l.kind === "pulley") continue;
+    if (l.kind === "spring") continue;
     const A = w.bodies.find((b) => b.id === l.a) ?? null;
     const B = w.bodies.find((b) => b.id === l.b) ?? null;
     const pa = nodePos(w, l.a);
@@ -620,75 +594,6 @@ function solveJointPos(j: Joint): void {
     j.B.y -= C * ny * ib;
   }
 }
-
-interface Pulley {
-  l: Link;
-  A: Body;
-  B: Body;
-  P: [number, number, number, number];
-  acc: number;
-}
-
-function pulleysOf(w: World): Pulley[] {
-  const out: Pulley[] = [];
-  for (const l of w.links) {
-    if (l.kind !== "pulley") continue;
-    const A = w.bodies.find((b) => b.id === l.a);
-    const B = w.bodies.find((b) => b.id === l.b);
-    const P = pulleyPoints(w, l);
-    if (A && B && P) out.push({ l, A, B, P, acc: 0 });
-  }
-  return out;
-}
-
-/** 도르래 줄의 두 방향 (바퀴 끝 → 물체, 단위) 과 지금 길이 합 */
-function pulleyDir(p: Pulley): [number, number, number, number, number] {
-  const ax = p.A.x - p.P[0];
-  const ay = p.A.y - p.P[1];
-  const bx = p.B.x - p.P[2];
-  const by = p.B.y - p.P[3];
-  const da = Math.hypot(ax, ay) || 1e-9;
-  const db = Math.hypot(bx, by) || 1e-9;
-  return [ax / da, ay / da, bx / db, by / db, da + db];
-}
-
-/** 속도 제약: 줄이 팽팽하면 (길이 합 = L) 길이 합이 늘지 않게 — 당기기만 (충격량 누적 ≤ 0) */
-function solvePulleyVel(p: Pulley): void {
-  const [nax, nay, nbx, nby, d] = pulleyDir(p);
-  if (d < p.l.len - 1e-6) return;
-  const ia = invM(p.A);
-  const ib = invM(p.B);
-  if (ia + ib === 0) return;
-  const cd = p.A.vx * nax + p.A.vy * nay + p.B.vx * nbx + p.B.vy * nby;
-  const old = p.acc;
-  p.acc = Math.min(0, old - cd / (ia + ib));
-  const lam = p.acc - old;
-  p.A.vx += lam * nax * ia;
-  p.A.vy += lam * nay * ia;
-  p.B.vx += lam * nbx * ib;
-  p.B.vy += lam * nby * ib;
-}
-
-function solvePulleyPos(p: Pulley): void {
-  const [nax, nay, nbx, nby, d] = pulleyDir(p);
-  const C = d - p.l.len;
-  if (C <= 0) return;
-  const ia = invM(p.A);
-  const ib = invM(p.B);
-  if (ia + ib === 0) return;
-  const k = C / (ia + ib);
-  p.A.x -= k * nax * ia;
-  p.A.y -= k * nay * ia;
-  p.B.x -= k * nbx * ib;
-  p.B.y -= k * nby * ib;
-}
-
-/** 도르래 줄의 장력 (N) — 마지막 걸음의 충격량 / dt (표시용) */
-export function pulleyTension(w: World, l: Link): number {
-  return TENSION.get(w)?.get(l.id) ?? 0;
-}
-/** 세상마다 도르래 장력 (저장하지 않는 표시값 — 세상 객체에 붙여 두면 JSON 저장에 섞인다) */
-const TENSION = new WeakMap<World, Map<number, number>>();
 
 const cross = (ax: number, ay: number, bx: number, by: number) => ax * by - ay * bx;
 
@@ -817,20 +722,13 @@ export function step(w: World, dt = DT, grab: Grab | null = null): void {
   }
   // 2) 제약 · 접촉 (속도)
   const joints = jointsOf(w);
-  const pulleys = pulleysOf(w);
   const contacts = collide(w);
   for (const c of contacts) prestep(c);
   // 튕김: 줄지어 닿은 경우(요람) 어느 순서로 와도 차례로 전해지도록 몇 바퀴 훑는다
   for (let sweep = 0; sweep < 6; sweep++) for (const c of contacts) solveContact(c, true);
   for (let it = 0; it < 12; it++) {
     for (const j of joints) solveJointVel(j);
-    for (const p of pulleys) solvePulleyVel(p);
     for (const c of contacts) solveContact(c, false);
-  }
-  if (pulleys.length) {
-    let m = TENSION.get(w);
-    if (!m) TENSION.set(w, (m = new Map()));
-    for (const p of pulleys) m.set(p.l.id, -p.acc / dt);
   }
   // 3) 위치
   for (const b of w.bodies) {
@@ -842,7 +740,6 @@ export function step(w: World, dt = DT, grab: Grab | null = null): void {
   // 4) 위치 보정 (겹침·막대 길이)
   for (let it = 0; it < 3; it++) {
     for (const j of joints) solveJointPos(j);
-    for (const p of pulleys) solvePulleyPos(p);
     if (it < 2) for (const c of collide(w)) correct(c);
   }
   w.t += dt;
@@ -1014,36 +911,29 @@ export class History {
 
 // ─────────────────────────────────────────────────────────── 장면 (프리셋)
 
-export type PresetKey = "freefall" | "projectile" | "drag" | "pendulum" | "pwave" | "coupled" | "double" | "spring" | "incline" | "roll" | "force" | "atwood" | "circle" | "vcircle" | "collide" | "cradle" | "orbit" | "empty";
+export type PresetKey = "freefall" | "projectile" | "pendulum" | "double" | "spring" | "incline" | "force" | "circle" | "vcircle" | "collide" | "cradle" | "orbit" | "empty";
 
 export interface PresetInfo {
   key: PresetKey;
   ko: string;
   en: string;
   trails?: boolean;
-  /** 무엇이 보이고 어떤 법칙인지 (설명을 켰을 때 한두 줄) */
-  note: [string, string];
 }
 
 export const PRESETS: PresetInfo[] = [
-  { key: "freefall", ko: "자유 낙하 (공 vs 깃털)", en: "Free fall (ball vs feather)", note: ["공기 저항 때문에 깃털이 늦게 떨어져요. 진공으로 바꾸면 질량과 상관없이 셋이 함께 떨어집니다 (a = g).", "Air drag holds the feather back. Switch to vacuum and all three fall together, whatever their mass (a = g)."] },
-  { key: "projectile", ko: "포물선 운동", en: "Projectile motion", trails: true, note: ["가로로는 같은 속도, 세로로는 a = −g. 그래서 자취가 포물선이고, 같은 높이로 떨어질 때 45°로 던지면 가장 멀리 갑니다.", "Constant speed sideways, a = −g downwards, so the path is a parabola; on level ground 45° gives the longest range."] },
-  { key: "drag", ko: "공기 저항 있는 포물선", en: "Projectile with air drag", trails: true, note: ["같은 공을 같은 속도로 — 진한 공은 공기 속, 흐린 공은 진공. 항력 ½ρC·Av² 때문에 공기 속 공은 덜 높이, 덜 멀리 가고 내려올 때 더 가파릅니다.", "Same ball, same launch: the solid one flies in air, the faint one in vacuum. Drag ½ρC·Av² makes the air path lower, shorter and steeper on the way down."] },
-  { key: "pendulum", ko: "단진자", en: "Simple pendulum", trails: true, note: ["작은 각에서 주기 T = 2π√(L/g) — 질량과 진폭에 거의 상관없어요. K와 U가 서로 바뀌어도 합 E는 그대로입니다.", "For small swings T = 2π√(L/g), almost independent of mass and amplitude. K and U trade places while their sum E stays fixed."] },
-  { key: "pwave", ko: "진자 물결", en: "Pendulum wave", note: ["길이를 맞춰 30초 동안 각각 10, 11, 12 … 번 흔들리게 했어요. 주기 T = 2π√(L/g)가 조금씩 달라 물결 무늬가 생겼다가 30초 뒤 다시 한 줄로 모입니다.", "Lengths are tuned so the pendulums swing 10, 11, 12 … times in 30 s. Their slightly different periods T = 2π√(L/g) make travelling waves, and after 30 s they line up again."] },
-  { key: "coupled", ko: "용수철로 이은 두 진자 (맥놀이)", en: "Coupled pendulums (beats)", note: ["왼쪽만 흔들어 두면 약한 용수철을 타고 에너지가 오른쪽으로 넘어갔다가 다시 돌아와요 — 두 정상 모드 진동수 차이만큼의 맥놀이입니다.", "Only the left one starts swinging; energy leaks through the weak spring to the right one and back — beats at the difference of the two normal-mode frequencies."] },
-  { key: "double", ko: "이중 진자 (혼돈)", en: "Double pendulum (chaos)", trails: true, note: ["처음 상태가 아주 조금만 달라도 곧 전혀 다르게 움직여요 (혼돈). [저장] 뒤 조금 옮기고 [비교]로 확인해 보세요.", "A tiny change in the start soon gives a completely different motion (chaos). Save, nudge it, and use Compare to see."] },
-  { key: "spring", ko: "용수철 진동", en: "Mass on a spring", note: ["훅의 법칙 F = −kx → 단진동, 주기 T = 2π√(m/k). 매단 용수철은 중력 때문에 평형점만 내려갈 뿐 주기는 같아요.", "Hooke's law F = −kx gives simple harmonic motion with T = 2π√(m/k). Gravity only shifts the hanging spring's rest point, not its period."] },
-  { key: "incline", ko: "빗면과 마찰", en: "Inclined plane with friction", note: ["상자는 tanθ > μ일 때만 미끄러지고, 그때 a = g(sinθ − μcosθ). 공은 마찰 덕분에 굴러 내려갑니다.", "The box slides only if tanθ > μ, then a = g(sinθ − μcosθ). Friction makes the ball roll instead of slide."] },
-  { key: "roll", ko: "구르기 vs 미끄러지기", en: "Rolling vs sliding", note: ["똑같은 빗면 두 개: 왼쪽 공은 마찰로 굴러(에너지 일부가 회전으로, a = ⅔g sinθ) 늦고, 오른쪽 공은 마찰 없이 미끄러져(a = g sinθ) 먼저 내려갑니다.", "Two identical ramps: the left ball rolls (some energy goes into spin, a = ⅔g sinθ), the right one slides without friction (a = g sinθ) and gets down first."] },
-  { key: "force", ko: "일정한 힘 (F = ma)", en: "Constant force (F = ma)", trails: true, note: ["같은 4 N의 힘: 1 kg은 4 m/s², 4 kg은 1 m/s²로 빨라져요 — 뉴턴 제2법칙 a = F/m.", "The same 4 N force: 1 kg speeds up at 4 m/s², 4 kg at 1 m/s² — Newton's second law a = F/m."] },
-  { key: "atwood", ko: "애트우드 기계 (도르래)", en: "Atwood machine (pulley)", note: ["도르래에 2 kg과 3 kg: 함께 a = (m₂ − m₁)g/(m₁ + m₂) ≈ 1.96 m/s²로 움직이고, 줄의 장력은 T = 2m₁m₂g/(m₁ + m₂) ≈ 23.5 N.", "2 kg and 3 kg over a pulley move together with a = (m₂ − m₁)g/(m₁ + m₂) ≈ 1.96 m/s²; the rope tension is T = 2m₁m₂g/(m₁ + m₂) ≈ 23.5 N."] },
-  { key: "circle", ko: "등속 원운동 (줄)", en: "Uniform circular motion (string)", trails: true, note: ["무중력에서 줄이 공을 가운데로 당기는 힘(구심력) F = mv²/r 덕분에 원을 그려요. 줄을 지우면 그 순간의 접선 방향으로 곧게 날아갑니다.", "With no gravity, the string's pull towards the centre (centripetal force F = mv²/r) keeps the ball on a circle. Delete the string and it flies off along the tangent."] },
-  { key: "vcircle", ko: "연직 원운동 (막대)", en: "Vertical circle (rod)", trails: true, note: ["바닥에서 v₀² > 4gL이면 막대 끝 공이 꼭대기를 넘어 한 바퀴 돌아요. 올라가며 K가 U로 바뀌어 꼭대기에서 가장 느립니다.", "If v₀² > 4gL at the bottom, the ball on the rod goes over the top. Going up, K turns into U, so it is slowest at the top."] },
-  { key: "collide", ko: "탄성 vs 비탄성 충돌", en: "Elastic vs inelastic collision", note: ["위: 반발 계수 e = 1 (탄성) — 운동량과 운동 에너지 모두 보존. 아래: e = 0 (완전 비탄성) — 운동량 p = 2 kg·m/s는 그대로지만 K 일부가 열·소리로 사라집니다.", "Top: e = 1 (elastic) keeps both momentum and kinetic energy. Bottom: e = 0 (perfectly inelastic) keeps the momentum p = 2 kg·m/s but loses some K as heat and sound."] },
-  { key: "cradle", ko: "뉴턴의 요람", en: "Newton's cradle", note: ["공 하나가 부딪치면 반대쪽 끝 공 하나만 튀어 나가요 — 운동량과 에너지를 함께 보존하는 방법이 그것뿐이기 때문입니다.", "One ball hits and exactly one ball flies off the other end — the only way to conserve both momentum and kinetic energy."] },
-  { key: "orbit", ko: "궤도 운동 (중심 중력)", en: "Orbits (central gravity)", trails: true, note: ["중력 F = GMm/r². 원 궤도 속력보다 느린 바깥 행성은 타원을 그리고 태양 가까이에서 빨라져요 (케플러 제2법칙: 같은 시간에 같은 넓이).", "Gravity F = GMm/r². The outer planet, slower than circular speed, follows an ellipse and speeds up near the sun (Kepler's 2nd law: equal areas in equal times)."] },
-  { key: "empty", ko: "빈 샌드박스", en: "Empty sandbox", note: ["위 도구로 공·상자를 놓고 용수철·막대·줄로 이어 보세요. 빗면·벽도 그릴 수 있어요.", "Place balls and boxes with the tools above, join them with springs, rods or ropes, and draw ramps or walls."] },
+  { key: "freefall", ko: "자유 낙하 (공 vs 깃털)", en: "Free fall (ball vs feather)" },
+  { key: "projectile", ko: "포물선 운동", en: "Projectile motion", trails: true },
+  { key: "pendulum", ko: "단진자", en: "Simple pendulum", trails: true },
+  { key: "double", ko: "이중 진자 (혼돈)", en: "Double pendulum (chaos)", trails: true },
+  { key: "spring", ko: "용수철 진동", en: "Mass on a spring" },
+  { key: "incline", ko: "빗면과 마찰", en: "Inclined plane with friction" },
+  { key: "force", ko: "일정한 힘 (F = ma)", en: "Constant force (F = ma)", trails: true },
+  { key: "circle", ko: "등속 원운동 (줄)", en: "Uniform circular motion (string)", trails: true },
+  { key: "vcircle", ko: "연직 원운동 (막대)", en: "Vertical circle (rod)", trails: true },
+  { key: "collide", ko: "탄성 vs 비탄성 충돌", en: "Elastic vs inelastic collision" },
+  { key: "cradle", ko: "뉴턴의 요람", en: "Newton's cradle" },
+  { key: "orbit", ko: "궤도 운동 (중심 중력)", en: "Orbits (central gravity)", trails: true },
+  { key: "empty", ko: "빈 샌드박스", en: "Empty sandbox" },
 ];
 
 /** 바닥 위 선반 (마찰 없는 얇은 판) — 위 면 높이 y */
@@ -1177,81 +1067,8 @@ export function preset(key: PresetKey, W: number, H: number): World {
       addBody(w, "ball", cx - r2, cy, { r: 0.1, m: 0.2, vy: -0.8 * Math.sqrt(GM / r2), e: 0.5 });
       break;
     }
-    case "drag": {
-      // 같은 공 두 개 — 하나는 항력 0 (진공 속 쌍둥이, 흐리게 그리고 부딪치지 않는다)
-      const v = 9;
-      const th = (50 * Math.PI) / 180;
-      addBody(w, "ball", 0.5, 0.5, { vx: v * Math.cos(th), vy: v * Math.sin(th), e: 0.3 });
-      addBody(w, "ball", 0.5, 0.5, { vx: v * Math.cos(th), vy: v * Math.sin(th), e: 0.3, cdA: 0, ghost: true });
-      break;
-    }
-    case "pwave": {
-      // 30초 동안 10, 11, 12 … 번 흔들리게: L = g (T/2π)², T = 30/(10 + i) — 가장 긴 진자 ≈ 2.2 m
-      w.params.air = false;
-      const top = H - 0.3;
-      const N = Math.max(5, Math.min(9, Math.floor(W / 0.7)));
-      const gap = Math.min(0.6, (W - 1) / N);
-      const th = (14 * Math.PI) / 180;
-      for (let i = 0; i < N; i++) {
-        const T = 30 / (10 + i);
-        const L = Math.min(top - 0.3, (w.params.g * T * T) / (4 * Math.PI * Math.PI));
-        const x = cx + (i - (N - 1) / 2) * gap;
-        const a = addAnchor(w, x, top);
-        const b = addBody(w, "ball", x + L * Math.sin(th), top - L * Math.cos(th), { r: 0.11, m: 0.3, e: 0 });
-        addLink(w, "rod", a.id, b.id);
-      }
-      break;
-    }
-    case "coupled": {
-      w.params.air = false;
-      const top = H - 0.3;
-      const L = Math.min(2.4, top - 0.8);
-      const d = 1.6;
-      const th = (16 * Math.PI) / 180;
-      const a1 = addAnchor(w, cx - d / 2, top);
-      const a2 = addAnchor(w, cx + d / 2, top);
-      const b1 = addBody(w, "ball", a1.x - L * Math.sin(th), top - L * Math.cos(th), { r: 0.16, m: 1 });
-      const b2 = addBody(w, "ball", a2.x, top - L, { r: 0.16, m: 1 });
-      addLink(w, "rod", a1.id, b1.id);
-      addLink(w, "rod", a2.id, b2.id);
-      // 약한 용수철: 자연 길이 = 두 진자 사이 거리 (멈춰 있으면 힘 0)
-      addLink(w, "spring", b1.id, b2.id, { len: d, k: 1.2, c: 0 });
-      break;
-    }
-    case "roll": {
-      // 똑같은 빗면 둘 — 왼쪽은 구르는 공(마찰), 오른쪽은 미끄러지는 공(마찰 0)
-      w.params.air = false;
-      const h = Math.min(H * 0.55, 2.4);
-      const half = W / 2;
-      const run = Math.min(half - 0.6, 3.6);
-      for (const [x0, mu] of [
-        [0.2, 0.8],
-        [half + 0.2, 0],
-      ] as const) {
-        addRamp(w, x0, h, x0 + run, 0, mu);
-        const th = Math.atan2(h, run);
-        const r = 0.2;
-        const along = 0.35;
-        addBody(w, "ball", x0 + along * Math.cos(th) + r * Math.sin(th), h - along * Math.sin(th) + r * Math.cos(th), { r, mu, e: 0 });
-      }
-      break;
-    }
-    case "atwood": {
-      w.params.air = false;
-      // 가벼운 쪽(2 kg)은 바닥 가까이, 무거운 쪽(3 kg)은 위에 — 무거운 쪽이 바닥에 닿을 때 가벼운 쪽은 아직 바퀴 아래
-      const top = H - 0.45;
-      const pr = 0.3;
-      const px = Math.max(1, W * 0.4);
-      const a = addAnchor(w, px, top);
-      const drop = Math.max(0.6, Math.min(3, top - 1.3));
-      const m1 = addBody(w, "box", px - pr, 0.21, { hw: 0.2, hh: 0.2, m: 2, e: 0, mu: 0.3 });
-      const m2 = addBody(w, "box", px + pr, 0.25 + drop, { hw: 0.24, hh: 0.24, m: 3, e: 0, mu: 0.3 });
-      addPulley(w, a.id, m1.id, m2.id, pr);
-      break;
-    }
     case "empty":
       break;
   }
   return w;
 }
-

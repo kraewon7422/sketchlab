@@ -201,6 +201,18 @@ const RAW: RawGroup[] = [
   },
   {
     field: "physics",
+    title: ["핵·천체", "Nuclear & astro"],
+    examples: [
+      ["핵분열", "Nuclear fission", "핵분열"],
+      ["핵융합", "Nuclear fusion", "핵융합"],
+      ["pp 연쇄 (태양)", "pp chain (Sun)", "양성자-양성자 연쇄"],
+      ["핵전지", "Nuclear battery", "핵전지"],
+      ["초신성", "Supernova", "초신성"],
+      ["태양 전지", "Solar cell", "태양 전지"],
+    ],
+  },
+  {
+    field: "physics",
     title: ["혼돈·파동·원자", "Chaos, waves & atoms"],
     examples: [
       ["로렌츠 끌개", "Lorenz attractor", "로렌츠 끌개"],

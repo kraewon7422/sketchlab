@@ -1,8 +1,7 @@
 import katex from "katex";
 import "katex/dist/katex.min.css";
-import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { theme } from "../../render/theme";
-import { SimVisible } from "./engines/b-kit";
 
 /**
  * 물리 샌드박스 공용 부품 — 알약 단추 · 구간 고르기 · 슬라이더 · 스위치 · 수식 · 화살표 · 재생 고리.
@@ -228,11 +227,8 @@ export function Arrow({ x1, y1, x2, y2, color, width = 1.8, label, labelSide = 1
 export function useLoop(active: boolean, tick: (dt: number) => void): void {
   const ref = useRef(tick);
   ref.current = tick;
-  // 상자가 화면 밖이면 쉰다 (여러 상자를 놓아도 보이는 것만 돈다)
-  const visible = useContext(SimVisible);
-  const on = active && visible;
   useEffect(() => {
-    if (!on) return;
+    if (!active) return;
     let raf = 0;
     let last = performance.now();
     const go = (now: number) => {
@@ -244,7 +240,7 @@ export function useLoop(active: boolean, tick: (dt: number) => void): void {
     };
     raf = requestAnimationFrame(go);
     return () => cancelAnimationFrame(raf);
-  }, [on]);
+  }, [active]);
 }
 
 /** 캔버스를 화면 배율에 맞춰 선명하게 (CSS 크기 w×h) */
@@ -290,55 +286,4 @@ export function localPoint(el: Element, clientX: number, clientY: number, cssW: 
   const r = el.getBoundingClientRect();
   const k = r.width > 0 && cssW > 0 ? r.width / cssW : 1;
   return [(clientX - r.left) / k, (clientY - r.top) / k];
-}
-
-/** 상자가 화면에 보이는가 (SimVisible은 engines/b-kit에 — 엔진 쪽 useLoop도 함께 읽는다) */
-export { SimVisible };
-export const useSimVisible = (): boolean => useContext(SimVisible);
-
-/** 요소가 화면(뷰포트) 근처에 보이는지 — margin px만큼 미리 켠다 */
-export function useOnScreen(ref: RefObject<HTMLElement | null>, margin = 120): boolean {
-  const [vis, setVis] = useState(true);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver((es) => setVis(es.some((e) => e.isIntersecting)), { rootMargin: `${margin}px` });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [ref, margin]);
-  return vis;
-}
-
-/**
- * 상자 안에서 고른 것을 Delete / Backspace로 지우기 — 노트 전체의 "선택한 그림 지우기"(App.tsx)보다 먼저 받아
- * 상자 자체가 지워지지 않게 막는다 (window 캡처 단계에서 stopPropagation).
- *   root: 이 시뮬 화면의 뿌리 요소. 마지막으로 누른 곳이 이 안일 때만 (여러 상자 중 지금 만지는 상자만) 반응한다.
- *   has(): 지금 안에서 고른 것이 있는가 · remove(): 그것을 지운다 (Undo 1단계로 저장하는 것은 remove의 몫)
- * 글 입력 칸에서 누른 키는 건드리지 않는다.
- */
-export function useDeleteKey(root: RefObject<HTMLElement | null>, has: () => boolean, remove: () => void): void {
-  const cb = useRef({ has, remove });
-  cb.current = { has, remove };
-  useEffect(() => {
-    let inside = false;
-    const down = (e: PointerEvent) => {
-      const el = root.current;
-      inside = !!el && e.target instanceof Node && el.contains(e.target);
-    };
-    const key = (e: KeyboardEvent) => {
-      if (!inside || (e.key !== "Delete" && e.key !== "Backspace") || e.ctrlKey || e.metaKey || e.altKey) return;
-      const t = e.target as HTMLElement | null;
-      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && (t as HTMLInputElement).type !== "range")) return;
-      if (!root.current?.isConnected || !cb.current.has()) return;
-      e.preventDefault();
-      e.stopPropagation();
-      cb.current.remove();
-    };
-    window.addEventListener("pointerdown", down, true);
-    window.addEventListener("keydown", key, true);
-    return () => {
-      window.removeEventListener("pointerdown", down, true);
-      window.removeEventListener("keydown", key, true);
-    };
-  }, [root]);
 }
