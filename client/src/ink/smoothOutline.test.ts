@@ -65,6 +65,8 @@ describe("smoothStrokePath — 잉크 선명도 v2", () => {
       smoothStrokePath(pts, { baseWidth: 2.6 });
       best = Math.min(best, performance.now() - t0);
     }
-    expect(best).toBeLessThan(25);
+    // GitHub 공용 러너는 이 PC보다 느리고 들쭉날쭉하다 (2026-12-29: 같은 코드가 29.8ms로 한 번 실패, 재실행 통과).
+    // 거기서는 넉넉히 50ms — 그래도 점 수에 제곱으로 느려지는 실수(수백 ms)는 잡힌다.
+    expect(best).toBeLessThan(process.env.CI ? 50 : 25);
   });
 });
