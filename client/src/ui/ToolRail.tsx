@@ -1,4 +1,3 @@
-import { tr } from "../i18n";
 import { ALargeSmall, Bandage, Bot, ImagePlus, WandSparkles, Eraser, Highlighter, Keyboard, Lasso, NotebookText, Pen, Redo2, Shapes, SquareFunction, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { theme } from "../render/theme";
@@ -20,35 +19,16 @@ import { PenOptions, StyleOptions } from "./PenPalette";
 export type RailTool = ToolKey;
 
 /** 도구 이름·아이콘 (도구 막대와 도구 막대 편집이 같이 쓴다) */
-// 읽을 때마다 지금 언어로 (언어를 바꾸면 바로 바뀌게 getter)
 export const TOOL_META: Record<ToolKey, [string, typeof Pen]> = {
-  get text(): [string, typeof Pen] {
-    return [tr("텍스트", "Text"), Keyboard];
-  },
-  get pen(): [string, typeof Pen] {
-    return [tr("펜", "Pen"), Pen];
-  },
-  get highlighter(): [string, typeof Pen] {
-    return [tr("형광펜", "Highlighter"), Highlighter];
-  },
-  get eraser(): [string, typeof Pen] {
-    return [tr("지우개", "Eraser"), Eraser];
-  },
-  get lasso(): [string, typeof Pen] {
-    return [tr("올가미", "Lasso"), Lasso];
-  },
-  get shape(): [string, typeof Pen] {
-    return [tr("도형", "Shapes"), Shapes];
-  },
-  get tape(): [string, typeof Pen] {
-    return [tr("마스킹 테이프", "Masking tape"), Bandage];
-  },
-  get laser(): [string, typeof Pen] {
-    return [tr("레이저 포인터", "Laser pointer"), WandSparkles];
-  },
-  get style(): [string, typeof Pen] {
-    return [tr("스타일 변경", "Restyle"), ALargeSmall];
-  },
+  text: ["텍스트", Keyboard],
+  pen: ["펜", Pen],
+  highlighter: ["형광펜", Highlighter],
+  eraser: ["지우개", Eraser],
+  lasso: ["올가미", Lasso],
+  shape: ["도형", Shapes],
+  tape: ["마스킹 테이프", Bandage],
+  laser: ["레이저 포인터", WandSparkles],
+  style: ["스타일 변경", ALargeSmall],
 };
 
 /** 패널 이름 — 도구마다 하나 + 쪽(속지·쪽 목록·내보내기) */
@@ -118,7 +98,7 @@ export function ToolRail({ tool, onTool, mode, onFormula, onAi, onFiles, disable
     const active = tool === t;
     const off = disabled.includes(t);
     return (
-      <RailButton key={t} label={label} active={active} disabled={off} onClick={() => choose(t)} hint={allPanels[t] ? tr("한 번 더 누르면 설정", "Tap again for settings") : undefined}>
+      <RailButton key={t} label={label} active={active} disabled={off} onClick={() => choose(t)} hint={allPanels[t] ? "한 번 더 누르면 설정" : undefined}>
         <Icon size={21} strokeWidth={1.6} color={active && color ? color : undefined} />
         {color && (
           <span
@@ -135,7 +115,7 @@ export function ToolRail({ tool, onTool, mode, onFormula, onAi, onFiles, disable
   return (
     <div ref={rootRef} style={{ position: "relative", flex: "0 0 auto", zIndex: 25, minWidth: 0, maxWidth: "100%" }}>
       <nav
-        aria-label={tr("도구", "Tools")}
+        aria-label="도구"
         style={{
           display: "flex",
           flexDirection: vertical ? "column" : "row",
@@ -160,17 +140,17 @@ export function ToolRail({ tool, onTool, mode, onFormula, onAi, onFiles, disable
           return btn(t, label, Icon, t === "pen" ? penColor : t === "highlighter" ? highlightColor : undefined);
         })}
         {divider}
-        <RailButton label={tr("실행 취소", "Undo")} disabled={!canUndo} onClick={() => sessionStore.getState().undo()}>
+        <RailButton label="실행 취소" disabled={!canUndo} onClick={() => sessionStore.getState().undo()}>
           <Undo2 size={21} strokeWidth={1.6} />
         </RailButton>
-        <RailButton label={tr("다시 실행", "Redo")} disabled={!canRedo} onClick={() => sessionStore.getState().redo()}>
+        <RailButton label="다시 실행" disabled={!canRedo} onClick={() => sessionStore.getState().redo()}>
           <Redo2 size={21} strokeWidth={1.6} />
         </RailButton>
         {divider}
-        <RailButton label={tr("쪽", "Pages")} hint={tr("속지·쪽 목록·쪽 전체 내보내기", "Paper, page list and export all pages")} active={panel === "page"} onClick={() => setPanel((p) => (p === "page" ? null : "page"))}>
+        <RailButton label="쪽" hint="속지·쪽 목록·쪽 전체 내보내기" active={panel === "page"} onClick={() => setPanel((p) => (p === "page" ? null : "page"))}>
           <NotebookText size={21} strokeWidth={1.6} />
         </RailButton>
-        <RailButton label={tr("사진·PDF 넣기", "Insert photo or PDF")} hint={tr("사진은 옮길 수 있는 그림으로, PDF는 새 쪽으로", "Photos become movable images; PDFs become new pages")} onClick={() => fileRef.current?.click()}>
+        <RailButton label="사진·PDF 넣기" hint="사진은 옮길 수 있는 그림으로, PDF는 새 쪽으로" onClick={() => fileRef.current?.click()}>
           <ImagePlus size={21} strokeWidth={1.6} />
         </RailButton>
         <input
@@ -185,10 +165,10 @@ export function ToolRail({ tool, onTool, mode, onFormula, onAi, onFiles, disable
             if (files.length) onFiles?.(files);
           }}
         />
-        <RailButton label={tr("수식·그래프 입력", "Formulas and graphs")} hint={tr("식·그래프·화학·AI에게 부탁", "Equations, graphs, chemistry, or ask AI")} onClick={onFormula}>
+        <RailButton label="수식·그래프 입력" hint="식·그래프·화학·AI에게 부탁" onClick={onFormula}>
           <SquareFunction size={21} strokeWidth={1.6} />
         </RailButton>
-        <RailButton label={tr("AI 설정", "AI settings")} hint={tr("손글씨 인식·AI 그리기에 쓸 모델", "Models for handwriting recognition and AI drawing")} onClick={onAi}>
+        <RailButton label="AI 설정" hint="손글씨 인식·AI 그리기에 쓸 모델" onClick={onAi}>
           <Bot size={21} strokeWidth={1.6} />
         </RailButton>
       </nav>
@@ -200,7 +180,7 @@ export function ToolRail({ tool, onTool, mode, onFormula, onAi, onFiles, disable
         <div
           role="dialog"
           className="sl-pop"
-          aria-label={tr(`${shown} 설정`, `${shown} settings`)}
+          aria-label={`${shown} 설정`}
           style={{
             position: "absolute",
             ...(vertical

@@ -5,7 +5,6 @@ import { regionAt, regionMask, simplestExpr, toggleRegion, vennCircles, vennCont
 import { sessionStore } from "../store/session";
 import { isFresh } from "./Shape2DView";
 import { plot, theme } from "./theme";
-import { tr } from "../i18n";
 
 /**
  * 벤 다이어그램 — 전체집합 사각형 + 원 2·3개, 식의 영역을 칠한다.
@@ -72,7 +71,7 @@ export function VennObject({ item, interactive = false }: { item: ObjectItem; in
     const r = e.currentTarget.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width;
     const y = ((e.clientY - r.top) / r.height) * 0.72;
-    commit(toggleRegion({ sets: data.sets, expr: data.expr }, regionAt(data.sets.length, x, y)), data.sets, tr("벤 영역", "Venn region"));
+    commit(toggleRegion({ sets: data.sets, expr: data.expr }, regionAt(data.sets.length, x, y)), data.sets, "벤 영역");
   };
   /** 두 집합 ↔ 세 집합 (칠한 영역은 C 밖/안 모두로 옮긴다) */
   const switchSets = () => {
@@ -81,7 +80,7 @@ export function VennObject({ item, interactive = false }: { item: ObjectItem; in
     const old = regionMask({ sets: data.sets, expr: data.expr });
     let mask = 0;
     for (let m = 0; m < 1 << sets.length; m++) if ((old >> (m & 3)) & 1) mask |= 1 << m;
-    commit(simplestExpr(sets, mask), sets, tr("집합 수", "Number of sets"));
+    commit(simplestExpr(sets, mask), sets, "집합 수");
   };
 
   return (
@@ -107,12 +106,12 @@ export function VennObject({ item, interactive = false }: { item: ObjectItem; in
       <div style={{ marginTop: theme.space[2], textAlign: "center", fontSize: 17, color: theme.color.ink }} dangerouslySetInnerHTML={{ __html: caption }} />
       {interactive && (
         <div data-export-skip style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 8, marginTop: 4, fontSize: 12, color: theme.color.asymptote }}>
-          <span>{tr("영역을 톡 눌러 칠하거나 지워요", "Tap a region to shade or clear it")}</span>
+          <span>영역을 톡 눌러 칠하거나 지워요</span>
           <button type="button" onClick={switchSets} style={{ pointerEvents: "auto", padding: "4px 10px", border: `1px solid ${theme.color.sub}`, borderRadius: 999, background: theme.color.bg, color: theme.color.ink, fontSize: 12, cursor: "pointer", whiteSpace: "nowrap" }}>
-            {data.sets.length === 2 ? tr("집합 3개로", "Use 3 sets") : tr("집합 2개로", "Use 2 sets")}
+            {data.sets.length === 2 ? "집합 3개로" : "집합 2개로"}
           </button>
-          <button type="button" onClick={() => commit("∅", data.sets, tr("벤 지우기", "Clear Venn"))} style={{ pointerEvents: "auto", padding: "4px 10px", border: `1px solid ${theme.color.sub}`, borderRadius: 999, background: theme.color.bg, color: theme.color.ink, fontSize: 12, cursor: "pointer", whiteSpace: "nowrap" }}>
-            {tr("모두 지우기", "Clear all")}
+          <button type="button" onClick={() => commit("∅", data.sets, "벤 지우기")} style={{ pointerEvents: "auto", padding: "4px 10px", border: `1px solid ${theme.color.sub}`, borderRadius: 999, background: theme.color.bg, color: theme.color.ink, fontSize: 12, cursor: "pointer", whiteSpace: "nowrap" }}>
+            모두 지우기
           </button>
         </div>
       )}

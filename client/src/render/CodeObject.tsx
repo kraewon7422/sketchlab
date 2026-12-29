@@ -8,7 +8,6 @@ import type { ObjectItem } from "../ink/types";
 import { sessionStore } from "../store/session";
 import { isFresh } from "./Shape2DView";
 import { theme } from "./theme";
-import { tr } from "../i18n";
 
 /**
  * 코드 블록 (7단계) — 이름 붙은 실행 셀. ▶ 실행 · ⏩ 이 쪽의 셀 모두 (위에서 아래로) · ↺ 변수 지우기.
@@ -25,14 +24,11 @@ const LANG_BADGE: Record<Lang, [string, string, string]> = {
   r: ["R", "#E3F1FF", "#1E5AA8"],
   c: ["C", "#ECEFF4", "#3C4A63"],
   cpp: ["C++", "#E8EDFB", "#2F4FA2"],
-  get java(): [string, string, string] {
-    return [tr("Java · 온라인", "Java · online"), "#FDECE4", "#A6461F"];
-  },
+  java: ["Java · 온라인", "#FDECE4", "#A6461F"],
   html: ["HTML", "#FDE9E3", "#B23A16"],
 };
 /** 처음 불러올 때 안내 */
-const loadingText = (lang: Lang): string | undefined =>
-  lang === "python" ? tr("파이썬 준비 중… (처음 한 번, 몇 초)", "Loading Python… (first time only, a few seconds)") : lang === "r" ? tr("R 준비 중… (처음 한 번, 약 20 MB · 10~30초)", "Loading R… (first time only, about 20 MB · 10–30 s)") : undefined;
+const LOADING: Partial<Record<Lang, string>> = { python: "파이썬 준비 중… (처음 한 번, 몇 초)", r: "R 준비 중… (처음 한 번, 약 20 MB · 10~30초)" };
 const MONO = "'JetBrains Mono', 'D2Coding', Consolas, 'Courier New', monospace";
 
 /** 셀마다 실행 상태 (화면에만) */
@@ -53,7 +49,7 @@ export async function runCodeItem(id: string): Promise<void> {
     const r = await runCell(item.ir.data.lang, item.ir.data.source, (s) => setStatus(id, s), item.ir.data.stdin ?? "");
     const now = codeItem(id);
     if (!now) return;
-    sessionStore.getState().commitObjectIR(id, now.ir, { ...now.ir, data: { ...now.ir.data, output: { items: r.items, ms: Math.round(r.ms), ranAt: Date.now() } } }, tr("코드 실행", "Run code"));
+    sessionStore.getState().commitObjectIR(id, now.ir, { ...now.ir, data: { ...now.ir.data, output: { items: r.items, ms: Math.round(r.ms), ranAt: Date.now() } } }, "코드 실행");
   } finally {
     setStatus(id, undefined);
   }
@@ -111,7 +107,7 @@ function CodeBox({ item, ir, interactive }: { item: ObjectItem; ir: CodeIR; inte
     sessionStore.getState().commitObjectIR(item.id, now.ir, { ...now.ir, data: next }, label);
   };
   const saveDraft = () => {
-    if (draft !== null) save({ source: draft.slice(0, 20000) }, tr("코드 고치기", "Edit code"));
+    if (draft !== null) save({ source: draft.slice(0, 20000) }, "코드 고치기");
     setDraft(null);
   };
   const run = () => {
@@ -133,11 +129,11 @@ function CodeBox({ item, ir, interactive }: { item: ObjectItem; ir: CodeIR; inte
     >
       <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 8px 6px 12px", borderBottom: `1px solid ${theme.color.sub}`, background: "#F3F4F7" }}>
         <input
-          aria-label={tr("셀 이름", "Cell name")}
+          aria-label="셀 이름"
           value={name ?? data.name}
           onChange={(e) => setName(e.target.value.slice(0, 40))}
           onBlur={() => {
-            if (name !== null) save({ name: name.trim() || data.name }, tr("셀 이름", "Cell name"));
+            if (name !== null) save({ name: name.trim() || data.name }, "셀 이름");
             setName(null);
           }}
           style={{ flex: "1 1 auto", minWidth: 0, border: "none", background: "transparent", fontSize: 13.5, fontWeight: 600, color: theme.color.ink, pointerEvents: live, padding: 0 }}
@@ -150,23 +146,23 @@ function CodeBox({ item, ir, interactive }: { item: ObjectItem; ir: CodeIR; inte
             {data.lang !== "html" && (
               <button
                 type="button"
-                aria-label={tr("프로그램 입력 칸", "Program input")}
+                aria-label="프로그램 입력 칸"
                 aria-pressed={showStdin}
-                title={tr("프로그램 입력 칸 (scanf · cin · input() · Scanner · readline)", "Program input (scanf · cin · input() · Scanner · readline)")}
+                title="프로그램 입력 칸 (scanf · cin · input() · Scanner · readline)"
                 onClick={() => setStdinOpen((o) => !o)}
                 style={{ ...btn, padding: "0 8px", background: showStdin ? "#E8EEF9" : "transparent", color: showStdin ? theme.color.accent : theme.color.asymptote }}
               >
-                {tr("입력", "Input")}
+                입력
               </button>
             )}
-            <button type="button" aria-label={tr("변수 모두 지우기 (새로 시작)", "Clear all variables (start fresh)")} title={tr("변수 모두 지우기 (새로 시작)", "Clear all variables (start fresh)")} onClick={() => resetKernels()} style={{ ...btn, padding: 0, background: "transparent", color: theme.color.asymptote }}>
+            <button type="button" aria-label="변수 모두 지우기 (새로 시작)" title="변수 모두 지우기 (새로 시작)" onClick={() => resetKernels()} style={{ ...btn, padding: 0, background: "transparent", color: theme.color.asymptote }}>
               <RotateCcw size={15} />
             </button>
-            <button type="button" aria-label={tr("이 쪽의 셀 모두 실행", "Run all cells on this page")} title={tr("이 쪽의 셀 모두 실행 (위에서 아래로)", "Run all cells on this page (top to bottom)")} onClick={() => (saveDraft(), void runAllCode())} style={{ ...btn, padding: 0, background: "transparent", color: theme.color.accent }}>
+            <button type="button" aria-label="이 쪽의 셀 모두 실행" title="이 쪽의 셀 모두 실행 (위에서 아래로)" onClick={() => (saveDraft(), void runAllCode())} style={{ ...btn, padding: 0, background: "transparent", color: theme.color.accent }}>
               <FastForward size={16} />
             </button>
             <button type="button" onClick={run} disabled={busy} style={{ ...btn, background: theme.color.accent, color: "#fff", opacity: busy ? 0.6 : 1 }}>
-              <Play size={14} fill="#fff" /> {data.lang === "html" ? tr("보기", "View") : tr("실행", "Run")}
+              <Play size={14} fill="#fff" /> {data.lang === "html" ? "보기" : "실행"}
             </button>
           </>
         )}
@@ -176,16 +172,16 @@ function CodeBox({ item, ir, interactive }: { item: ObjectItem; ir: CodeIR; inte
         <pre
           role="button"
           tabIndex={interactive ? 0 : -1}
-          aria-label={tr(`${data.name} 코드 고치기`, `Edit ${data.name} code`)}
+          aria-label={`${data.name} 코드 고치기`}
           onClick={() => interactive && setEditing(true)}
           onKeyDown={(e) => e.key === "Enter" && interactive && setEditing(true)}
           style={{ ...codeStyle, margin: 0, minHeight: `${3 * 1.5}em`, overflowX: "auto", cursor: interactive ? "text" : undefined, color: source ? theme.color.ink : theme.color.asymptote }}
         >
-          {source || tr("print('안녕')  ← 눌러서 코드 쓰기", "print('hello')  ← tap to write code")}
+          {source || "print('안녕')  ← 눌러서 코드 쓰기"}
         </pre>
       ) : (
       <textarea
-        aria-label={tr(`${data.name} 코드`, `${data.name} code`)}
+        aria-label={`${data.name} 코드`}
         value={source}
         autoFocus
         spellCheck={false}
@@ -215,22 +211,22 @@ function CodeBox({ item, ir, interactive }: { item: ObjectItem; ir: CodeIR; inte
       )}
       {showStdin && data.lang !== "html" && (
         <div style={{ borderTop: `1px dashed ${theme.color.sub}`, padding: "6px 12px", display: "grid", gap: 4, background: "#F7F9FC" }}>
-          <span style={{ fontSize: 11.5, color: theme.color.asymptote }}>{tr("프로그램 입력 — 한 줄에 하나씩 (scanf · cin · input() · Scanner · readline이 위에서부터 읽어요)", "Program input — one per line (scanf · cin · input() · Scanner · readline read from the top)")}</span>
+          <span style={{ fontSize: 11.5, color: theme.color.asymptote }}>프로그램 입력 — 한 줄에 하나씩 (scanf · cin · input() · Scanner · readline이 위에서부터 읽어요)</span>
           <textarea
-            aria-label={tr(`${data.name} 프로그램 입력`, `${data.name} program input`)}
+            aria-label={`${data.name} 프로그램 입력`}
             value={stdinDraft ?? data.stdin ?? ""}
             rows={Math.max(2, Math.min(8, (stdinDraft ?? data.stdin ?? "").split("\n").length))}
             spellCheck={false}
-            placeholder={tr("예: 5\n3 4", "e.g. 5\n3 4")}
+            placeholder={"예: 5\n3 4"}
             onChange={(e) => setStdinDraft(e.target.value.slice(0, 20000))}
             onBlur={() => {
-              if (stdinDraft !== null) save({ stdin: stdinDraft }, tr("프로그램 입력", "Program input"));
+              if (stdinDraft !== null) save({ stdin: stdinDraft }, "프로그램 입력");
               setStdinDraft(null);
             }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && (e.shiftKey || e.ctrlKey || e.metaKey)) {
                 e.preventDefault();
-                if (stdinDraft !== null) save({ stdin: stdinDraft }, tr("프로그램 입력", "Program input"));
+                if (stdinDraft !== null) save({ stdin: stdinDraft }, "프로그램 입력");
                 setStdinDraft(null);
                 run();
               }
@@ -242,16 +238,16 @@ function CodeBox({ item, ir, interactive }: { item: ObjectItem; ir: CodeIR; inte
       {(busy || out) && (
         <div data-code-output style={{ borderTop: `1px dashed ${theme.color.sub}`, padding: "8px 12px 10px", display: "grid", gap: 8 }}>
           {busy ? (
-            <div style={{ fontSize: 12.5, color: theme.color.accent }}>{status === "loading" ? (loadingText(data.lang) ?? tr("준비 중…", "Loading…")) : data.lang === "java" ? tr("온라인에서 컴파일·실행 중…", "Compiling and running online…") : tr("실행 중…", "Running…")}</div>
+            <div style={{ fontSize: 12.5, color: theme.color.accent }}>{status === "loading" ? (LOADING[data.lang] ?? "준비 중…") : data.lang === "java" ? "온라인에서 컴파일·실행 중…" : "실행 중…"}</div>
           ) : (
             out && (
               <>
-                {out.items.length === 0 && <div style={{ fontSize: 12.5, color: theme.color.asymptote }}>{tr("(출력 없음)", "(no output)")}</div>}
+                {out.items.length === 0 && <div style={{ fontSize: 12.5, color: theme.color.asymptote }}>(출력 없음)</div>}
                 {out.items.map((o, i) => (
                   <OutputView key={i} o={o} width={W - 24} live={live} />
                 ))}
                 <div data-export-skip style={{ fontSize: 11, color: theme.color.asymptote }}>
-                  {out.ms < 1000 ? `${Math.max(1, out.ms)}ms` : tr(`${(out.ms / 1000).toFixed(1)}초`, `${(out.ms / 1000).toFixed(1)} s`)} · {new Date(out.ranAt).toLocaleTimeString(tr("ko-KR", "en-US"), { hour: "2-digit", minute: "2-digit" })}
+                  {out.ms < 1000 ? `${Math.max(1, out.ms)}ms` : `${(out.ms / 1000).toFixed(1)}초`} · {new Date(out.ranAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}
                 </div>
               </>
             )
@@ -289,12 +285,12 @@ function OutputView({ o, width, live }: { o: CodeOutput; width: number; live: "a
     );
   if (o.t === "image")
     // R plot() 등 — 상자 폭에 맞춰
-    return <img src={o.src} alt={tr("코드가 그린 그림", "Plot drawn by the code")} width={Math.min(width, o.w)} style={{ display: "block", height: "auto", borderRadius: 6, border: `1px solid ${theme.color.sub}` }} />;
+    return <img src={o.src} alt="코드가 그린 그림" width={Math.min(width, o.w)} style={{ display: "block", height: "auto", borderRadius: 6, border: `1px solid ${theme.color.sub}` }} />;
   if (o.t === "html")
     // HTML 셀: 샌드박스 안에서만 (노트·저장소·다른 사이트에 손대지 못한다)
     return (
       <iframe
-        title={tr("HTML 결과", "HTML output")}
+        title="HTML 결과"
         sandbox="allow-scripts"
         srcDoc={o.html}
         style={{ width: "100%", height: 240, border: `1px solid ${theme.color.sub}`, borderRadius: 6, background: "#fff", pointerEvents: "auto", resize: "vertical" }}

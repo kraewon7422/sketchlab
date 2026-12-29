@@ -1,7 +1,6 @@
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import { A4, type Layout, type Paper } from "./paper";
-import { tr } from "../i18n";
 
 /**
  * 페이지 목록 (노트 앱의 여러 쪽). 각 쪽의 그림은 IndexedDB에 따로 저장된다 (persistence.ts).
@@ -30,19 +29,7 @@ export interface PagesState {
 }
 
 /** 처음 쓰는 기기·예전 버전의 한 쪽짜리 노트는 이 쪽이 된다 (저장 키도 예전 그대로) */
-export const FIRST_PAGE: PageMeta = {
-  id: "p1",
-  get title() {
-    return defaultPageTitle(1);
-  },
-  background: "blank",
-  createdAt: 0,
-};
-
-/** 새 쪽의 처음 이름 ("3쪽" · "Page 3") — 만들 때의 언어로 저장된다 */
-export function defaultPageTitle(n: number): string {
-  return tr(`${n}쪽`, `Page ${n}`);
-}
+export const FIRST_PAGE: PageMeta = { id: "p1", title: "1쪽", background: "blank", createdAt: 0 };
 
 export const pagesStore = createStore<PagesState>((set) => ({
   pages: [FIRST_PAGE],

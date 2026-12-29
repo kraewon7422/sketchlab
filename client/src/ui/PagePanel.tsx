@@ -1,4 +1,3 @@
-import { tr } from "../i18n";
 import { ChevronDown, ChevronUp, FilePlus, Pencil, Trash2 } from "lucide-react";
 import { useState, type ReactElement } from "react";
 import { PageBackground } from "../render/PageBackground";
@@ -19,17 +18,13 @@ import { TOOL_META } from "./ToolRail";
  *   내보내기: 쪽 전체 이미지 · PDF(인쇄) · 공유
  */
 
-const backgrounds = (): Array<[Background, string]> => [
-  ["blank", tr("빈 종이", "Blank")],
-  ["ruled", tr("줄", "Lined")],
-  ["grid", tr("모눈", "Grid")],
-  ["graph", tr("그래프", "Graph")],
-  ["dots", tr("점", "Dotted")],
+const BACKGROUNDS: Array<[Background, string]> = [
+  ["blank", "빈 종이"],
+  ["ruled", "줄"],
+  ["grid", "모눈"],
+  ["graph", "그래프"],
+  ["dots", "점"],
 ];
-
-/** 쪽 모양 이름 — 다섯 칸에 들어가게 영어는 짧은 말로 */
-const layoutName = (k: Layout, ko: string): string =>
-  tr(ko, { canvas: "Canvas", vertical: "Vertical", horizontal: "Sideways", two: "2 pages", continuous: "Endless" }[k]);
 
 export function PagePanel({ onMessage }: { onMessage: (m: string) => void }): ReactElement {
   const pages = usePages((s) => s.pages);
@@ -63,13 +58,13 @@ export function PagePanel({ onMessage }: { onMessage: (m: string) => void }): Re
       if (navigator.canShare?.({ files: [file] })) {
         try {
           await navigator.share({ files: [file] });
-          onMessage(tr("백업을 공유했어요", "Backup shared"));
+          onMessage("백업을 공유했어요");
         } catch {
           /* 사용자가 닫음 */
         }
         return;
       }
-      onMessage(tr("이 기기는 공유를 지원하지 않아 파일로 저장해요", "Sharing isn't supported on this device, so it's saved as a file"));
+      onMessage("이 기기는 공유를 지원하지 않아 파일로 저장해요");
     }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -78,16 +73,16 @@ export function PagePanel({ onMessage }: { onMessage: (m: string) => void }): Re
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-    onMessage(tr("이 노트를 파일로 저장했어요 · 다른 기기의 보관함에서 '노트 파일 가져오기'로 열어요", "Note saved as a file · On another device, open it with 'Import note file' in the library"));
+    onMessage("이 노트를 파일로 저장했어요 · 다른 기기의 보관함에서 '노트 파일 가져오기'로 열어요");
   };
   const restore = async (file: File) => {
     commitTextEdit();
     try {
       const { importNoteFile } = await import("../store/noteFile");
       await importNoteFile(file, file.name.replace(/\.(sketchlab|json)$/i, ""), null);
-      onMessage(tr("새 노트로 가져왔어요 · 노트 보관함에 있어요", "Imported as a new note · You'll find it in the library"));
+      onMessage("새 노트로 가져왔어요 · 노트 보관함에 있어요");
     } catch (e) {
-      onMessage(e instanceof Error ? e.message : tr("불러오지 못했어요", "Couldn't import the file"));
+      onMessage(e instanceof Error ? e.message : "불러오지 못했어요");
     }
   };
 
@@ -103,15 +98,15 @@ export function PagePanel({ onMessage }: { onMessage: (m: string) => void }): Re
 
   return (
     <div style={{ display: "grid", gap: theme.space[2] }}>
-      <strong style={{ fontSize: 14 }}>{tr("쪽", "Pages")}</strong>
+      <strong style={{ fontSize: 14 }}>쪽</strong>
 
-      {section(tr("속지", "Paper"))}
+      {section("속지")}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 6 }}>
-        {backgrounds().map(([bg, label]) => (
+        {BACKGROUNDS.map(([bg, label]) => (
           <button
             key={bg}
             type="button"
-            aria-label={tr(`속지 ${label}`, `Paper: ${label}`)}
+            aria-label={`속지 ${label}`}
             aria-pressed={current?.background === bg}
             onClick={() => setBackground(bg)}
             style={{ display: "grid", gap: 2, justifyItems: "center", padding: 2, border: "none", background: "transparent", cursor: "pointer" }}
@@ -131,16 +126,15 @@ export function PagePanel({ onMessage }: { onMessage: (m: string) => void }): Re
         ))}
       </div>
 
-      {section(tr("쪽 모양", "Page layout"))}
+      {section("쪽 모양")}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 4 }}>
-        {LAYOUTS.map(([k, ko]) => {
-          const label = layoutName(k, ko);
+        {LAYOUTS.map(([k, label]) => {
           const on = (current?.layout ?? "canvas") === k;
           return (
             <button
               key={k}
               type="button"
-              aria-label={tr(`쪽 모양 ${label}`, `Page layout: ${label}`)}
+              aria-label={`쪽 모양 ${label}`}
               aria-pressed={on}
               onClick={() => {
                 commitTextEdit();
@@ -156,14 +150,14 @@ export function PagePanel({ onMessage }: { onMessage: (m: string) => void }): Re
       </div>
       {current?.layout && current.layout !== "canvas" && (
         <div style={{ display: "flex", alignItems: "center", gap: theme.space[2], fontSize: 13 }}>
-          <span style={{ flex: 1, color: theme.color.asymptote }}>{tr(`종이 ${Math.max(1, current.sheets ?? 1)}장 · 마지막 장에 쓰면 저절로 한 장 더`, `${Math.max(1, current.sheets ?? 1)} sheet(s) · Writing on the last one adds another`)}</span>
+          <span style={{ flex: 1, color: theme.color.asymptote }}>종이 {Math.max(1, current.sheets ?? 1)}장 · 마지막 장에 쓰면 저절로 한 장 더</span>
           <button type="button" onClick={addSheet} style={{ ...wide, height: 32, padding: "0 10px", fontSize: 13, cursor: "pointer" }}>
-            {tr("+ 한 장", "+ Sheet")}
+            + 한 장
           </button>
         </div>
       )}
 
-      {section(tr(`쪽 (${pages.length})`, `Pages (${pages.length})`))}
+      {section(`쪽 (${pages.length})`)}
       <div style={{ display: "grid", gap: 2, maxHeight: 260, overflowY: "auto" }}>
         {pages.map((p, i) => {
           const active = p.id === currentId;
@@ -173,7 +167,7 @@ export function PagePanel({ onMessage }: { onMessage: (m: string) => void }): Re
                 <input
                   autoFocus
                   defaultValue={p.title}
-                  aria-label={tr("쪽 이름", "Page name")}
+                  aria-label="쪽 이름"
                   onBlur={(e) => {
                     renamePage(p.id, e.target.value);
                     setRenaming(null);
@@ -194,13 +188,13 @@ export function PagePanel({ onMessage }: { onMessage: (m: string) => void }): Re
                   {p.title}
                 </button>
               )}
-              <button type="button" aria-label={tr("이름 바꾸기", "Rename")} title={tr("이름 바꾸기", "Rename")} onClick={() => setRenaming(p.id)} style={small}>
+              <button type="button" aria-label="이름 바꾸기" title="이름 바꾸기" onClick={() => setRenaming(p.id)} style={small}>
                 <Pencil size={15} />
               </button>
-              <button type="button" aria-label={tr("위로", "Move up")} title={tr("위로", "Move up")} disabled={i === 0} onClick={() => movePage(p.id, -1)} style={{ ...small, opacity: i === 0 ? 0.3 : 1 }}>
+              <button type="button" aria-label="위로" title="위로" disabled={i === 0} onClick={() => movePage(p.id, -1)} style={{ ...small, opacity: i === 0 ? 0.3 : 1 }}>
                 <ChevronUp size={16} />
               </button>
-              <button type="button" aria-label={tr("아래로", "Move down")} title={tr("아래로", "Move down")} disabled={i === pages.length - 1} onClick={() => movePage(p.id, 1)} style={{ ...small, opacity: i === pages.length - 1 ? 0.3 : 1 }}>
+              <button type="button" aria-label="아래로" title="아래로" disabled={i === pages.length - 1} onClick={() => movePage(p.id, 1)} style={{ ...small, opacity: i === pages.length - 1 ? 0.3 : 1 }}>
                 <ChevronDown size={16} />
               </button>
               {confirmDelete === p.id ? (
@@ -212,10 +206,10 @@ export function PagePanel({ onMessage }: { onMessage: (m: string) => void }): Re
                   }}
                   style={{ ...small, width: "auto", padding: "0 8px", color: theme.color.bg, background: theme.color.danger, fontSize: 12 }}
                 >
-                  {pages.length > 1 ? tr("지우기", "Delete") : tr("비우기", "Clear")}
+                  {pages.length > 1 ? "지우기" : "비우기"}
                 </button>
               ) : (
-                <button type="button" aria-label={tr("쪽 지우기", "Delete page")} title={tr("쪽 지우기", "Delete page")} onClick={() => setConfirmDelete(p.id)} style={{ ...small, color: theme.color.danger }}>
+                <button type="button" aria-label="쪽 지우기" title="쪽 지우기" onClick={() => setConfirmDelete(p.id)} style={{ ...small, color: theme.color.danger }}>
                   <Trash2 size={15} />
                 </button>
               )}
@@ -229,20 +223,20 @@ export function PagePanel({ onMessage }: { onMessage: (m: string) => void }): Re
         onClick={() => void go(addPage)}
         style={{ height: 40, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, border: `1px dashed ${theme.color.accent}`, borderRadius: theme.radius.s, background: theme.color.bg, color: theme.color.accent, fontSize: 14, cursor: "pointer" }}
       >
-        <FilePlus size={16} /> {tr("새 쪽", "New page")}
+        <FilePlus size={16} /> 새 쪽
       </button>
 
-      {section(tr("이 노트를 파일로 (다른 기기로 옮기기·보관)", "Save this note as a file (to move or keep)"))}
+      {section("이 노트를 파일로 (다른 기기로 옮기기·보관)")}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
         <button type="button" onClick={() => void backup("save")} style={wide}>
-          {tr("파일로 백업", "Back up to file")}
+          파일로 백업
         </button>
         <button type="button" onClick={() => void backup("share")} style={wide}>
-          {tr("백업 공유", "Share backup")}
+          백업 공유
         </button>
       </div>
       <label style={{ ...wide, display: "grid", placeItems: "center", cursor: "pointer" }}>
-        {tr("노트 파일 가져오기 (새 노트로)", "Import note file (as a new note)")}
+        노트 파일 가져오기 (새 노트로)
         <input
           type="file"
           accept=".sketchlab,.json,application/zip,application/json"
@@ -255,25 +249,25 @@ export function PagePanel({ onMessage }: { onMessage: (m: string) => void }): Re
         />
       </label>
       <span style={{ fontSize: 12, color: theme.color.asymptote, marginTop: -theme.space[1] }}>
-        {tr("백업 파일을 구글 드라이브·삼성 클라우드·카카오톡 등으로 옮겨 다른 기기에서 불러오세요", "Move the backup via Google Drive, Samsung Cloud, a messenger and so on, then import it on the other device")}
+        백업 파일을 구글 드라이브·삼성 클라우드·카카오톡 등으로 옮겨 다른 기기에서 불러오세요
       </span>
 
-      {section(tr("도구 막대 (순서 바꾸기 · 숨기기)", "Toolbar (reorder · hide)"))}
+      {section("도구 막대 (순서 바꾸기 · 숨기기)")}
       <ToolbarEditor />
 
-      {section(tr("화면", "Display"))}
+      {section("화면")}
       <label style={{ display: "flex", alignItems: "center", gap: theme.space[2], fontSize: 14 }}>
         <input type="checkbox" checked={dark} onChange={(e) => penStore.getState().set({ dark: e.target.checked })} style={{ width: 18, height: 18, accentColor: theme.color.accent }} />
-        {tr("어두운 화면", "Dark mode")}
+        어두운 화면
       </label>
 
-      {section(tr("이 쪽 내보내기", "Export this page"))}
+      {section("이 쪽 내보내기")}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
         {(
           [
-            ["png", tr("이미지", "Image")],
+            ["png", "이미지"],
             ["pdf", "PDF"],
-            ["share", tr("공유", "Share")],
+            ["share", "공유"],
           ] as const
         ).map(([k, label]) => (
           <button
@@ -360,18 +354,18 @@ function ToolbarEditor(): ReactElement {
             <label style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, color: theme.color.asymptote }}>
               <input
                 type="checkbox"
-                aria-label={tr(`${label} 보이기`, `Show ${label}`)}
+                aria-label={`${label} 보이기`}
                 checked={shown}
                 disabled={t === "pen"}
                 onChange={(e) => penStore.getState().set({ hiddenTools: e.target.checked ? hidden.filter((h) => h !== t) : [...hidden, t] })}
                 style={{ width: 16, height: 16, accentColor: theme.color.accent }}
               />
-              {tr("보이기", "Show")}
+              보이기
             </label>
-            <button type="button" aria-label={tr(`${label} 위로`, `Move ${label} up`)} disabled={i === 0} onClick={() => move(t, -1)} style={{ ...btn, opacity: i === 0 ? 0.3 : 1 }}>
+            <button type="button" aria-label={`${label} 위로`} disabled={i === 0} onClick={() => move(t, -1)} style={{ ...btn, opacity: i === 0 ? 0.3 : 1 }}>
               <ChevronUp size={16} />
             </button>
-            <button type="button" aria-label={tr(`${label} 아래로`, `Move ${label} down`)} disabled={i === order.length - 1} onClick={() => move(t, 1)} style={{ ...btn, opacity: i === order.length - 1 ? 0.3 : 1 }}>
+            <button type="button" aria-label={`${label} 아래로`} disabled={i === order.length - 1} onClick={() => move(t, 1)} style={{ ...btn, opacity: i === order.length - 1 ? 0.3 : 1 }}>
               <ChevronDown size={16} />
             </button>
           </div>
@@ -382,7 +376,7 @@ function ToolbarEditor(): ReactElement {
         onClick={() => penStore.getState().set({ toolOrder: [...TOOL_KEYS], hiddenTools: [] })}
         style={{ justifySelf: "start", marginTop: 2, padding: "4px 8px", border: `1px solid ${theme.color.sub}`, borderRadius: theme.radius.s, background: theme.color.bg, fontSize: 12, color: theme.color.ink, cursor: "pointer" }}
       >
-        {tr("처음대로", "Reset")}
+        처음대로
       </button>
     </div>
   );

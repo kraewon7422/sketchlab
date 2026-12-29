@@ -2,11 +2,10 @@ import type { CanvasItem } from "../ink/types";
 import { libraryStore } from "./library";
 import { getMedia, mediaIdsOf, migrateItemMedia, putMedia } from "./media";
 import { createNote } from "./noteActions";
-import { defaultPageTitle, itemsKey, pagesStore, type Background, type PageMeta } from "./pages";
+import { itemsKey, pagesStore, type Background, type PageMeta } from "./pages";
 import type { Layout } from "./paper";
 import { loadItems, loadPages, reviveItems } from "./persistence";
 import { sessionStore } from "./session";
-import { tr } from "../i18n";
 
 /**
  * 노트 파일 (.sketchlab) — 노트 한 권을 파일 하나로 (다른 기기로 옮기기·보관). 삼성노트 .sdocx처럼 zip 꾸러미:
@@ -45,7 +44,7 @@ async function notePages(noteId: string): Promise<Array<{ meta: PageMetaOut; ite
     out.push({ meta, items: [...items] });
   }
   // 한 번도 열지 않은 노트는 저장된 쪽 목록이 없다 — 빈 쪽 하나로
-  if (out.length === 0) out.push({ meta: { title: defaultPageTitle(1), background: "blank" }, items: [] });
+  if (out.length === 0) out.push({ meta: { title: "1쪽", background: "blank" }, items: [] });
   return out;
 }
 
@@ -53,7 +52,7 @@ async function notePages(noteId: string): Promise<Array<{ meta: PageMetaOut; ite
 export async function buildNoteZip(noteId: string): Promise<{ blob: Blob; title: string }> {
   const { default: JSZip } = await import("jszip");
   const zip = new JSZip();
-  const title = libraryStore.getState().notes.find((n) => n.id === noteId)?.title ?? tr("노트", "Note");
+  const title = libraryStore.getState().notes.find((n) => n.id === noteId)?.title ?? "노트";
   const pages = await notePages(noteId);
   const manifest: Manifest = { format: FORMAT, version: VERSION, title, exportedAt: new Date().toISOString(), pages: [], media: [] };
   const seen = new Set<string>();
@@ -77,7 +76,7 @@ export async function buildNoteZip(noteId: string): Promise<{ blob: Blob; title:
 }
 
 export function noteFileName(title: string): string {
-  return `${title.replace(/[\\/:*?"<>|]/g, "_").slice(0, 60) || tr("노트", "Note")}.sketchlab`;
+  return `${title.replace(/[\\/:*?"<>|]/g, "_").slice(0, 60) || "노트"}.sketchlab`;
 }
 
 const BACKGROUNDS: readonly Background[] = ["blank", "ruled", "grid", "graph", "dots"];
@@ -86,7 +85,7 @@ const LAYOUTS: readonly Layout[] = ["canvas", "vertical", "horizontal", "two", "
 /** 쪽 설정을 검사해서 받는다 (모르는 값은 기본값) */
 function cleanMeta(p: Record<string, unknown>, i: number): PageMetaOut {
   return {
-    title: (typeof p.title === "string" && p.title.trim()) || defaultPageTitle(i + 1),
+    title: (typeof p.title === "string" && p.title.trim()) || `${i + 1}쪽`,
     background: BACKGROUNDS.includes(p.background as Background) ? (p.background as Background) : "blank",
     ...(LAYOUTS.includes(p.layout as Layout) ? { layout: p.layout as Layout, sheets: Math.max(1, Math.min(2000, Math.floor(Number(p.sheets) || 1))) } : {}),
     ...(Number(p.sheetW) > 0 && Number(p.sheetH) > 0 ? { sheetW: Number(p.sheetW), sheetH: Number(p.sheetH) } : {}),
@@ -109,13 +108,13 @@ async function importZip(file: Blob, fallbackTitle: string, folderId: string | n
   try {
     zip = await JSZip.loadAsync(file);
   } catch (e) {
-    throw new Error(tr("SketchLab 노트 파일이 아니에요", "This isn't a SketchLab note file"), { cause: e });
+    throw new Error("SketchLab 노트 파일이 아니에요", { cause: e });
   }
   const mf = zip.file("manifest.json");
   if (!mf) {
     // 전체 백업(노트 파일 여러 개를 담은 zip) — 노트마다 새 노트로
     const inner = zip.file(/\.sketchlab$/i);
-    if (inner.length === 0) throw new Error(tr("SketchLab 노트 파일이 아니에요 (manifest.json이 없어요)", "This isn't a SketchLab note file (manifest.json is missing)"));
+    if (inner.length === 0) throw new Error("SketchLab 노트 파일이 아니에요 (manifest.json이 없어요)");
     let first = "";
     for (const f of inner) {
       const id = await importNoteFile(await f.async("blob"), f.name.replace(/\.sketchlab$/i, ""), folderId);
@@ -131,8 +130,8 @@ async function importZip(file: Blob, fallbackTitle: string, folderId: string | n
 /** 노트 하나짜리 zip → 제목과 쪽들 (사진 파일은 저장소에 넣는다) */
 async function readNoteZip(zip: import("jszip"), mf: import("jszip").JSZipObject): Promise<{ title: string; content: Array<{ meta: PageMetaOut; items: CanvasItem[] }> }> {
   const m = JSON.parse(await mf.async("string")) as Partial<Manifest>;
-  if (m.format !== FORMAT || !Array.isArray(m.pages)) throw new Error(tr("SketchLab 노트 파일이 아니에요", "This isn't a SketchLab note file"));
-  if ((m.version ?? 0) > VERSION) throw new Error(tr("더 새 버전의 SketchLab에서 만든 파일이에요 · 앱을 새로 고쳐 주세요", "This file was made in a newer version of SketchLab · Please refresh the app"));
+  if (m.format !== FORMAT || !Array.isArray(m.pages)) throw new Error("SketchLab 노트 파일이 아니에요");
+  if ((m.version ?? 0) > VERSION) throw new Error("더 새 버전의 SketchLab에서 만든 파일이에요 · 앱을 새로 고쳐 주세요");
   // 사진 파일 먼저 (같은 id면 덮어쓴다 — 같은 노트를 또 가져와도 사진이 두 벌 되지 않게)
   for (const md of m.media ?? []) {
     const f = typeof md.file === "string" ? zip.file(md.file) : null;
@@ -157,13 +156,13 @@ export async function restoreNoteZip(noteId: string, file: Blob): Promise<number
   const { default: JSZip } = await import("jszip");
   const zip = await JSZip.loadAsync(file);
   const mf = zip.file("manifest.json");
-  if (!mf) throw new Error(tr("노트 파일이 아니에요", "This isn't a note file"));
+  if (!mf) throw new Error("노트 파일이 아니에요");
   const { content } = await readNoteZip(zip, mf);
   const [{ newPageId }, { deleteItems, flushSaves, saveItems, savePages }] = await Promise.all([import("./pageActions"), import("./persistence")]);
   const old = await loadPages(noteId);
   for (const p of old?.pages ?? []) await deleteItems(itemsKey(p.id));
   const now = Date.now();
-  const pages: PageMeta[] = (content.length ? content : [{ meta: { title: defaultPageTitle(1), background: "blank" as const }, items: [] }]).map((c) => ({ ...c.meta, id: newPageId(), createdAt: now }));
+  const pages: PageMeta[] = (content.length ? content : [{ meta: { title: "1쪽", background: "blank" as const }, items: [] }]).map((c) => ({ ...c.meta, id: newPageId(), createdAt: now }));
   for (const [i, c] of content.entries()) if (c.items.length) await saveItems(c.items, itemsKey((pages[i] as PageMeta).id));
   await flushSaves();
   await savePages(pages, (pages[0] as PageMeta).id, noteId);
@@ -176,16 +175,16 @@ async function importJson(text: string, fallbackTitle: string, folderId: string 
   try {
     data = JSON.parse(text);
   } catch (e) {
-    throw new Error(tr("SketchLab 노트 파일이 아니에요", "This isn't a SketchLab note file"), { cause: e });
+    throw new Error("SketchLab 노트 파일이 아니에요", { cause: e });
   }
   const f = data as { format?: string; title?: unknown; pages?: unknown };
-  if ((f.format !== FORMAT && f.format !== "sketchlab-notebook") || !Array.isArray(f.pages)) throw new Error(tr("SketchLab 노트 파일이 아니에요", "This isn't a SketchLab note file"));
+  if ((f.format !== FORMAT && f.format !== "sketchlab-notebook") || !Array.isArray(f.pages)) throw new Error("SketchLab 노트 파일이 아니에요");
   const content: Array<{ meta: PageMetaOut; items: CanvasItem[] }> = [];
   for (const [i, p] of (f.pages as Array<Record<string, unknown>>).entries()) {
     if (!p || !Array.isArray(p.items)) continue;
     // 예전 파일의 사진(data URL)은 여기서 사진 파일로 옮긴다
     content.push({ meta: cleanMeta(p, i), items: (await migrateItemMedia(cleanItems(p.items))).items });
   }
-  if (content.length === 0) throw new Error(tr("가져올 쪽이 없어요", "There are no pages to import"));
+  if (content.length === 0) throw new Error("가져올 쪽이 없어요");
   return createNote(typeof f.title === "string" && f.title.trim() ? f.title : fallbackTitle, folderId, content);
 }

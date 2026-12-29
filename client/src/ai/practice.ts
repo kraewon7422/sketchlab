@@ -1,4 +1,3 @@
-import { tr } from "../i18n";
 import { IR_VERSION, type SceneIR } from "@sketchlab/shared";
 import { z } from "zod";
 import type { BBox, CanvasItem, Stroke } from "../ink/types";
@@ -60,7 +59,7 @@ export function judge(p: PracticeProblem): boolean | null {
 export async function makePractice(ids: readonly string[], count = 3, signal?: AbortSignal): Promise<PracticeOutcome> {
   const items = sessionStore.getState().items.filter((i) => ids.includes(i.id));
   const ex = exampleOf(items);
-  if (!ex.text && ex.strokes.length === 0) return { ok: false, message: tr("예시 문제(수식·글·손글씨)를 골라 주세요", "Select an example problem (formula, text or handwriting)") };
+  if (!ex.text && ex.strokes.length === 0) return { ok: false, message: "예시 문제(수식·글·손글씨)를 골라 주세요" };
   const [{ askJson }, katex, { measureKatex }] = await Promise.all([import("./client"), import("katex").then((m) => m.default), import("../math/measure")]);
   let image: string | undefined;
   if (ex.strokes.length) {
@@ -80,14 +79,14 @@ export async function makePractice(ids: readonly string[], count = 3, signal?: A
     });
   } catch (e) {
     if (e instanceof DOMException && e.name === "AbortError") throw e;
-    return { ok: false, message: e instanceof Error ? e.message : tr("문제를 만들지 못했어요", "Couldn't make problems") };
+    return { ok: false, message: e instanceof Error ? e.message : "문제를 만들지 못했어요" };
   }
 
   // 답 확인: 틀린 것은 빼고, 하나 더 받은 것으로 채운다
   const judged = res.problems.filter((p) => p.question.trim() && p.answer.trim()).map((p) => ({ p, ok: judge(p) }));
   const wrong = judged.filter((j) => j.ok === false).length;
   const keep = judged.filter((j) => j.ok !== false).slice(0, count);
-  if (keep.length === 0) return { ok: false, message: wrong ? tr("AI가 만든 답이 모두 틀려서 넣지 않았어요 · 다시 해 보세요", "All the AI's answers were wrong, so nothing was added · Try again") : tr("문제를 만들지 못했어요", "Couldn't make problems") };
+  if (keep.length === 0) return { ok: false, message: wrong ? "AI가 만든 답이 모두 틀려서 넣지 않았어요 · 다시 해 보세요" : "문제를 만들지 못했어요" };
 
   // 놓기: 고른 것 아래 빈 곳에 "비슷한 문제" + 문제마다 (번호 · 문제 · 답 위에 테이프)
   const sel = items.reduce<BBox>((u, i) => ({ minX: Math.min(u.minX, i.bbox.minX), minY: Math.min(u.minY, i.bbox.minY), maxX: Math.max(u.maxX, i.bbox.maxX), maxY: Math.max(u.maxY, i.bbox.maxY) }), { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity });
@@ -108,7 +107,7 @@ export async function makePractice(ids: readonly string[], count = 3, signal?: A
   const text = (t: string, x: number, y: number, w: number, h: number, color = "#5F6368", fontSize = 15) =>
     out.push({ ir: { ...meta, kind: "text", data: { text: t, width: w, fontSize, color } }, transform: { x, y, scale: 1 }, bbox: { minX: x, minY: y, maxX: x + w, maxY: y + h } });
   let y = spot.y;
-  text(tr("비슷한 문제 (AI) · 답은 테이프를 톡 치면 보여요", "Similar problems (AI) · Tap the tape to see answers"), spot.x, y, W, 24);
+  text("비슷한 문제 (AI) · 답은 테이프를 톡 치면 보여요", spot.x, y, W, 24);
   y += 34;
   const { tapeColor } = penStore.getState();
   rows.forEach((r, i) => {
@@ -117,17 +116,14 @@ export async function makePractice(ids: readonly string[], count = 3, signal?: A
     if (r.p.questionIsLatex) out.push({ ir: { ...meta, kind: "formula", data: { latex: r.p.question, evaluate: false } }, transform: { x: x + 28, y, scale: r.q.width }, bbox: { minX: x + 28, minY: y, maxX: x + 28 + r.q.width, maxY: y + r.q.height } });
     else text(r.p.question, x + 28, y, r.q.width, r.q.height, "#202124", 16);
     y += r.q.height + 6;
-    text(r.ok ? tr("답", "Ans") : tr("답 (AI · 확인 안 됨)", "Ans (unchecked)"), x + 28, y + 4, r.ok ? 26 : 130, 22, r.ok ? "#1E8E3E" : "#B06000", 13);
+    text(r.ok ? "답" : "답 (AI · 확인 안 됨)", x + 28, y + 4, r.ok ? 26 : 130, 22, r.ok ? "#1E8E3E" : "#B06000", 13);
     const ax = x + 28 + (r.ok ? 30 : 134);
     out.push({ ir: { ...meta, kind: "formula", data: { latex: r.p.answer, evaluate: false, fontSize: 18, inline: true } }, transform: { x: ax, y, scale: r.a.width }, bbox: { minX: ax, minY: y, maxX: ax + r.a.width, maxY: y + r.a.height } });
     const tape = buildTape({ x: ax - 8, y: y + r.a.height / 2 }, { x: ax + r.a.width + 8, y: y + r.a.height / 2 }, r.a.height + 10, tapeColor, "stripes");
     if (tape) out.push({ ir: { ...meta, kind: "tape", data: tape.data }, transform: tape.transform, bbox: tape.bbox });
     y += r.a.height + 24;
   });
-  sessionStore.getState().addObjects(out, tr("비슷한 문제", "Similar problems"));
+  sessionStore.getState().addObjects(out, "비슷한 문제");
   const checked = rows.filter((r) => r.ok).length;
-  return { ok: true, summary: tr(
-      `문제 ${rows.length}개를 만들었어요 · 답 확인 ${checked}개${wrong ? ` · 틀린 답이 나온 ${wrong}개는 뺐어요` : ""}`,
-      `Made ${rows.length} problem(s) · ${checked} answer(s) checked${wrong ? ` · Dropped ${wrong} with wrong answers` : ""}`,
-    ) };
+  return { ok: true, summary: `문제 ${rows.length}개를 만들었어요 · 답 확인 ${checked}개${wrong ? ` · 틀린 답이 나온 ${wrong}개는 뺐어요` : ""}` };
 }

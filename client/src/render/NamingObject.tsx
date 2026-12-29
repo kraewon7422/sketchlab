@@ -8,7 +8,6 @@ import { chemDrawing } from "./ChemObject";
 import { btn, onBtn } from "./figureKit";
 import { isFresh } from "./Shape2DView";
 import { chem, theme } from "./theme";
-import { tr } from "../i18n";
 
 /**
  * 이름 퍼즐 — 구조식을 보고 조각을 차례로 톡 해 IUPAC 이름을 만든다 (하이픈·쉼표는 안 맞춰도 된다).
@@ -68,15 +67,15 @@ function NamingBox({ item, ir, interactive }: { item: ObjectItem; ir: NamingIR; 
   };
   const submit = () => {
     if (!cur.length || over) return;
-    save({ guesses: [...guesses, cur.map((k) => tiles[k] as string)] }, tr("이름 퍼즐 답", "Naming puzzle answer"));
+    save({ guesses: [...guesses, cur.map((k) => tiles[k] as string)] }, "이름 퍼즐 답");
     setCur([]);
   };
-  const newPuzzle = (s: number, l = level) => save({ seed: s, level: l, guesses: [] }, tr("새 이름 문제", "New naming puzzle"));
+  const newPuzzle = (s: number, l = level) => save({ seed: s, level: l, guesses: [] }, "새 이름 문제");
 
   // 힌트: 1번 틀리면 종류, 2번 → 주 사슬 길이, 3번 → 구조식에 주 사슬·번호
   const hints: string[] = [];
-  if (misses >= 1 || over) hints.push(tr(`화합물 종류: ${puzzle.naming.family}`, `Compound class: ${puzzle.naming.family}`));
-  if (misses >= 2 || over) hints.push(tr(`주 사슬: 탄소 ${puzzle.naming.chain.length}개`, `Main chain: ${puzzle.naming.chain.length} carbons`));
+  if (misses >= 1 || over) hints.push(`화합물 종류: ${puzzle.naming.family}`);
+  if (misses >= 2 || over) hints.push(`주 사슬: 탄소 ${puzzle.naming.chain.length}개`);
   const showChain = misses >= 3 || over;
   const at = (i: number) => drawing?.atoms[i];
   const tile = (text: string, color?: string, onClick?: () => void, used = false, key?: string | number) => (
@@ -108,7 +107,7 @@ function NamingBox({ item, ir, interactive }: { item: ObjectItem; ir: NamingIR; 
   return (
     <div ref={boxRef} data-overlay-id={item.id} className={fresh ? "sl-fade-in" : undefined} style={{ position: "absolute", left: item.transform.x, top: item.transform.y, width: W, pointerEvents: "none", color: theme.color.ink }}>
       <div style={{ textAlign: "center", fontSize: 13, color: theme.color.asymptote }}>
-        <b style={{ color: theme.color.ink, fontSize: 15 }}>{tr("이름 퍼즐", "Naming puzzle")}</b> · {level === "easy" ? tr("하", "Easy") : tr("중", "Medium")} · {isToday ? tr("오늘의 문제", "Today's puzzle") : tr(`문제 ${seed}`, `Puzzle ${seed}`)}
+        <b style={{ color: theme.color.ink, fontSize: 15 }}>이름 퍼즐</b> · {level === "easy" ? "하" : "중"} · {isToday ? "오늘의 문제" : `문제 ${seed}`}
       </div>
       {/* 구조식 */}
       <div style={{ display: "flex", justifyContent: "center", margin: "6px 0" }}>
@@ -146,7 +145,7 @@ function NamingBox({ item, ir, interactive }: { item: ObjectItem; ir: NamingIR; 
               })}
           </svg>
         ) : (
-          <div style={{ fontSize: 13, color: theme.color.asymptote, padding: 20 }}>{tr("구조식 준비 중…", "Preparing structure…")}</div>
+          <div style={{ fontSize: 13, color: theme.color.asymptote, padding: 20 }}>구조식 준비 중…</div>
         )}
       </div>
       {/* 낸 답들 */}
@@ -162,7 +161,7 @@ function NamingBox({ item, ir, interactive }: { item: ObjectItem; ir: NamingIR; 
       </div>
       {over ? (
         <div style={{ textAlign: "center", marginTop: 8, fontSize: 14, wordBreak: "keep-all" }}>
-          {won ? <b style={{ color: COLOR.green }}>{tr(`정답! ${guesses.length}번 만에 맞혔어요`, guesses.length === 1 ? "Correct! Got it in 1 try" : `Correct! Got it in ${guesses.length} tries`)}</b> : <b style={{ color: theme.color.danger }}>{tr("아쉬워요", "So close")}</b>}
+          {won ? <b style={{ color: COLOR.green }}>정답! {guesses.length}번 만에 맞혔어요</b> : <b style={{ color: theme.color.danger }}>아쉬워요</b>}
           <div style={{ marginTop: 2 }}>
             {puzzle.naming.en} <span style={{ color: theme.color.asymptote }}>· {puzzle.naming.ko}</span>
           </div>
@@ -171,7 +170,7 @@ function NamingBox({ item, ir, interactive }: { item: ObjectItem; ir: NamingIR; 
         <>
           {/* 고르는 중 — 톡 하면 빠진다 */}
           <div style={{ display: "flex", flexWrap: "wrap", gap: 4, justifyContent: "center", minHeight: 36, marginTop: 6, padding: 4, borderRadius: 10, background: "#F4F6F9" }}>
-            {cur.length === 0 && <span style={{ fontSize: 12.5, color: theme.color.asymptote, alignSelf: "center" }}>{tr(`아래 조각을 이름 차례대로 톡 하세요 (남은 기회 ${MAX_TRIES - guesses.length}번)`, `Tap the pieces below in name order (${MAX_TRIES - guesses.length} ${MAX_TRIES - guesses.length === 1 ? "try" : "tries"} left)`)}</span>}
+            {cur.length === 0 && <span style={{ fontSize: 12.5, color: theme.color.asymptote, alignSelf: "center" }}>아래 조각을 이름 차례대로 톡 하세요 (남은 기회 {MAX_TRIES - guesses.length}번)</span>}
             {cur.map((k, i) => tile(tiles[k] as string, undefined, interactive ? () => setCur((c) => c.filter((_, j) => j !== i)) : undefined, false, `c${i}`))}
           </div>
           {/* 조각 */}
@@ -185,7 +184,7 @@ function NamingBox({ item, ir, interactive }: { item: ObjectItem; ir: NamingIR; 
           {hints.map((h) => (
             <div key={h}>💡 {h}</div>
           ))}
-          {showChain && <div>💡 {tr("구조식에 주 사슬과 번호를 표시했어요", "The main chain and its numbering are marked on the structure")}</div>}
+          {showChain && <div>💡 구조식에 주 사슬과 번호를 표시했어요</div>}
         </div>
       )}
       {interactive && (
@@ -193,26 +192,26 @@ function NamingBox({ item, ir, interactive }: { item: ObjectItem; ir: NamingIR; 
           {!over && (
             <>
               <button type="button" style={btn} onClick={() => setCur([])}>
-                {tr("지우기", "Clear")}
+                지우기
               </button>
               <button type="button" style={cur.length ? onBtn : btn} onClick={submit}>
-                {tr("확인", "Check")}
+                확인
               </button>
             </>
           )}
           <button type="button" style={btn} onClick={() => newPuzzle(Math.floor(Math.random() * 1e6) + 1)}>
-            {tr("새 문제", "New puzzle")}
+            새 문제
           </button>
           {!isToday && (
             <button type="button" style={btn} onClick={() => newPuzzle(todaySeed())}>
-              {tr("오늘의 문제", "Today's puzzle")}
+              오늘의 문제
             </button>
           )}
           <button type="button" style={btn} onClick={() => newPuzzle(seed, level === "easy" ? "medium" : "easy")}>
-            {level === "easy" ? tr("하 → 중", "Easy → Medium") : tr("중 → 하", "Medium → Easy")}
+            {level === "easy" ? "하 → 중" : "중 → 하"}
           </button>
-          <button type="button" style={btn} onClick={() => save({ lang: (lang === "en" ? "ko" : "en") as Lang, guesses: [] }, tr("퍼즐 언어", "Puzzle language"))}>
-            {lang === "en" ? tr("한글 이름으로", "Korean names") : "English names"}
+          <button type="button" style={btn} onClick={() => save({ lang: (lang === "en" ? "ko" : "en") as Lang, guesses: [] }, "퍼즐 언어")}>
+            {lang === "en" ? "한글 이름으로" : "English names"}
           </button>
         </div>
       )}

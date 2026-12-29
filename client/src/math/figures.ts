@@ -1,6 +1,5 @@
 import type { SceneIR } from "@sketchlab/shared";
 import { rotate, type View3 } from "../solid/project";
-import { tr } from "../i18n";
 
 /**
  * 유명한 그림 (수학·과학·컴퓨터) — 이름 하나로 그린다. 그리는 방법은 넷:
@@ -23,35 +22,24 @@ export interface FigureInfo {
   init: Partial<FigData>;
 }
 
-/** 제목·설명은 언어에 따라 — 읽을 때마다 tr() */
-const fig = (title: [string, string], note: [string, string], init: Partial<FigData>): FigureInfo => ({
-  get title() {
-    return tr(...title);
-  },
-  get note() {
-    return tr(...note);
-  },
-  init,
-});
-
 export const FIGURES: Record<FigureName, FigureInfo> = {
-  mobius: fig(["뫼비우스 띠", "Möbius strip"], ["면이 하나뿐인 띠 — 한 바퀴 돌면 뒤집혀 돌아온다", "A strip with only one side — go around once and you come back flipped"], {}),
-  klein: fig(["클라인 병", "Klein bottle"], ["안과 밖이 없는 닫힌 곡면 (3차원에서는 스스로를 뚫고 지나간다)", "A closed surface with no inside or outside (in 3D it passes through itself)"], {}),
-  trefoil: fig(["세잎 매듭", "Trefoil knot"], ["풀 수 없는 가장 간단한 매듭", "The simplest knot that can't be untied"], { p: { p: 2, q: 3 } }),
-  genus: fig(["종수 (구멍 수)", "Genus (number of holes)"], ["위상수학: 구멍 수가 같으면 같은 모양", "Topology: same number of holes, same shape"], { n: 2 }),
-  mandelbrot: fig(["만델브로 집합", "Mandelbrot set"], ["zₙ₊₁ = zₙ² + c 가 무한히 커지지 않는 c — 안쪽 c의 줄리아 집합은 한 덩어리", "The values of c for which zₙ₊₁ = zₙ² + c stays bounded — for c inside, the Julia set is connected"], { zoom: { cx: -0.6, cy: 0, s: 3.2 } }),
-  koch: fig(["코흐 눈송이", "Koch snowflake"], ["변을 3등분해 가운데에 삼각형 — 둘레는 무한, 넓이는 유한", "Split each side in three and add a triangle in the middle — infinite perimeter, finite area"], { n: 3 }),
-  sierpinski: fig(["시에르핀스키 삼각형", "Sierpiński triangle"], ["가운데를 계속 빼내는 프랙탈 (넓이 → 0)", "A fractal made by removing the middle again and again (area → 0)"], { n: 4 }),
-  golden: fig(["황금 나선", "Golden spiral"], ["피보나치 정사각형에 그린 나선 — 비가 황금비 φ ≈ 1.618에 가까워진다", "A spiral drawn through Fibonacci squares — the ratio approaches the golden ratio φ ≈ 1.618"], { n: 8 }),
-  lorenz: fig(["로렌츠 끌개", "Lorenz attractor"], ["나비 효과 — 처음이 조금만 달라도 전혀 다른 길 (σ=10, ρ=28, β=8/3)", "The butterfly effect — a tiny change at the start leads somewhere else entirely (σ=10, ρ=28, β=8/3)"], {}),
-  life: fig(["라이프 게임", "Game of Life"], ["콘웨이: 이웃 3개면 태어나고 2·3개면 산다 — 칸 톡 · 재생", "Conway: born with 3 neighbors, survives with 2 or 3 — tap cells · play"], { gen: 0 }),
-  logistic: fig(["로지스틱 사상 분기 도표", "Logistic map bifurcation diagram"], ["xₙ₊₁ = r·xₙ(1−xₙ) — r이 커지며 주기 2·4·8… 그리고 혼돈 (갈라지는 간격의 비 → 파이겐바움 수 4.669…)", "xₙ₊₁ = r·xₙ(1−xₙ) — as r grows: period 2, 4, 8… then chaos (ratio of the gaps → Feigenbaum constant 4.669…)"], { p: { r0: 2.5, r1: 4, rc: 3.5 } }),
-  euler: fig(["오일러 공식", "Euler's formula"], ["e^(iθ) = cos θ + i sin θ — 단위원 위의 점", "e^(iθ) = cos θ + i sin θ — a point on the unit circle"], { t: Math.PI / 4 }),
-  gd: fig(["경사하강법", "Gradient descent"], ["기울기의 반대쪽으로 조금씩 — x ← x − η·f′(x). 학습률 η가 크면 튕기거나 터진다 (인공지능 학습의 기본)", "Small steps against the slope — x ← x − η·f′(x). Too large a learning rate η bounces or blows up (the core of how AI learns)"], { p: { fn: 0, lr: 0.1, mom: 0, x0: 2.2, y0: 0, steps: 0 } }),
-  orbital: fig(["원자 오비탈", "Atomic orbitals"], ["전자가 있을 확률이 큰 곳의 모양 — 색은 파동함수의 부호 (파랑 +, 주황 −)", "The shape where an electron is most likely to be — color shows the sign of the wave function (blue +, orange −)"], { p: { l: 1, m: 0 } }),
-  emwave: fig(["전자기파", "Electromagnetic wave"], ["전기장 E와 자기장 B가 서로 수직으로, 같은 위상으로 진동하며 빛의 속도 c로 나아간다 (c = fλ)", "The electric field E and magnetic field B oscillate at right angles and in phase, traveling at the speed of light c (c = fλ)"], { p: { lam: 1.6, amp: 0.8, band: 3 } }),
-  det: fig(["행렬식", "Determinant"], ["행렬이 넓이(부피)를 몇 배로 바꾸는지 — 부호가 음수면 방향이 뒤집힌다", "How much a matrix scales area (volume) — a negative sign means orientation flips"], { p: { n: 2, a: 2, b: 1, c: 1, d: 3 } }),
-  euclid: fig(["피타고라스 정리 — 유클리드의 증명", "Pythagorean theorem — Euclid's proof"], ["원론 1권 47: 빗변 위 정사각형을 수선으로 나누면 두 직사각형이 각각 다른 두 변 위 정사각형과 넓이가 같다", "Elements I.47: a perpendicular splits the square on the hypotenuse into two rectangles, each equal in area to the square on one leg"], { t: 1.15, n: 0 }),
+  mobius: { title: "뫼비우스 띠", note: "면이 하나뿐인 띠 — 한 바퀴 돌면 뒤집혀 돌아온다", init: {} },
+  klein: { title: "클라인 병", note: "안과 밖이 없는 닫힌 곡면 (3차원에서는 스스로를 뚫고 지나간다)", init: {} },
+  trefoil: { title: "세잎 매듭", note: "풀 수 없는 가장 간단한 매듭", init: { p: { p: 2, q: 3 } } },
+  genus: { title: "종수 (구멍 수)", note: "위상수학: 구멍 수가 같으면 같은 모양", init: { n: 2 } },
+  mandelbrot: { title: "만델브로 집합", note: "zₙ₊₁ = zₙ² + c 가 무한히 커지지 않는 c — 안쪽 c의 줄리아 집합은 한 덩어리", init: { zoom: { cx: -0.6, cy: 0, s: 3.2 } } },
+  koch: { title: "코흐 눈송이", note: "변을 3등분해 가운데에 삼각형 — 둘레는 무한, 넓이는 유한", init: { n: 3 } },
+  sierpinski: { title: "시에르핀스키 삼각형", note: "가운데를 계속 빼내는 프랙탈 (넓이 → 0)", init: { n: 4 } },
+  golden: { title: "황금 나선", note: "피보나치 정사각형에 그린 나선 — 비가 황금비 φ ≈ 1.618에 가까워진다", init: { n: 8 } },
+  lorenz: { title: "로렌츠 끌개", note: "나비 효과 — 처음이 조금만 달라도 전혀 다른 길 (σ=10, ρ=28, β=8/3)", init: {} },
+  life: { title: "라이프 게임", note: "콘웨이: 이웃 3개면 태어나고 2·3개면 산다 — 칸 톡 · 재생", init: { gen: 0 } },
+  logistic: { title: "로지스틱 사상 분기 도표", note: "xₙ₊₁ = r·xₙ(1−xₙ) — r이 커지며 주기 2·4·8… 그리고 혼돈 (갈라지는 간격의 비 → 파이겐바움 수 4.669…)", init: { p: { r0: 2.5, r1: 4, rc: 3.5 } } },
+  euler: { title: "오일러 공식", note: "e^(iθ) = cos θ + i sin θ — 단위원 위의 점", init: { t: Math.PI / 4 } },
+  gd: { title: "경사하강법", note: "기울기의 반대쪽으로 조금씩 — x ← x − η·f′(x). 학습률 η가 크면 튕기거나 터진다 (인공지능 학습의 기본)", init: { p: { fn: 0, lr: 0.1, mom: 0, x0: 2.2, y0: 0, steps: 0 } } },
+  orbital: { title: "원자 오비탈", note: "전자가 있을 확률이 큰 곳의 모양 — 색은 파동함수의 부호 (파랑 +, 주황 −)", init: { p: { l: 1, m: 0 } } },
+  emwave: { title: "전자기파", note: "전기장 E와 자기장 B가 서로 수직으로, 같은 위상으로 진동하며 빛의 속도 c로 나아간다 (c = fλ)", init: { p: { lam: 1.6, amp: 0.8, band: 3 } } },
+  det: { title: "행렬식", note: "행렬이 넓이(부피)를 몇 배로 바꾸는지 — 부호가 음수면 방향이 뒤집힌다", init: { p: { n: 2, a: 2, b: 1, c: 1, d: 3 } } },
+  euclid: { title: "피타고라스 정리 — 유클리드의 증명", note: "원론 1권 47: 빗변 위 정사각형을 수선으로 나누면 두 직사각형이 각각 다른 두 변 위 정사각형과 넓이가 같다", init: { t: 1.15, n: 0 } },
 };
 
 const ALIASES: Array<[RegExp, FigureName]> = [
@@ -81,7 +69,7 @@ export function figureTitle(d: FigData): string {
   if (d.name === "trefoil") return knotInfo(d.p?.p ?? 2, d.p?.q ?? 3).title;
   if (d.name === "mobius") {
     const k = d.p?.tw ?? 1;
-    return k === 1 ? FIGURES.mobius.title : tr(`반 바퀴 ${k}번 꼬인 띠`, `Strip with ${k} half-twists`);
+    return k === 1 ? FIGURES.mobius.title : `반 바퀴 ${k}번 꼬인 띠`;
   }
   return FIGURES[d.name].title;
 }
@@ -90,19 +78,19 @@ export function figureTitle(d: FigData): string {
 export function figureNote(d: FigData): string {
   switch (d.name) {
     case "mobius":
-      return (d.p?.tw ?? 1) % 2 === 1 ? tr("면이 하나뿐 (반 꼬임이 홀수) — 한 바퀴 돌면 뒤집혀 돌아온다", "One side (odd number of half-twists) — go around once and you come back flipped") : tr("면이 둘 (반 꼬임이 짝수) — 보통 고리처럼 안팎이 있다", "Two sides (even number of half-twists) — an inside and outside, like an ordinary loop");
+      return (d.p?.tw ?? 1) % 2 === 1 ? "면이 하나뿐 (반 꼬임이 홀수) — 한 바퀴 돌면 뒤집혀 돌아온다" : "면이 둘 (반 꼬임이 짝수) — 보통 고리처럼 안팎이 있다";
     case "trefoil": {
       const p = d.p?.p ?? 2;
       const q = d.p?.q ?? 3;
-      return tr(`도넛 둘레를 ${p}번·구멍을 ${q}번 감는 매듭 — 교차 ${knotInfo(p, q).crossings}번, 풀 수 없다`, `Winds ${p} times around the torus and ${q} times through the hole — ${knotInfo(p, q).crossings} crossings, can't be untied`);
+      return `도넛 둘레를 ${p}번·구멍을 ${q}번 감는 매듭 — 교차 ${knotInfo(p, q).crossings}번, 풀 수 없다`;
     }
     case "genus": {
       const g = d.n ?? 2;
-      return tr(`구멍 수가 같으면 같은 모양 — 오일러 지표 χ = 2 − 2g = ${String(2 - 2 * g).replace("-", "−")}`, `Same number of holes, same shape — Euler characteristic χ = 2 − 2g = ${String(2 - 2 * g).replace("-", "−")}`);
+      return `구멍 수가 같으면 같은 모양 — 오일러 지표 χ = 2 − 2g = ${String(2 - 2 * g).replace("-", "−")}`;
     }
     case "lorenz": {
       const L = lorenzParams(d);
-      return tr(`나비 효과 — 처음이 조금만 달라도 전혀 다른 길 (σ=${fmt(L.s)}, ρ=${fmt(L.r)}, β=${fmt(L.b)})`, `The butterfly effect — a tiny change at the start leads somewhere else entirely (σ=${fmt(L.s)}, ρ=${fmt(L.r)}, β=${fmt(L.b)})`);
+      return `나비 효과 — 처음이 조금만 달라도 전혀 다른 길 (σ=${fmt(L.s)}, ρ=${fmt(L.r)}, β=${fmt(L.b)})`;
     }
     default:
       return FIGURES[d.name].note;
@@ -154,8 +142,8 @@ export const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : Math.a
 
 /** 토러스 매듭 T(p, q)의 이름과 교차 수 (p·q는 서로소) */
 export function knotInfo(p: number, q: number): { title: string; crossings: number } {
-  const names: Record<string, string> = { "2,3": tr("세잎 매듭 (3₁)", "Trefoil knot (3₁)"), "2,5": tr("오엽 매듭 (5₁)", "Cinquefoil knot (5₁)"), "2,7": tr("7₁ 매듭", "7₁ knot"), "2,9": tr("9₁ 매듭", "9₁ knot"), "3,4": tr("8₁₉ 매듭", "8₁₉ knot"), "3,5": tr("10₁₂₄ 매듭", "10₁₂₄ knot") };
-  return { title: names[`${p},${q}`] ?? tr(`토러스 매듭 T(${p}, ${q})`, `Torus knot T(${p}, ${q})`), crossings: Math.min(p * (q - 1), q * (p - 1)) };
+  const names: Record<string, string> = { "2,3": "세잎 매듭 (3₁)", "2,5": "오엽 매듭 (5₁)", "2,7": "7₁ 매듭", "2,9": "9₁ 매듭", "3,4": "8₁₉ 매듭", "3,5": "10₁₂₄ 매듭" };
+  return { title: names[`${p},${q}`] ?? `토러스 매듭 T(${p}, ${q})`, crossings: Math.min(p * (q - 1), q * (p - 1)) };
 }
 
 /**
@@ -541,9 +529,9 @@ export const lorenzParams = (d: FigData): LorenzParams => ({ s: d.p?.s ?? LORENZ
  */
 export function lorenzRegime(L: LorenzParams): { rhoH: number; kind: "origin" | "fixed" | "chaos"; text: string } {
   const rhoH = L.s > L.b + 1 ? (L.s * (L.s + L.b + 3)) / (L.s - L.b - 1) : Infinity;
-  if (L.r < 1) return { rhoH, kind: "origin", text: tr("ρ < 1 — 모든 길이 원점으로 모인다 (안정)", "ρ < 1 — every path settles at the origin (stable)") };
-  if (L.r < rhoH) return { rhoH, kind: "fixed", text: tr(`1 < ρ < ρ_H ≈ ${Number.isFinite(rhoH) ? fmt(rhoH) : "∞"} — 두 고정점 C± 중 하나로 소용돌이치며 모인다`, `1 < ρ < ρ_H ≈ ${Number.isFinite(rhoH) ? fmt(rhoH) : "∞"} — paths spiral into one of the two fixed points C±`) };
-  return { rhoH, kind: "chaos", text: tr(`ρ > ρ_H ≈ ${fmt(rhoH)} — 혼돈: 두 날개를 예측할 수 없이 오간다`, `ρ > ρ_H ≈ ${fmt(rhoH)} — chaos: the path switches between the two wings unpredictably`) };
+  if (L.r < 1) return { rhoH, kind: "origin", text: "ρ < 1 — 모든 길이 원점으로 모인다 (안정)" };
+  if (L.r < rhoH) return { rhoH, kind: "fixed", text: `1 < ρ < ρ_H ≈ ${Number.isFinite(rhoH) ? fmt(rhoH) : "∞"} — 두 고정점 C± 중 하나로 소용돌이치며 모인다` };
+  return { rhoH, kind: "chaos", text: `ρ > ρ_H ≈ ${fmt(rhoH)} — 혼돈: 두 날개를 예측할 수 없이 오간다` };
 }
 
 function lorenzRaw(L: LorenzParams, x0: number): V[] {
@@ -614,104 +602,30 @@ export const GOSPER: Array<[number, number]> = (
   ] as Array<[number, number]>
 ).map(([r, c]) => [r + 1, c + 1]);
 
-/** 판 크기 — 예전 노트(p 없음)는 26×40 */
-export const LIFE_MIN = 10;
-export const LIFE_MAX = 300;
-/** IR(cells)에 담을 수 있는 산 칸 수 (shared/src/ir.ts Figure.cells 최대) */
-export const LIFE_CELLS_MAX = 20000;
-export function lifeSize(d: { p?: Record<string, number> | undefined }): { rows: number; cols: number } {
-  const clamp = (v: number | undefined, def: number) => (v === undefined || !Number.isFinite(v) ? def : Math.max(LIFE_MIN, Math.min(LIFE_MAX, Math.round(v))));
-  return { rows: clamp(d.p?.rows, LIFE_ROWS), cols: clamp(d.p?.cols, LIFE_COLS) };
-}
-
 /** 무작위로 채우기 (밀도 0~1) */
-export function lifeRandom(density: number, seed: number, rows = LIFE_ROWS, cols = LIFE_COLS): Array<[number, number]> {
+export function lifeRandom(density: number, seed: number): Array<[number, number]> {
   let r = seed >>> 0 || 1;
   const rand = () => ((r = (r * 1664525 + 1013904223) >>> 0) / 2 ** 32);
   const out: Array<[number, number]> = [];
-  for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) if (rand() < density && out.length < LIFE_CELLS_MAX) out.push([i, j]);
+  for (let i = 0; i < LIFE_ROWS; i++) for (let j = 0; j < LIFE_COLS; j++) if (rand() < density) out.push([i, j]);
   return out;
 }
 
-/** 한 세대 앞으로 — 가장자리 밖은 죽은 칸, wrap이면 위아래·좌우가 이어진 도넛 판 */
-export function lifeStep(cells: ReadonlyArray<readonly [number, number]>, rows = LIFE_ROWS, cols = LIFE_COLS, wrap = false): Array<[number, number]> {
-  const alive = new Set(cells.map(([r, c]) => r * cols + c));
+/** 한 세대 앞으로 (가장자리 밖은 죽은 칸) */
+export function lifeStep(cells: ReadonlyArray<readonly [number, number]>): Array<[number, number]> {
+  const alive = new Set(cells.map(([r, c]) => r * LIFE_COLS + c));
   const counts = new Map<number, number>();
   for (const [r, c] of cells)
     for (let dr = -1; dr <= 1; dr++)
       for (let dc = -1; dc <= 1; dc++) {
         if (!dr && !dc) continue;
-        let rr = r + dr;
-        let cc = c + dc;
-        if (wrap) {
-          rr = (rr + rows) % rows;
-          cc = (cc + cols) % cols;
-        } else if (rr < 0 || cc < 0 || rr >= rows || cc >= cols) continue;
-        const k = rr * cols + cc;
+        const rr = r + dr;
+        const cc = c + dc;
+        if (rr < 0 || cc < 0 || rr >= LIFE_ROWS || cc >= LIFE_COLS) continue;
+        const k = rr * LIFE_COLS + cc;
         counts.set(k, (counts.get(k) ?? 0) + 1);
       }
   const next: Array<[number, number]> = [];
-  for (const [k, n] of counts) if (n === 3 || (n === 2 && alive.has(k))) next.push([Math.floor(k / cols), k % cols]);
+  for (const [k, n] of counts) if (n === 3 || (n === 2 && alive.has(k))) next.push([Math.floor(k / LIFE_COLS), k % LIFE_COLS]);
   return next.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-}
-
-/**
- * 가장자리 가까이에 산 칸이 있으면 그쪽으로 판을 넓힌다 (한 번에 step칸, 최대 LIFE_MAX).
- * 위·왼쪽으로 넓히면 모든 칸의 좌표를 그만큼 민다. 넓힌 게 없으면 null.
- */
-export function lifeGrow(cells: ReadonlyArray<readonly [number, number]>, rows: number, cols: number, step = 8): { cells: Array<[number, number]>; rows: number; cols: number; dr: number; dc: number } | null {
-  let top = false;
-  let bottom = false;
-  let left = false;
-  let right = false;
-  for (const [r, c] of cells) {
-    if (r <= 1) top = true;
-    if (r >= rows - 2) bottom = true;
-    if (c <= 1) left = true;
-    if (c >= cols - 2) right = true;
-  }
-  const addT = top ? Math.min(step, LIFE_MAX - rows) : 0;
-  const addB = bottom ? Math.min(step, LIFE_MAX - rows - addT) : 0;
-  const addL = left ? Math.min(step, LIFE_MAX - cols) : 0;
-  const addR = right ? Math.min(step, LIFE_MAX - cols - addL) : 0;
-  if (!addT && !addB && !addL && !addR) return null;
-  return { cells: cells.map(([r, c]) => [r + addT, c + addL]), rows: rows + addT + addB, cols: cols + addL + addR, dr: addT, dc: addL };
-}
-
-/** 판 크기 바꾸기 — 줄이면 밖으로 나간 칸은 사라진다 */
-export function lifeResize(cells: ReadonlyArray<readonly [number, number]>, rows: number, cols: number): Array<[number, number]> {
-  return cells.filter(([r, c]) => r >= 0 && c >= 0 && r < rows && c < cols).map(([r, c]) => [r, c]);
-}
-
-/** 무늬 그림("O" = 산 칸) → 좌표 */
-const pat = (rows: string[]): Array<[number, number]> => rows.flatMap((line, r) => [...line].flatMap((ch, c) => (ch === "O" ? [[r, c] as [number, number]] : [])));
-
-/** 유명한 무늬 — 출처: LifeWiki (conwaylife.com/wiki) */
-export const LIFE_PATTERNS: Array<{ key: string; ko: string; en: string; cells: Array<[number, number]> }> = [
-  { key: "glider", ko: "글라이더", en: "Glider", cells: pat([".O.", "..O", "OOO"]) },
-  { key: "lwss", ko: "경량 우주선", en: "LWSS", cells: pat([".O..O", "O....", "O...O", "OOOO."]) },
-  { key: "pulsar", ko: "펄서", en: "Pulsar", cells: pat(["..OOO...OOO..", ".............", "O....O.O....O", "O....O.O....O", "O....O.O....O", "..OOO...OOO..", ".............", "..OOO...OOO..", "O....O.O....O", "O....O.O....O", "O....O.O....O", ".............", "..OOO...OOO.."]) },
-  { key: "gun", ko: "고스퍼 글라이더 총", en: "Gosper glider gun", cells: GOSPER.map(([r, c]) => [r - 2, c - 2]) },
-  { key: "rpent", ko: "R-펜토미노", en: "R-pentomino", cells: pat([".OO", "OO.", ".O."]) },
-  { key: "acorn", ko: "도토리", en: "Acorn", cells: pat([".O.....", "...O...", "OO..OOO"]) },
-  { key: "diehard", ko: "다이하드", en: "Diehard", cells: pat(["......O.", "OO......", ".O...OOO"]) },
-  { key: "penta", ko: "펜타데카슬론", en: "Pentadecathlon", cells: pat(["..O....O..", "OO.OOOO.OO", "..O....O.."]) },
-];
-
-/** 무늬를 (r, c)를 가운데로 찍는다 (판 밖은 버림, 이미 산 칸과 합친다) */
-export function lifeStamp(cells: ReadonlyArray<readonly [number, number]>, shape: ReadonlyArray<readonly [number, number]>, r: number, c: number, rows: number, cols: number): Array<[number, number]> {
-  const h = Math.max(...shape.map(([a]) => a)) + 1;
-  const w = Math.max(...shape.map(([, b]) => b)) + 1;
-  const r0 = r - Math.floor(h / 2);
-  const c0 = c - Math.floor(w / 2);
-  const set = new Set(cells.map(([a, b]) => a * cols + b));
-  const out = cells.map(([a, b]) => [a, b] as [number, number]);
-  for (const [a, b] of shape) {
-    const rr = a + r0;
-    const cc = b + c0;
-    if (rr < 0 || cc < 0 || rr >= rows || cc >= cols || set.has(rr * cols + cc)) continue;
-    set.add(rr * cols + cc);
-    out.push([rr, cc]);
-  }
-  return out;
 }

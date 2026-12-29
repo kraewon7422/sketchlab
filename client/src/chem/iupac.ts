@@ -1,4 +1,3 @@
-import { tr } from "../i18n";
 /**
  * 사슬 분자 IUPAC 이름 짓기 (2013 권고, 고리 없는 분자) — RDKit 없이 앱이 직접.
  *   되는 것: 알케인·알켄·알카인, 할로젠(F Cl Br I), 알코올 -ol, 아민 -amine, 케톤 -one, 알데하이드 -al, 카복실산 -oic acid
@@ -160,9 +159,7 @@ const KO_BIS = ["", "", "비스", "트리스", "테트라키스"];
 const HALO: Record<string, [string, string]> = { F: ["fluoro", "플루오로"], Cl: ["chloro", "클로로"], Br: ["bromo", "브로모"], I: ["iodo", "아이오도"] };
 const PREFIX_KO: Record<string, string> = { hydroxy: "하이드록시", oxo: "옥소", amino: "아미노", carboxy: "카복시" };
 const ALKYL_KO = ["", "메틸", "에틸", "프로필", "뷰틸", "펜틸", "헥실", "헵틸", "옥틸", "노닐", "데실", "운데실", "도데실"];
-const FAMILY_KO: Record<Principal, string> = { acid: "카복실산 (-oic acid, -산)", al: "알데하이드 (-al, -알)", one: "케톤 (-one, -온)", ol: "알코올 (-ol, -올)", amine: "아민 (-amine, -아민)" };
-const FAMILY_EN: Record<Principal, string> = { acid: "carboxylic acid (-oic acid)", al: "aldehyde (-al)", one: "ketone (-one)", ol: "alcohol (-ol)", amine: "amine (-amine)" };
-const family = (p: Principal): string => tr(FAMILY_KO[p], FAMILY_EN[p]);
+const FAMILY: Record<Principal, string> = { acid: "카복실산 (-oic acid, -산)", al: "알데하이드 (-al, -알)", one: "케톤 (-one, -온)", ol: "알코올 (-ol, -올)", amine: "아민 (-amine, -아민)" };
 
 interface Analysis {
   carbons: number[];
@@ -513,23 +510,11 @@ export function nameMolecule(mol: Mol): Naming | null {
 
   // 설명
   const steps: string[] = [];
-  if (principal) steps.push(tr(`주 작용기: ${family(principal)} — 이름 끝(접미사)에 와요`, `Main group: ${family(principal)} — it goes at the end (the suffix)`));
-  steps.push(
-    tr(
-      `주 사슬: 탄소 ${n}개${principal ? " (주 작용기를 가장 많이 포함하면서)" : ""}${mDbl || mTpl ? " · 다중 결합 포함" : ""} → ${STEM[n]}-`,
-      `Main chain: ${n} carbon${n > 1 ? "s" : ""}${principal ? " (holding as many main groups as possible)" : ""}${mDbl || mTpl ? " · includes the multiple bond" : ""} → ${STEM[n]}-`,
-    ),
-  );
-  const whyKo = principal ? "주 작용기" : mDbl || mTpl ? "다중 결합" : parts.length ? "곁가지" : "";
-  const whyEn = principal ? "the main group" : mDbl || mTpl ? "the multiple bond" : "the branches";
-  if (whyKo && !bare) steps.push(tr(`번호: ${whyKo}가 가장 작은 번호를 받는 쪽 끝부터 1, 2, 3 …`, `Numbering: start 1, 2, 3 … from the end that gives ${whyEn} the lowest number`));
-  if (parts.length)
-    steps.push(
-      tr(
-        `곁가지: ${parts.map((p) => `${p.locant}번 ${p.en}`).join(", ")} — 알파벳 순서로 앞에, 같은 것은 di·tri로 묶어요`,
-        `Branches: ${parts.map((p) => `${p.en} on C${p.locant}`).join(", ")} — listed alphabetically in front; repeats are grouped with di-, tri-`,
-      ),
-    );
+  if (principal) steps.push(`주 작용기: ${FAMILY[principal]} — 이름 끝(접미사)에 와요`);
+  steps.push(`주 사슬: 탄소 ${n}개${principal ? " (주 작용기를 가장 많이 포함하면서)" : ""}${mDbl || mTpl ? " · 다중 결합 포함" : ""} → ${STEM[n]}-`);
+  const why = principal ? "주 작용기" : mDbl || mTpl ? "다중 결합" : parts.length ? "곁가지" : "";
+  if (why && !bare) steps.push(`번호: ${why}가 가장 작은 번호를 받는 쪽 끝부터 1, 2, 3 …`);
+  if (parts.length) steps.push(`곁가지: ${parts.map((p) => `${p.locant}번 ${p.en}`).join(", ")} — 알파벳 순서로 앞에, 같은 것은 di·tri로 묶어요`);
   return {
     en: full,
     ko: fullKo,
@@ -537,15 +522,7 @@ export function nameMolecule(mol: Mol): Naming | null {
     chain,
     principal,
     steps,
-    family: principal
-      ? family(principal)
-      : mTpl
-        ? tr("알카인 (-yne, -아인)", "alkyne (-yne)")
-        : mDbl
-          ? tr("알켄 (-ene, -엔)", "alkene (-ene)")
-          : parts.some((p) => HALO[mol.atoms[0] ?? "C"] || /fluoro|chloro|bromo|iodo/.test(p.en))
-            ? tr("할로젠화 알킬 (fluoro·chloro…)", "haloalkane (fluoro, chloro …)")
-            : tr("알케인 (-ane, -에인)", "alkane (-ane)"),
+    family: principal ? FAMILY[principal] : mTpl ? "알카인 (-yne, -아인)" : mDbl ? "알켄 (-ene, -엔)" : parts.some((p) => HALO[mol.atoms[0] ?? "C"] || /fluoro|chloro|bromo|iodo/.test(p.en)) ? "할로젠화 알킬 (fluoro·chloro…)" : "알케인 (-ane, -에인)",
   };
 }
 

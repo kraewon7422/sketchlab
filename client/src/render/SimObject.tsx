@@ -18,6 +18,7 @@ const APPS: Record<SimData["app"], ComponentType<SimAppProps>> = {
   hyper4d: lazy(() => import("../sim/hyper4d/Hyper4DApp")),
   turing: lazy(() => import("../sim/cs/TuringApp")),
   theorem: lazy(() => import("../sim/theorem/TheoremApp")),
+  material: lazy(() => import("../sim/material/MaterialApp")),
 };
 
 export default memo(function SimObject({ item, interactive }: { item: ObjectItem; interactive: boolean }): ReactElement | null {

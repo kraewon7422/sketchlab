@@ -1,4 +1,3 @@
-import { tr } from "../i18n";
 import { Switch } from "./penControls";
 import type { ReactElement } from "react";
 import { penOpts, theme } from "../render/theme";
@@ -42,13 +41,13 @@ export function EraserOptions(): ReactElement {
 
   return (
     <div style={{ display: "grid", gap: theme.space[3] }}>
-      <strong style={{ fontSize: 14 }}>{tr("지우개", "Eraser")}</strong>
-      {modeButton("stroke", tr("획 지우기", "Stroke eraser"), tr("닿은 획을 통째로 지워요", "Erases whole strokes it touches"))}
-      {modeButton("area", tr("영역 지우기", "Area eraser"), tr("문지른 부분만 지워요", "Erases only where you rub"))}
+      <strong style={{ fontSize: 14 }}>지우개</strong>
+      {modeButton("stroke", "획 지우기", "닿은 획을 통째로 지워요")}
+      {modeButton("area", "영역 지우기", "문지른 부분만 지워요")}
 
       <label style={{ display: "grid", gap: 4, fontSize: 13, color: theme.color.ink }}>
         <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <span>{tr("크기", "Size")}</span>
+          <span>크기</span>
           <span
             aria-hidden
             style={{ width: Math.min(40, size * 1.2), height: Math.min(40, size * 1.2), borderRadius: "50%", border: `1.5px solid ${theme.color.accent}`, display: "inline-block" }}
@@ -56,7 +55,7 @@ export function EraserOptions(): ReactElement {
         </span>
         <input
           type="range"
-          aria-label={tr("지우개 크기", "Eraser size")}
+          aria-label="지우개 크기"
           min={penOpts.eraserSize.min}
           max={penOpts.eraserSize.max}
           step={1}
@@ -66,8 +65,8 @@ export function EraserOptions(): ReactElement {
         />
       </label>
 
-      <Switch label={tr("형광펜만 지우기", "Erase highlighter only")} checked={eraseHighlightOnly} onChange={(v) => penStore.getState().set({ eraseHighlightOnly: v })} />
-      <Switch label={tr("테이프만 지우기", "Erase tape only")} checked={eraseTapeOnly} onChange={(v) => penStore.getState().set({ eraseTapeOnly: v })} />
+      <Switch label="형광펜만 지우기" checked={eraseHighlightOnly} onChange={(v) => penStore.getState().set({ eraseHighlightOnly: v })} />
+      <Switch label="테이프만 지우기" checked={eraseTapeOnly} onChange={(v) => penStore.getState().set({ eraseTapeOnly: v })} />
 
       <button
         type="button"
@@ -82,9 +81,9 @@ export function EraserOptions(): ReactElement {
           cursor: "pointer",
         }}
       >
-        {tr("손글씨 모두 지우기", "Erase all handwriting")}
+        손글씨 모두 지우기
       </button>
-      <span style={{ fontSize: 12, color: theme.color.asymptote, marginTop: -theme.space[2] }}>{tr("되돌리기(↶)로 다시 살릴 수 있어요", "You can bring it back with Undo (↶)")}</span>
+      <span style={{ fontSize: 12, color: theme.color.asymptote, marginTop: -theme.space[2] }}>되돌리기(↶)로 다시 살릴 수 있어요</span>
     </div>
   );
 }

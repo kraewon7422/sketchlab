@@ -6,33 +6,30 @@ import Electric, { type EState, E_DEFAULT } from "./b-em-electric";
 import Faraday, { type FState, F_DEFAULT } from "./b-em-faraday";
 import Magnetic, { type BState, B_DEFAULT } from "./b-em-magnetic";
 import Particle, { type QState, Q_DEFAULT } from "./b-em-particle";
-import Unified, { type UState, U_DEFAULT } from "./b-em-unified";
 
 /**
- * 전자기 모드 — 하위 탭: 자유 실험(모두 한 공간) · 전기장 · 자기장 · 하전 입자 · 전자기 유도.
+ * 전자기 모드 — 하위 탭 네 개: 전기장 · 자기장 · 하전 입자 · 전자기 유도.
  * 상태는 탭별로 나눠 한 덩어리로 저장한다. 캔버스 칸이 커지면 공간이 넓어진다(늘이지 않음).
  */
 
-type Tab = "u" | "e" | "b" | "q" | "f";
+type Tab = "e" | "b" | "q" | "f";
 interface EMState {
   tab: Tab;
-  u: UState;
   e: EState;
   b: BState;
   q: QState;
   f: FState;
 }
-const DEFAULT: EMState = { tab: "u", u: U_DEFAULT, e: E_DEFAULT, b: B_DEFAULT, q: Q_DEFAULT, f: F_DEFAULT };
+const DEFAULT: EMState = { tab: "e", e: E_DEFAULT, b: B_DEFAULT, q: Q_DEFAULT, f: F_DEFAULT };
 
 export default function EMMode({ width, height, interactive, saved, save }: ModeProps): ReactElement {
   const [st, setSt] = useState<EMState>(() => {
     const s = readSaved(saved, DEFAULT);
-    return { ...s, u: { ...U_DEFAULT, ...s.u }, e: { ...E_DEFAULT, ...s.e }, b: { ...B_DEFAULT, ...s.b }, q: { ...Q_DEFAULT, ...s.q }, f: { ...F_DEFAULT, ...s.f } };
+    return { ...s, e: { ...E_DEFAULT, ...s.e }, b: { ...B_DEFAULT, ...s.b }, q: { ...Q_DEFAULT, ...s.q }, f: { ...F_DEFAULT, ...s.f } };
   });
   const cur = useRef(st);
 
   const tabs: [Tab, string][] = [
-    ["u", tr("자유 실험", "Free lab")],
     ["e", tr("전기장", "Electric field")],
     ["b", tr("자기장", "Magnetic field")],
     ["q", tr("하전 입자", "Charged particles")],
@@ -63,7 +60,6 @@ export default function EMMode({ width, height, interactive, saved, save }: Mode
           </button>
         ))}
       </div>
-      {st.tab === "u" && <Unified {...sub} st={st.u} set={(p, l) => setPart("u", p, l)} />}
       {st.tab === "e" && <Electric {...sub} st={st.e} set={(p, l) => setPart("e", p, l)} />}
       {st.tab === "b" && <Magnetic {...sub} st={st.b} set={(p, l) => setPart("b", p, l)} />}
       {st.tab === "q" && <Particle {...sub} st={st.q} set={(p, l) => setPart("q", p, l)} />}

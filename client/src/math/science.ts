@@ -1,4 +1,3 @@
-import { tr } from "../i18n";
 /**
  * 과학·수학 그림의 계산 (화면과 떨어진 순수 함수 — 테스트한다)
  *   경사하강법 · 원자 오비탈(실수 구면조화) · 행렬식 · 유클리드의 피타고라스 증명
@@ -21,11 +20,9 @@ export interface GdFunction {
 }
 
 export const GD_FUNCTIONS: GdFunction[] = [
-  { get name() { return tr("그릇 f(x) = x²", "Bowl f(x) = x²"); }, dim: 1, f: (x) => x * x, grad: (x) => [2 * x, 0], view: [-2.5, 2.5, -0.5, 6.25], start: [2.2, 0], minima: [[0, 0]] },
+  { name: "그릇 f(x) = x²", dim: 1, f: (x) => x * x, grad: (x) => [2 * x, 0], view: [-2.5, 2.5, -0.5, 6.25], start: [2.2, 0], minima: [[0, 0]] },
   {
-    get name() {
-      return tr("두 골짜기 f(x) = x⁴ − 3x² + x", "Two valleys f(x) = x⁴ − 3x² + x");
-    },
+    name: "두 골짜기 f(x) = x⁴ − 3x² + x",
     dim: 1,
     f: (x) => x ** 4 - 3 * x * x + x,
     grad: (x) => [4 * x ** 3 - 6 * x + 1, 0],
@@ -33,11 +30,9 @@ export const GD_FUNCTIONS: GdFunction[] = [
     start: [1.9, 0],
     minima: [[-1.3008, 0], [1.1309, 0]],
   },
-  { get name() { return tr("길쭉한 그릇 f = x² + 8y²", "Narrow bowl f = x² + 8y²"); }, dim: 2, f: (x, y) => x * x + 8 * y * y, grad: (x, y) => [2 * x, 16 * y], view: [-3, 3, -2, 2], start: [-2.6, 1.4], minima: [[0, 0]] },
+  { name: "길쭉한 그릇 f = x² + 8y²", dim: 2, f: (x, y) => x * x + 8 * y * y, grad: (x, y) => [2 * x, 16 * y], view: [-3, 3, -2, 2], start: [-2.6, 1.4], minima: [[0, 0]] },
   {
-    get name() {
-      return tr("로젠브록 f = (1−x)² + 5(y−x²)²", "Rosenbrock f = (1−x)² + 5(y−x²)²");
-    },
+    name: "로젠브록 f = (1−x)² + 5(y−x²)²",
     dim: 2,
     f: (x, y) => (1 - x) ** 2 + 5 * (y - x * x) ** 2,
     grad: (x, y) => [-2 * (1 - x) - 20 * x * (y - x * x), 10 * (y - x * x)],
