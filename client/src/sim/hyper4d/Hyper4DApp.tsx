@@ -1,8 +1,9 @@
 import { Pause, Play, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
-import { useEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactElement } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactElement } from "react";
 import { tr } from "../../i18n";
 import { theme } from "../../render/theme";
-import { btn, frame, Header, LINE, Note, onBtn, ORANGE, Row, Seg, Slide, useAutoHeight, useUnmount } from "../theorem/kit";
+import { Note } from "../notes";
+import { btn, onBtn, ORANGE, Row, Seg, Slide, useAutoHeight, useUnmount } from "../theorem/kit";
 import { readState, type SimAppProps } from "../types";
 import { buildRot, isJulia, N600, objById, objByKey, OBJECTS, type Angles } from "./geom4";
 import { FS, VS } from "./shader";
@@ -53,6 +54,17 @@ function initial(preset: string | undefined): S4 {
   return { obj: o.id, ang: { ...A0, ...st.ang }, w: st.w, yaw: 0.72, pitch: 0.3, dist: 7.2, motion: 1, playing: false, spd: 1, col: 0, jc: o.id === 9 ? [...JC3] : [...JC2] };
 }
 
+/** 알약에 보일 짧은 이름 */
+const SHORT: Record<string, [string, string]> = {
+  glome: ["초구", "Glome"],
+  duocylinder: ["쌍원기둥", "Duocylinder"],
+  spherinder: ["구기둥", "Spherinder"],
+  julia: ["줄리아 z²+c", "Julia z²+c"],
+  julia3: ["줄리아 z³+c", "Julia z³+c"],
+  foldbox: ["폴드박스", "Foldbox"],
+};
+
+const ROW: CSSProperties = { gap: 8, padding: "0 8px" };
 const wrapDeg = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180;
 const clampDist = (d: number) => Math.max(1.9, Math.min(15, d));
 
@@ -326,9 +338,17 @@ export default function Hyper4DApp({ data, width, interactive, commit, setHeight
 
   const s = S.current;
   const o = objById(s.obj);
+  const [group, setGroup] = useState(o.group);
+  useEffect(() => setGroup(o.group), [o.group]);
+  const [show3d, setShow3d] = useState(false);
   const pickObj = (id: number) => {
+    if (id === s.obj) return;
     const st = START[id] ?? { ang: {}, w: 0 };
-    set({ obj: id, ang: { ...A0, ...st.ang }, w: st.w, jc: id === 9 ? [...JC3] : id === 4 ? [...JC2] : s.jc }, true, tr("4차원 도형 바꾸기", "Change 4D shape"));
+    set({ obj: id, ang: { ...A0, ...st.ang }, w: st.w, jc: id === 9 ? [...JC3] : id === 4 ? [...JC2] : s.jc }, false, "");
+    // 상자 아래 제목도 고른 도형을 따라가게 preset까지 함께 기록
+    const json = JSON.stringify({ ...S.current, playing: false });
+    savedJson.current = json;
+    commit({ state: json, preset: objById(id).key }, tr("4차원 도형 바꾸기", "Change 4D shape"));
   };
   const togglePlay = () => {
     if (s.playing) set({ playing: false }, true, tr("4차원 재생", "4D playback"));
@@ -344,7 +364,7 @@ export default function Hyper4DApp({ data, width, interactive, commit, setHeight
   const angRow = (k: keyof Angles, hot: boolean) => (
     <Slide
       key={k}
-      label={<span style={{ color: hot ? ORANGE : theme.color.ink, fontStyle: "normal", fontWeight: 600 }}>{k.toUpperCase()}</span>}
+      label={<span style={{ color: hot ? ORANGE : theme.color.ink }}>{k.toUpperCase()}</span>}
       name={tr(`${k.toUpperCase()} 평면 회전`, `${k.toUpperCase()} plane rotation`)}
       value={Math.round(wrapDeg(s.ang[k]))}
       min={-180}
@@ -354,10 +374,10 @@ export default function Hyper4DApp({ data, width, interactive, commit, setHeight
       onSlide={(v, done) => setAng(k, v, done)}
     />
   );
+  const sliders: CSSProperties = { display: "grid", gridTemplateColumns: two ? "1fr 1fr" : "1fr", columnGap: 18, rowGap: 4, width: "100%", maxWidth: two ? 560 : 380, justifySelf: "center", boxSizing: "border-box", padding: "0 8px" };
 
   return (
-    <div ref={rootRef} style={{ ...frame(interactive), width: W }}>
-      <Header title={tr("4차원 도형", "4D shapes")} tag={tr(o.ko, o.en)} right={<span style={{ fontSize: 11.5, color: theme.color.asymptote, whiteSpace: "nowrap" }}>{tr("w 단면", "w-slice")}</span>} />
+    <div ref={rootRef} style={{ width: W, display: "grid", gap: 8, pointerEvents: interactive ? "auto" : "none", fontFamily: theme.font.ui, color: theme.color.ink }}>
       <div
         ref={hostRef}
         role="img"
@@ -368,106 +388,111 @@ export default function Hyper4DApp({ data, width, interactive, commit, setHeight
         onPointerCancel={onUp}
         style={{ position: "relative", width: W, height: H, background: "#fff", touchAction: "none", cursor: interactive ? "grab" : undefined }}
       >
-        {noGL && <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", padding: 24, textAlign: "center", fontSize: 13.5, color: theme.color.asymptote, wordBreak: "keep-all" }}>{noGL}</div>}
+        {noGL && <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", padding: 24, textAlign: "center", fontSize: 13, color: theme.color.asymptote, wordBreak: "keep-all" }}>{noGL}</div>}
         {!noGL && empty && (
-          <div style={{ position: "absolute", left: 0, right: 0, top: "44%", textAlign: "center", fontSize: 13.5, color: ORANGE, fontWeight: 600, wordBreak: "keep-all", padding: "0 16px", pointerEvents: "none" }}>
-            {tr("빈 단면 — 우리 3차원 공간이 이 도형을 완전히 비껴갔어요", "Empty slice — our 3-space misses the shape entirely")}
+          <div style={{ position: "absolute", left: 0, right: 0, top: "44%", textAlign: "center", fontSize: 13, color: ORANGE, wordBreak: "keep-all", padding: "0 16px", pointerEvents: "none" }}>
+            {tr("빈 단면 — 우리 공간이 도형을 비껴감", "Empty slice — our 3-space misses the shape")}
           </div>
         )}
-        <div style={{ position: "absolute", left: 12, bottom: 10, display: "flex", flexWrap: "wrap", gap: "2px 10px", fontSize: 11.5, color: theme.color.asymptote, alignItems: "center", pointerEvents: "none" }}>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 4, whiteSpace: "nowrap" }}>
-            <i style={{ width: 9, height: 9, borderRadius: 9, background: theme.color.accent, display: "inline-block" }} />
-            {tr("우리 공간에 평평한 면", "flat in our space")}
-          </span>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 4, whiteSpace: "nowrap" }}>
-            <i style={{ width: 9, height: 9, borderRadius: 9, background: ORANGE, display: "inline-block" }} />
-            {tr("W 쪽으로 기울어 빠져나가는 면", "tilting out along W")}
-          </span>
-        </div>
+        {s.col === 0 && (
+          <div style={{ position: "absolute", left: 10, bottom: 8, display: "flex", flexWrap: "wrap", gap: "2px 10px", fontSize: 11.5, color: theme.color.asymptote, alignItems: "center", pointerEvents: "none" }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 4, whiteSpace: "nowrap" }}>
+              <i style={{ width: 8, height: 8, borderRadius: 8, background: theme.color.accent, display: "inline-block" }} />
+              {tr("평평한 면", "flat")}
+            </span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 4, whiteSpace: "nowrap" }}>
+              <i style={{ width: 8, height: 8, borderRadius: 8, background: ORANGE, display: "inline-block" }} />
+              {tr("W로 기운 면", "tilted into W")}
+            </span>
+          </div>
+        )}
       </div>
 
-      <div style={{ display: "grid", gap: 8, padding: "10px 14px 12px", borderTop: `1px solid ${LINE}` }}>
+      {/* 도형 고르기: 분류 알약 줄 → 도형 알약 줄 */}
+      <Row style={ROW}>
         {groups.map(({ g, label }) => (
-          <Row key={g} style={{ justifyContent: "flex-start", flexWrap: "nowrap", alignItems: "flex-start" }}>
-            <span style={{ fontSize: 11.5, color: theme.color.asymptote, width: 78, flex: "none", paddingTop: 7, wordBreak: "keep-all" }}>{label}</span>
-            <Seg value={s.obj} options={OBJECTS.filter((x) => x.group === g).map((x) => ({ v: x.id, label: tr(x.ko, x.en) }))} onChange={pickObj} label={label} />
-          </Row>
+          <button key={g} type="button" aria-pressed={group === g} onClick={() => setGroup(g)} style={{ ...btn, ...(group === g ? { border: `1px solid ${theme.color.accent}`, color: theme.color.accent } : { color: theme.color.asymptote }) }}>
+            {label}
+          </button>
         ))}
-        <Note>{tr(o.noteKo, o.noteEn)}</Note>
+      </Row>
+      <Row style={ROW}>
+        {OBJECTS.filter((x) => x.group === group).map((x) => (
+          <button key={x.id} type="button" aria-pressed={x.id === s.obj} onClick={() => pickObj(x.id)} style={x.id === s.obj ? onBtn : btn}>
+            {tr(...(SHORT[x.key] ?? [x.ko, x.en]))}
+          </button>
+        ))}
+      </Row>
+      <Note>{tr(o.noteKo, o.noteEn)}</Note>
 
-        <div style={{ display: "grid", gridTemplateColumns: two ? "1fr 1fr" : "1fr", columnGap: 18, rowGap: 6 }}>
-          <div style={{ display: "grid", gap: 4, minWidth: 0 }}>
-            <span style={{ fontSize: 11.5, color: ORANGE, fontWeight: 600, wordBreak: "keep-all" }}>{tr("4차원 회전 — 다른 단면을 끌어온다", "4D turns — swing in another slice")}</span>
-            {(["xw", "yw", "zw"] as const).map((k) => angRow(k, true))}
-          </div>
-          <div style={{ display: "grid", gap: 4, minWidth: 0 }}>
-            <span style={{ fontSize: 11.5, color: theme.color.asymptote, fontWeight: 600, wordBreak: "keep-all" }}>{tr("3차원 회전 — 단면을 그냥 돌린다", "3D turns — just spin the slice")}</span>
-            {(["xy", "xz", "yz"] as const).map((k) => angRow(k, false))}
-          </div>
-        </div>
+      <div style={sliders}>
+        {(["xw", "yw", "zw"] as const).map((k) => angRow(k, true))}
         <Slide label="w" name={tr("단면 위치 w", "Slice position w")} value={s.w} min={-2.2} max={2.2} step={0.01} show={s.w.toFixed(2).replace("-", "−")} onSlide={(v, done) => set({ w: v }, done, tr("단면 위치", "Slice position"))} />
-        {isJulia(s.obj) && (
-          <div style={{ display: "grid", gridTemplateColumns: two ? "1fr 1fr" : "1fr", columnGap: 18, rowGap: 4 }}>
-            {(["1", "i", "j", "k"] as const).map((name, i) => (
-              <Slide
-                key={name}
-                label={name === "1" ? "c" : `c·${name}`}
-                name={tr(`줄리아 상수 c의 ${name} 성분`, `Julia seed c, ${name} part`)}
-                value={s.jc[i]!}
-                min={-1.2}
-                max={1.2}
-                step={0.01}
-                show={s.jc[i]!.toFixed(2).replace("-", "−")}
-                onSlide={(v, done) => {
-                  const jc: [number, number, number, number] = [...s.jc];
-                  jc[i] = v;
-                  set({ jc }, done, tr("줄리아 상수", "Julia seed"));
-                }}
-              />
-            ))}
-          </div>
-        )}
-        <Row>
-          <button type="button" onClick={togglePlay} style={s.playing ? onBtn : btn} aria-label={s.playing ? tr("멈추기", "Pause") : tr("재생", "Play")}>
-            {s.playing ? <Pause size={14} /> : <Play size={14} />} {s.playing ? tr("멈추기", "Pause") : tr("재생", "Play")}
-          </button>
-          <Seg<Motion>
-            value={s.motion}
-            label={tr("움직임", "Motion")}
-            options={[
-              { v: 1, label: tr("W 훑기", "Sweep W"), title: tr("XW·ZW를 돌려 단면이 W를 훑는다", "Turn XW + ZW so the slice sweeps through W") },
-              { v: 2, label: tr("이중 회전", "Double"), title: tr("XY와 ZW를 다른 빠르기로", "XY and ZW at different rates") },
-              { v: 3, label: tr("등각 회전", "Isoclinic"), title: tr("XY와 ZW를 같은 빠르기로 — 고정된 축이 없다", "XY and ZW at the same rate — no fixed axis") },
-            ]}
-            onChange={(m) => set({ motion: m, playing: true }, false, "")}
-          />
-          <Slide label="⏱" name={tr("재생 속도", "Speed")} value={s.spd} min={0.2} max={3} step={0.1} show={`×${s.spd.toFixed(1)}`} width={170} onSlide={(v) => set({ spd: v }, false, "")} />
-        </Row>
-        {s.motion === 3 && <Note style={{ fontSize: 11.5 }}>{tr("등각 회전: 3차원에서는 모든 회전에 멈춰 있는 축이 있지만, 4차원에서는 가운데 점 하나만 빼고 모두 움직인다", "Isoclinic: every 3D rotation has a fixed axis, but here every point except the centre keeps moving")}</Note>}
-        <Row>
-          <Seg<0 | 1 | 2 | 3>
-            value={s.col}
-            label={tr("색", "Colour")}
-            options={[
-              { v: 0, label: tr("W 기울기", "W tilt") },
-              { v: 1, label: tr("깊이", "Depth") },
-              { v: 2, label: tr("4D 법선", "4D normal") },
-              { v: 3, label: tr("단색", "Plain") },
-            ]}
-            onChange={(c) => set({ col: c }, true, tr("색 바꾸기", "Change colour"))}
-          />
-          <button type="button" style={btn} onClick={() => zoom(1 / 1.15)} aria-label={tr("크게 보기", "Zoom in")}>
-            <ZoomIn size={14} />
-          </button>
-          <button type="button" style={btn} onClick={() => zoom(1.15)} aria-label={tr("작게 보기", "Zoom out")}>
-            <ZoomOut size={14} />
-          </button>
-          <button type="button" style={btn} onClick={() => set({ ang: { ...A0 }, w: 0, yaw: 0.72, pitch: 0.3, dist: 7.2, playing: false, col: 0 }, true, tr("4차원 처음으로", "Reset 4D"))}>
-            <RotateCcw size={14} /> {tr("처음으로", "Reset")}
-          </button>
-        </Row>
-        <Note style={{ fontSize: 11.5 }}>{tr("끌기: 시점 돌리기 · Ctrl+휠 / 두 손가락: 확대 · 두 번 톡: 시점 처음으로 · 원작 HYPERSLICE", "Drag: orbit · Ctrl+wheel / pinch: zoom · double-tap: reset view · based on HYPERSLICE")}</Note>
+        {show3d && (["xy", "xz", "yz"] as const).map((k) => angRow(k, false))}
+        {isJulia(s.obj) &&
+          (["1", "i", "j", "k"] as const).map((name, i) => (
+            <Slide
+              key={name}
+              label={name === "1" ? "c" : `c·${name}`}
+              name={tr(`줄리아 상수 c의 ${name} 성분`, `Julia seed c, ${name} part`)}
+              value={s.jc[i]!}
+              min={-1.2}
+              max={1.2}
+              step={0.01}
+              show={s.jc[i]!.toFixed(2).replace("-", "−")}
+              onSlide={(v, done) => {
+                const jc: [number, number, number, number] = [...s.jc];
+                jc[i] = v;
+                set({ jc }, done, tr("줄리아 상수", "Julia seed"));
+              }}
+            />
+          ))}
       </div>
+      <Note>{tr("주황 XW·YW·ZW = 4차원 회전 (다른 단면이 나타남) · w = 단면 위치", "Orange XW·YW·ZW turn through 4D and bring in a new slice · w moves the slice")}</Note>
+
+      <Row style={ROW}>
+        <button type="button" onClick={togglePlay} style={s.playing ? onBtn : btn} aria-label={s.playing ? tr("멈추기", "Pause") : tr("재생", "Play")}>
+          {s.playing ? <Pause size={14} /> : <Play size={14} />} {s.playing ? tr("멈추기", "Pause") : tr("재생", "Play")}
+        </button>
+        <Seg<Motion>
+          value={s.motion}
+          label={tr("움직임", "Motion")}
+          options={[
+            { v: 1, label: tr("W 훑기", "Sweep W"), title: tr("XW·ZW를 돌려 단면이 W를 훑는다", "Turn XW + ZW so the slice sweeps through W") },
+            { v: 2, label: tr("이중 회전", "Double"), title: tr("XY와 ZW를 다른 빠르기로", "XY and ZW at different rates") },
+            { v: 3, label: tr("등각 회전", "Isoclinic"), title: tr("XY와 ZW를 같은 빠르기로 — 고정된 축이 없다", "XY and ZW at the same rate — no fixed axis") },
+          ]}
+          onChange={(m) => set({ motion: m, playing: true }, false, "")}
+        />
+        <Slide label="⏱" name={tr("재생 속도", "Speed")} value={s.spd} min={0.2} max={3} step={0.1} show={`×${s.spd.toFixed(1)}`} width={180} onSlide={(v) => set({ spd: v }, false, "")} />
+      </Row>
+      {s.motion === 3 && <Note>{tr("등각 회전: 가운데 한 점 말고는 모두 움직인다 (3차원엔 없는 회전)", "Isoclinic: every point but the centre moves — no 3D rotation does that")}</Note>}
+      <Row style={ROW}>
+        <Seg<0 | 1 | 2 | 3>
+          value={s.col}
+          label={tr("색", "Colour")}
+          options={[
+            { v: 0, label: tr("W 기울기", "W tilt") },
+            { v: 1, label: tr("깊이", "Depth") },
+            { v: 2, label: tr("4D 법선", "4D normal") },
+            { v: 3, label: tr("단색", "Plain") },
+          ]}
+          onChange={(c) => set({ col: c }, true, tr("색 바꾸기", "Change colour"))}
+        />
+        <button type="button" aria-pressed={show3d} onClick={() => setShow3d((v) => !v)} style={show3d ? onBtn : btn}>
+          {tr("3D 회전", "3D turns")}
+        </button>
+        <button type="button" style={{ ...btn, padding: 0 }} onClick={() => zoom(1 / 1.15)} aria-label={tr("크게 보기", "Zoom in")}>
+          <ZoomIn size={14} />
+        </button>
+        <button type="button" style={{ ...btn, padding: 0 }} onClick={() => zoom(1.15)} aria-label={tr("작게 보기", "Zoom out")}>
+          <ZoomOut size={14} />
+        </button>
+        <button type="button" style={btn} onClick={() => set({ ang: { ...A0 }, w: 0, yaw: 0.72, pitch: 0.3, dist: 7.2, playing: false, col: 0 }, true, tr("4차원 처음으로", "Reset 4D"))}>
+          <RotateCcw size={14} /> {tr("처음으로", "Reset")}
+        </button>
+      </Row>
+      <Note>{tr("끌기 = 시점 돌리기 · Ctrl+휠·두 손가락 = 확대 · 원작 HYPERSLICE", "Drag to orbit · Ctrl+wheel or pinch to zoom · based on HYPERSLICE")}</Note>
     </div>
   );
 }
