@@ -455,7 +455,7 @@ export default function FormulaSheet({ onClose, area, onOpenAiSettings }: Formul
         {/* 분야 탭 */}
         <div role="tablist" aria-label={tr("분야", "Field")} style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
           {FIELDS.map((f) => (
-            <button key={f.key} type="button" role="tab" aria-selected={f.key === field} onClick={() => setField(f.key)} style={f.key === field ? { ...chipStyle, background: theme.color.accent, color: "#fff", borderColor: theme.color.accent } : chipStyle}>
+            <button key={f.key} type="button" role="tab" aria-selected={f.key === field} onClick={() => setField(f.key)} style={f.key === field ? { ...chipStyle, background: theme.color.accent, color: "#fff", border: `1px solid ${theme.color.accent}` } : chipStyle}>
               {f.label}
             </button>
           ))}
@@ -488,7 +488,7 @@ export default function FormulaSheet({ onClose, area, onOpenAiSettings }: Formul
                     {g.chem && (
                       <div role="tablist" aria-label={tr("분류", "Category")} style={{ display: "flex", flexWrap: "wrap", gap: 6, width: "100%" }}>
                         {CATEGORIES.map((c, i) => (
-                          <button key={c.title} type="button" role="tab" aria-selected={i === chemCat} onClick={() => setChemCat(i)} style={i === chemCat ? { ...chipStyle, background: theme.color.accent, color: "#fff", borderColor: theme.color.accent } : chipStyle}>
+                          <button key={c.title} type="button" role="tab" aria-selected={i === chemCat} onClick={() => setChemCat(i)} style={i === chemCat ? { ...chipStyle, background: theme.color.accent, color: "#fff", border: `1px solid ${theme.color.accent}` } : chipStyle}>
                             {c.title} <span style={{ opacity: 0.7 }}>{c.items.length}</span>
                           </button>
                         ))}
