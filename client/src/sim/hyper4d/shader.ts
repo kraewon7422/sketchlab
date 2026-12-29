@@ -182,8 +182,8 @@ void main(){
   vec3 vv = cross(uu, ww);
   vec3 rd = normalize(uv.x * uu + uv.y * vv + 1.7 * ww);
 
-  // 흰 종이 배경 (가운데가 아주 살짝 밝게)
-  vec3 bg = mix(vec3(1.0), vec3(0.955, 0.962, 0.975), clamp(length(uv) * 0.9, 0.0, 1.0));
+  // 흰 종이 배경 — 상자 테두리가 보이지 않게
+  vec3 bg = vec3(1.0);
   vec3 col = bg;
 
   float t = march(uRo, rd);
