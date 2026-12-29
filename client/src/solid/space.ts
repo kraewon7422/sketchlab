@@ -1,7 +1,6 @@
 import type { SceneDataOf } from "@sketchlab/shared";
 import type { Mesh, Vec3 } from "./mesh";
 import { drawSolid, rotate, type P2, type View3 } from "./project";
-import { tr } from "../i18n";
 
 /**
  * 공간좌표 그림 (마스터스펙 v4 §12.5) — 교과서 "좌표공간의 점" 그림.
@@ -343,7 +342,7 @@ export function parallelepipedCaption(a: V3, b: V3, c: V3): string {
   return (
     `\\begin{gathered}\\vec a=${vec(a)},\\ \\vec b=${vec(b)}\\\\ \\vec c=${vec(c)}\\\\` +
     `V=\\left|\\vec a\\cdot(\\vec b\\times\\vec c)\\right|=${fmtN(Math.abs(v))}` +
-    (Math.abs(v) < 1e-9 ? tr("\\ (\\text{세 벡터가 한 평면 위})", "\\ (\\text{the three vectors are coplanar})") : "") +
+    (Math.abs(v) < 1e-9 ? "\\ (\\text{세 벡터가 한 평면 위})" : "") +
     "\\end{gathered}"
   );
 }
@@ -406,18 +405,18 @@ export function spaceHandles(data: SpaceData, view: View3, scale: number, cx: nu
   (data.points ?? []).forEach((p, i) => out.push({ key: `p${i}`, at: S(p.at), label: p.label ?? "" }));
   (data.shapes ?? []).forEach((s, i) => {
     if (s.t !== "sphere") return;
-    out.push({ key: `s${i}c`, at: S(s.c), label: tr("중심", "center") });
+    out.push({ key: `s${i}c`, at: S(s.c), label: "중심" });
     out.push({ key: `s${i}r`, at: S([s.c[0], s.c[1], s.c[2] + s.r]), label: "r" });
   });
   (data.planes ?? []).forEach((pl, i) => {
     const foot = planeFoot(pl.normal, pl.d);
-    out.push({ key: `n${i}`, at: S(foot), label: tr("평면", "plane") });
+    out.push({ key: `n${i}`, at: S(foot), label: "평면" });
     // 법선 끝 — 끌면 평면이 돌아간다 (발은 그대로)
-    out.push({ key: `m${i}`, at: S(add3(foot, unit(pl.normal).map((v) => v * arm(data)))), label: tr("법선", "normal"), from: S(foot) });
+    out.push({ key: `m${i}`, at: S(add3(foot, unit(pl.normal).map((v) => v * arm(data)))), label: "법선", from: S(foot) });
   });
   (data.lines ?? []).forEach((l, i) => {
-    out.push({ key: `l${i}p`, at: S(l.point), label: tr("점", "point") });
-    out.push({ key: `l${i}d`, at: S(add3(l.point, unit(l.dir).map((v) => v * arm(data)))), label: tr("방향", "direction"), from: S(l.point) });
+    out.push({ key: `l${i}p`, at: S(l.point), label: "점" });
+    out.push({ key: `l${i}d`, at: S(add3(l.point, unit(l.dir).map((v) => v * arm(data)))), label: "방향", from: S(l.point) });
   });
   return out;
 }

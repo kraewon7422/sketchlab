@@ -1,5 +1,4 @@
 import type { CircuitData, Part, Wire } from "./circuit";
-import { tr } from "../i18n";
 
 /**
  * 회로 예시 — 교과서 그림처럼 직사각형 고리, 단자는 격자 칸에 맞춘다.
@@ -229,15 +228,6 @@ export function circuitFromInput(input: string): CircuitData | null {
     [/^(sr ?래치|래치|기억 ?소자|메모리|memory|sr ?latch)$/i, "SR 래치"],
     [/^(d ?플립 ?플롭|플립 ?플롭|d ?flip ?flop|flip ?flop)$/i, "D 플립플롭"],
   ];
-  for (const [re, name] of table) {
-    if (!re.test(s)) continue;
-    const d = structuredClone(CIRCUIT_EXAMPLES[name] as CircuitData);
-    // 단자 이름표는 만들 때의 언어로 (저장되는 값이라 나중에 바뀌지 않는다)
-    for (const p of d.parts) if (p.label) p.label = tr(p.label, LABEL_EN[p.label] ?? p.label);
-    return d;
-  }
+  for (const [re, name] of table) if (re.test(s)) return structuredClone(CIRCUIT_EXAMPLES[name] as CircuitData);
   return null;
 }
-
-/** 예시 단자 이름표의 영어 */
-const LABEL_EN: Record<string, string> = { "S (합)": "S (sum)", "C (올림)": "C (carry)", "R (지우기)": "R (reset)", "S (켜기)": "S (set)", "Q (기억)": "Q (stored)" };

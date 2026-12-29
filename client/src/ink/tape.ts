@@ -1,4 +1,3 @@
-import { tr } from "../i18n";
 import type { SceneDataOf } from "@sketchlab/shared";
 import { distanceToPolyline } from "./geometry";
 import type { BBox, Point } from "./types";
@@ -77,11 +76,11 @@ export function onTape(d: TapeGeom, tf: Tf, x: number, y: number, slop = 0): boo
 
 /** 테이프 무늬 */
 export type TapePattern = NonNullable<TapeData["pattern"]>;
-export const tapePatterns = (): Array<[TapePattern, string]> => [
-  ["plain", tr("무늬 없음", "Plain")],
-  ["stripes", tr("사선", "Stripes")],
-  ["dots", tr("물방울", "Polka dots")],
-  ["grid", tr("격자", "Grid")],
+export const TAPE_PATTERNS: Array<[TapePattern, string]> = [
+  ["plain", "무늬 없음"],
+  ["stripes", "사선"],
+  ["dots", "물방울"],
+  ["grid", "격자"],
 ];
 
 /** a에서 b로 끌어 붙인 테이프. 너무 짧으면 null */

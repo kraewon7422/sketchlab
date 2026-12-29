@@ -1,6 +1,5 @@
 import { IR_VERSION, type SceneIR } from "@sketchlab/shared";
 import { plot } from "../render/theme";
-import { tr } from "../i18n";
 
 /**
  * 표·차트 — 붙여넣은 자료(엑셀에서 복사한 칸 = 탭, CSV = 쉼표)나 파일에서 읽은 표를
@@ -121,7 +120,7 @@ export function buildChart(t: Table, kind: ChartKind): SceneIR | null {
   const head = t.header ? (t.rows[0] as string[]) : null;
   const body = t.header ? t.rows.slice(1) : t.rows;
   const cols = numericColumns(t);
-  const name = (c: number) => head?.[c] || tr(`열 ${c + 1}`, `Column ${c + 1}`);
+  const name = (c: number) => head?.[c] || `열 ${c + 1}`;
   const base = { version: IR_VERSION, confidence: 1, source: "manual" } as const;
   const common = { grid: false, showAxes: true, showCaption: true } as const;
 

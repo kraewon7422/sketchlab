@@ -1,4 +1,3 @@
-import { tr } from "../i18n";
 /**
  * 디자인 토큰 — 단일 진실 (마스터스펙 §12.1).
  *
@@ -31,14 +30,12 @@ export const theme = {
   /** 수식 폰트는 KaTeX가 관리한다. 여기서 다루지 않는다. */
   font: { ui: "'Pretendard Variable', Pretendard, system-ui, sans-serif" },
   /** 글 상자 글씨체 — 명조·손글씨는 앱에 넣은 웹 글꼴 (쓰는 글자 조각만 내려받는다) */
-  get textFonts() {
-    return [
-      { key: "gothic", label: tr("고딕", "Sans"), css: "'Pretendard Variable', Pretendard, system-ui, sans-serif" },
-      { key: "myeongjo", label: tr("명조", "Serif"), css: "'Nanum Myeongjo', serif" },
-      { key: "pen", label: tr("손글씨", "Handwriting"), css: "'Nanum Pen Script', cursive" },
-      { key: "mono", label: tr("고정폭", "Mono"), css: "ui-monospace, Consolas, monospace" },
-    ] as const;
-  },
+  textFonts: [
+    { key: "gothic", label: "고딕", css: "'Pretendard Variable', Pretendard, system-ui, sans-serif" },
+    { key: "myeongjo", label: "명조", css: "'Nanum Myeongjo', serif" },
+    { key: "pen", label: "손글씨", css: "'Nanum Pen Script', cursive" },
+    { key: "mono", label: "고정폭", css: "ui-monospace, Consolas, monospace" },
+  ],
   motion: {
     fast: 150,
     base: 250,
@@ -108,13 +105,9 @@ export const ink = {
 /** 펜 팔레트 — 자주 쓰는 색 + 무지개·색상/채도/밝기로 아무 색이나, 굵기는 슬라이더 */
 export const penOpts = {
   colors: ["#1A1A1A", "#2563EB", "#DC2626", "#16A34A", "#EA580C", "#7C3AED"],
-  get colorNames() {
-    return [tr("검정", "Black"), tr("파랑", "Blue"), tr("빨강", "Red"), tr("초록", "Green"), tr("주황", "Orange"), tr("보라", "Purple")];
-  },
+  colorNames: ["검정", "파랑", "빨강", "초록", "주황", "보라"],
   highlightColors: ["#FACC15", "#4ADE80", "#F472B6", "#60A5FA"],
-  get highlightNames() {
-    return [tr("노랑", "Yellow"), tr("연두", "Lime"), tr("분홍", "Pink"), tr("하늘", "Sky blue")];
-  },
+  highlightNames: ["노랑", "연두", "분홍", "하늘"],
   /**
    * 굵기 px (필압 0.5 기준) — 화면에는 삼성노트처럼 1~100 단계로 보인다 (store/pen.ts widthToLevel).
    *   비율 눈금: 펜 1 → 0.2 px (1000 % 확대에서 손글씨 굵기), 100 → 40 px
@@ -142,9 +135,7 @@ export const penOpts = {
   stabilizeMaxPx: 9,
   /** 마스킹 테이프 — 아래가 안 보이게 불투명, 벗기면 이만큼만 남는다 */
   tapeColors: ["#F2C94C", "#7FB8E0", "#EE9AB0", "#8CCB8A", "#B9B9C2"],
-  get tapeNames() {
-    return [tr("노랑", "Yellow"), tr("하늘", "Sky blue"), tr("분홍", "Pink"), tr("연두", "Lime"), tr("회색", "Gray")];
-  },
+  tapeNames: ["노랑", "하늘", "분홍", "연두", "회색"],
   tapeWidth: { min: 14, max: 80, default: 30 },
   tapeRevealedOpacity: 0.18,
 } as const;

@@ -1,4 +1,3 @@
-import { tr } from "../i18n";
 import { penOpts, theme } from "../render/theme";
 import { grainDefs } from "./grain";
 import { nibStrokePath } from "./nibStroke";
@@ -28,26 +27,25 @@ export type Brush = PenBrush | HighlightBrush;
 /** solid = 실선, dashed = 긴 점선(파선), dotted = 짧은 점선. taper·thin은 예전 획만 */
 export type LineStyle = "solid" | "taper" | "thin" | "dashed" | "dotted";
 
-/** 펜 이름 — 부를 때의 언어로 (모듈 상수면 언어를 바꿔도 그대로라 함수) */
-export const penBrushes = (): Array<[PenBrush, string]> => [
-  ["fountain", tr("만년필", "Fountain pen")],
-  ["calligraphy", tr("캘리그래피 펜", "Calligraphy")],
-  ["ballpoint", tr("펜", "Pen")],
-  ["pencil", tr("연필", "Pencil")],
-  ["brush", tr("수채화 브러시", "Watercolor")],
+export const PEN_BRUSHES: Array<[PenBrush, string]> = [
+  ["fountain", "만년필"],
+  ["calligraphy", "캘리그래피 펜"],
+  ["ballpoint", "펜"],
+  ["pencil", "연필"],
+  ["brush", "수채화 브러시"],
 ];
-export const highlightBrushes = (): Array<[HighlightBrush, string]> => [
-  ["round", tr("둥근 촉", "Round tip")],
-  ["chisel", tr("사각 촉", "Chisel tip")],
+export const HIGHLIGHT_BRUSHES: Array<[HighlightBrush, string]> = [
+  ["round", "둥근 촉"],
+  ["chisel", "사각 촉"],
 ];
 
 /** 패널의 선 모양 단추 네 개 (삼성노트): 굵기 일정 · 필압 · 긴 점선 · 짧은 점선 */
 export type LineChoice = "even" | "pressure" | "dashed" | "dotted";
-export const lineChoices = (): Array<[LineChoice, string]> => [
-  ["even", tr("굵기 일정 (필압 안 받음)", "Even width (no pressure)")],
-  ["pressure", tr("필압 받기", "Pressure")],
-  ["dashed", tr("긴 점선", "Long dashes")],
-  ["dotted", tr("짧은 점선", "Short dashes")],
+export const LINE_CHOICES: Array<[LineChoice, string]> = [
+  ["even", "굵기 일정 (필압 안 받음)"],
+  ["pressure", "필압 받기"],
+  ["dashed", "긴 점선"],
+  ["dotted", "짧은 점선"],
 ];
 /** 선 모양을 고를 수 있는 펜 (삼성노트: 펜·연필만) */
 export const hasLineStyles = (brush: Brush | undefined): boolean => brush === "ballpoint" || brush === "pencil";

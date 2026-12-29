@@ -1,7 +1,6 @@
-import { tr } from "../i18n";
 import { Circle, Crosshair, MoveUpRight, Slash, Square, Triangle } from "lucide-react";
 import type { ReactElement } from "react";
-import { shapeKinds, type ShapeKind } from "../ink/shapes";
+import { SHAPE_KINDS, type ShapeKind } from "../ink/shapes";
 import { theme } from "../render/theme";
 import { penStore, usePen } from "../store/pen";
 
@@ -16,9 +15,9 @@ export function ShapeOptions(): ReactElement {
   const square = usePen((s) => s.shapeSquare);
   return (
     <div style={{ display: "grid", gap: theme.space[3] }}>
-      <strong style={{ fontSize: 14 }}>{tr("도형", "Shapes")}</strong>
+      <strong style={{ fontSize: 14 }}>도형</strong>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
-        {shapeKinds().map(([k, label]) => {
+        {SHAPE_KINDS.map(([k, label]) => {
           const Icon = ICONS[k];
           const on = kind === k;
           return (
@@ -48,9 +47,9 @@ export function ShapeOptions(): ReactElement {
       </div>
       <label style={{ display: "flex", alignItems: "center", gap: theme.space[2], fontSize: 14 }}>
         <input type="checkbox" checked={square} onChange={(e) => penStore.getState().set({ shapeSquare: e.target.checked })} style={{ width: 18, height: 18, accentColor: theme.color.accent }} />
-        {tr("반듯하게 (정사각형·정원·45°)", "Snap (square · circle · 45°)")}
+        반듯하게 (정사각형·정원·45°)
       </label>
-      <span style={{ fontSize: 12, color: theme.color.asymptote, marginTop: -theme.space[2] }}>{tr("펜 색으로 그려요 · 키보드에서는 Shift를 누른 채", "Drawn in the pen color · On a keyboard, hold Shift")}</span>
+      <span style={{ fontSize: 12, color: theme.color.asymptote, marginTop: -theme.space[2] }}>펜 색으로 그려요 · 키보드에서는 Shift를 누른 채</span>
     </div>
   );
 }

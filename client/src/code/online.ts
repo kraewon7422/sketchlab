@@ -1,5 +1,4 @@
 import type { CodeOutput } from "@sketchlab/shared";
-import { tr } from "../i18n";
 
 /**
  * 온라인 실행 (Wandbox — 무료 공개 컴파일러, 키 없음). Java, 그리고 기기 안 실행기가 못 하는 C·C++.
@@ -22,12 +21,12 @@ interface WandboxReply {
 /** Wandbox 답 → 결과 조각 (순수 함수, 테스트용) */
 export function readReply(r: WandboxReply): CodeOutput[] {
   const busy = /OCI runtime|Resource temporarily unavailable/i.test(`${r.compiler_error ?? ""}${r.program_error ?? ""}`);
-  if (busy) return [{ t: "text", text: tr("온라인 실행기(Wandbox)가 지금 바빠요 — 잠시 뒤 다시 ▶를 눌러 주세요", "The online runner (Wandbox) is busy — tap ▶ again in a moment"), error: true }];
+  if (busy) return [{ t: "text", text: "온라인 실행기(Wandbox)가 지금 바빠요 — 잠시 뒤 다시 ▶를 눌러 주세요", error: true }];
   const items: CodeOutput[] = [];
   if (r.compiler_error) items.push({ t: "text", text: r.compiler_error.slice(0, 6000), error: true });
   if (r.program_output) items.push({ t: "text", text: r.program_output.slice(0, 19900) });
   if (r.program_error) items.push({ t: "text", text: r.program_error.slice(0, 6000), error: true });
-  if (r.status && r.status !== "0" && !r.compiler_error) items.push({ t: "text", text: tr(`프로그램이 ${r.status}(으)로 끝났어요`, `Program exited with code ${r.status}`), error: true });
+  if (r.status && r.status !== "0" && !r.compiler_error) items.push({ t: "text", text: `프로그램이 ${r.status}(으)로 끝났어요`, error: true });
   return items;
 }
 
@@ -52,12 +51,12 @@ export async function runOnline(lang: OnlineLang, code: string, stdin = ""): Pro
       }),
       signal: ctrl.signal,
     });
-    if (!res.ok) return { items: [{ t: "text", text: tr(`온라인 실행기가 답하지 않아요 (HTTP ${res.status}) — 잠시 뒤 다시`, `The online runner isn't responding (HTTP ${res.status}) — try again in a moment`), error: true }], ms: performance.now() - t0 };
+    if (!res.ok) return { items: [{ t: "text", text: `온라인 실행기가 답하지 않아요 (HTTP ${res.status}) — 잠시 뒤 다시`, error: true }], ms: performance.now() - t0 };
     return { items: readReply((await res.json()) as WandboxReply), ms: performance.now() - t0 };
   } catch (e) {
     const aborted = e instanceof DOMException && e.name === "AbortError";
     return {
-      items: [{ t: "text", text: aborted ? tr("30초 안에 온라인 실행기의 답이 없어요 — 잠시 뒤 다시", "No reply from the online runner within 30 seconds — try again in a moment") : tr("인터넷에 연결되어 있는지 확인해 주세요 (Java는 온라인으로 실행해요)", "Check your internet connection (Java runs online)"), error: true }],
+      items: [{ t: "text", text: aborted ? "30초 안에 온라인 실행기의 답이 없어요 — 잠시 뒤 다시" : "인터넷에 연결되어 있는지 확인해 주세요 (Java는 온라인으로 실행해요)", error: true }],
       ms: performance.now() - t0,
     };
   } finally {

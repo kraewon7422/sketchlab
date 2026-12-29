@@ -1,4 +1,3 @@
-import { tr } from "../i18n";
 import { MOLECULES, chemFromInput } from "../chem/names";
 import { loadRDKit } from "../chem/rdkit";
 import { AiError } from "./client";
@@ -85,5 +84,5 @@ export async function resolveMolecule(names: readonly string[], modelSmiles: str
   if (await validSmiles(modelSmiles)) {
     return { smiles: modelSmiles.trim(), name: (await koreanName(modelSmiles)) ?? candidates[0] ?? "", source: "model" };
   }
-  throw new AiError(tr(`"${candidates[0] ?? "분자"}"의 구조를 찾지 못했어요`, `Couldn't find the structure of "${candidates[0] ?? "the molecule"}"`));
+  throw new AiError(`"${candidates[0] ?? "분자"}"의 구조를 찾지 못했어요`);
 }

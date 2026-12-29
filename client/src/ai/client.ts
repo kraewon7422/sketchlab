@@ -1,4 +1,3 @@
-import { tr } from "../i18n";
 import { z } from "zod";
 import { loadAiSettings, type AiSettings } from "./settings";
 
@@ -44,13 +43,13 @@ export async function askJson<T>(opt: AskOptions<T>): Promise<T> {
     text = s.provider === "openrouter" ? await viaOpenRouter(s, system, opt, jsonSchema, signal) : await viaOllama(s, system, opt, jsonSchema, signal);
   } catch (e) {
     if (e instanceof AiError) throw e;
-    if (e instanceof DOMException && e.name === "TimeoutError") throw new AiError(tr("AI 응답이 너무 늦어요 (90초) · 다시 시도해 주세요", "The AI took too long to reply (90 s) · Please try again"));
+    if (e instanceof DOMException && e.name === "TimeoutError") throw new AiError("AI 응답이 너무 늦어요 (90초) · 다시 시도해 주세요");
     if (e instanceof DOMException && e.name === "AbortError") throw e;
-    throw new AiError(s.provider === "ollama" ? tr("PC의 Ollama에 연결하지 못했어요 · 주소와 PC 전원을 확인해 주세요", "Couldn't connect to Ollama on your PC · Check the address and that the PC is on") : tr("AI 서버에 연결하지 못했어요 · 인터넷 연결을 확인해 주세요", "Couldn't reach the AI server · Check your internet connection"));
+    throw new AiError(s.provider === "ollama" ? "PC의 Ollama에 연결하지 못했어요 · 주소와 PC 전원을 확인해 주세요" : "AI 서버에 연결하지 못했어요 · 인터넷 연결을 확인해 주세요");
   }
 
   const parsed = opt.schema.safeParse(parseJsonLoose(text));
-  if (!parsed.success) throw new AiError(tr("AI 답의 형식이 맞지 않아요 · 다른 모델로 바꿔 보세요", "The AI's reply was in the wrong format · Try a different model"));
+  if (!parsed.success) throw new AiError("AI 답의 형식이 맞지 않아요 · 다른 모델로 바꿔 보세요");
   return parsed.data;
 }
 
@@ -74,7 +73,7 @@ export function parseJsonLoose(text: string): unknown {
 }
 
 async function viaOpenRouter(s: AiSettings, system: string, opt: AskOptions<unknown>, schema: Record<string, unknown>, signal: AbortSignal): Promise<string> {
-  if (!s.openrouterKey.trim()) throw new AiError(tr("OpenRouter 키가 없어요 · AI 설정에서 넣어 주세요", "No OpenRouter key · Add one in AI settings"));
+  if (!s.openrouterKey.trim()) throw new AiError("OpenRouter 키가 없어요 · AI 설정에서 넣어 주세요");
   const content: unknown[] = [{ type: "text", text: opt.prompt }];
   if (opt.image) content.push({ type: "image_url", image_url: { url: opt.image } });
   const body = (format: unknown) =>
@@ -106,7 +105,7 @@ async function viaOpenRouter(s: AiSettings, system: string, opt: AskOptions<unkn
   if (!res.ok) throw new AiError(await openRouterError(res));
   const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }>; error?: { message?: string } };
   const text = data.choices?.[0]?.message?.content;
-  if (!text) throw new AiError(data.error?.message ? tr(`AI 오류: ${data.error.message}`, `AI error: ${data.error.message}`) : tr("AI가 빈 답을 보냈어요", "The AI sent an empty reply"));
+  if (!text) throw new AiError(data.error?.message ? `AI 오류: ${data.error.message}` : "AI가 빈 답을 보냈어요");
   return text;
 }
 
@@ -117,10 +116,10 @@ async function openRouterError(res: Response): Promise<string> {
   } catch {
     /* 본문 없음 */
   }
-  if (res.status === 401) return tr("OpenRouter 키가 맞지 않아요 · AI 설정에서 다시 넣어 주세요", "The OpenRouter key is invalid · Re-enter it in AI settings");
-  if (res.status === 402) return tr("OpenRouter 크레딧이 부족해요 · 무료 모델로 바꾸거나 충전해 주세요", "Not enough OpenRouter credit · Switch to a free model or top up");
-  if (res.status === 429) return tr("무료 사용 한도에 걸렸어요 · 잠시 뒤에 다시 하거나 다른 모델을 골라 주세요", "Free usage limit reached · Try again shortly or pick another model");
-  return tr(`AI 오류 (${res.status})`, `AI error (${res.status})`) + (detail ? `: ${detail}` : "");
+  if (res.status === 401) return "OpenRouter 키가 맞지 않아요 · AI 설정에서 다시 넣어 주세요";
+  if (res.status === 402) return "OpenRouter 크레딧이 부족해요 · 무료 모델로 바꾸거나 충전해 주세요";
+  if (res.status === 429) return "무료 사용 한도에 걸렸어요 · 잠시 뒤에 다시 하거나 다른 모델을 골라 주세요";
+  return `AI 오류 (${res.status})${detail ? `: ${detail}` : ""}`;
 }
 
 async function viaOllama(s: AiSettings, system: string, opt: AskOptions<unknown>, schema: Record<string, unknown>, signal: AbortSignal): Promise<string> {
@@ -142,12 +141,12 @@ async function viaOllama(s: AiSettings, system: string, opt: AskOptions<unknown>
   });
   if (!res.ok) {
     const t = await res.text().catch(() => "");
-    if (res.status === 404) throw new AiError(tr(`PC에 ${s.ollamaModel} 모델이 없어요 · ollama pull ${s.ollamaModel}`, `Model ${s.ollamaModel} isn't on your PC · ollama pull ${s.ollamaModel}`));
-    throw new AiError(tr(`Ollama 오류 (${res.status}) ${t.slice(0, 120)}`, `Ollama error (${res.status}) ${t.slice(0, 120)}`));
+    if (res.status === 404) throw new AiError(`PC에 ${s.ollamaModel} 모델이 없어요 · ollama pull ${s.ollamaModel}`);
+    throw new AiError(`Ollama 오류 (${res.status}) ${t.slice(0, 120)}`);
   }
   const data = (await res.json()) as { message?: { content?: string } };
   const text = data.message?.content;
-  if (!text) throw new AiError(tr("Ollama가 빈 답을 보냈어요", "Ollama sent an empty reply"));
+  if (!text) throw new AiError("Ollama가 빈 답을 보냈어요");
   return text;
 }
 
@@ -167,7 +166,7 @@ export async function testConnection(settings: AiSettings): Promise<{ ms: number
 /** PC의 Ollama에 설치된 모델 이름들 */
 export async function ollamaModels(url: string): Promise<string[]> {
   const res = await fetch(`${url.trim().replace(/\/+$/, "")}/api/tags`, { signal: AbortSignal.timeout(5000) });
-  if (!res.ok) throw new AiError(tr(`Ollama 오류 (${res.status})`, `Ollama error (${res.status})`));
+  if (!res.ok) throw new AiError(`Ollama 오류 (${res.status})`);
   const data = (await res.json()) as { models?: Array<{ name: string }> };
   return (data.models ?? []).map((m) => m.name).filter((n) => !n.includes("cloud"));
 }
