@@ -123,7 +123,7 @@ export function useLoop(playing: boolean, step: (dt: number) => void): void {
     let raf = 0;
     let last = performance.now();
     const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
       ref.current(dt);
       raf = requestAnimationFrame(tick);

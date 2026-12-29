@@ -138,7 +138,7 @@ export function useLoop(on: boolean, step: (dt: number) => boolean, onStop: () =
     let raf = 0;
     let last = performance.now();
     const f = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
       if (!s.current(dt)) {
         e.current();

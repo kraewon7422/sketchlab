@@ -109,9 +109,10 @@ function Engines({ o, set, width }: { o: Opts; set: SetFn; width: number }) {
   const [phase, setPhase] = useState(0);
   const [playing, setPlaying] = useState(true);
   useLoop(playing, (dt) => setPhase((p) => (p + dt * 0.75) % c.steps.length));
-  const si = Math.min(c.steps.length - 1, Math.floor(phase));
+  const ph = Number.isFinite(phase) && phase >= 0 ? phase % c.steps.length : 0;
+  const si = Math.min(c.steps.length - 1, Math.floor(ph));
   const step = c.steps[si]!;
-  const k = phase - si;
+  const k = ph - si;
   const pt = step.path[Math.min(step.path.length - 1, Math.round(k * (step.path.length - 1)))]!;
   const stageRef = useRef<HTMLDivElement>(null);
   const size = useElementSize(stageRef);

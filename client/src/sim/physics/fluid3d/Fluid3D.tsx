@@ -291,7 +291,7 @@ export default function Fluid3D({
       raf = requestAnimationFrame(loop);
       const f = sim.current;
       if (!f) return;
-      const dt = Math.min(0.033, (now - last) / 1000);
+      const dt = Math.max(0, Math.min(0.033, (now - last) / 1000));
       last = now;
       if (playRef.current) {
         // 출렁이는 그릇 장면: 그릇이 저절로 좌우로 흔들린다

@@ -252,8 +252,9 @@ export function useLoop(active: boolean, tick: (dt: number) => void): void {
     let raf = 0;
     let last = performance.now();
     const go = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
+      // 첫 프레임의 rAF 시각은 effect에서 잰 performance.now()보다 이를 수 있다 → 음수 dt 방지
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+      last = Math.max(last, now);
       ref.current(dt);
       raf = requestAnimationFrame(go);
     };

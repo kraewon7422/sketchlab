@@ -169,7 +169,7 @@ export default function Hyper4DApp({ data, width, interactive, commit, setHeight
 
     const frameFn = (now: number) => {
       raf = requestAnimationFrame(frameFn);
-      const dt = Math.min(0.05, (now - last) / 1000);
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
       const s = S.current;
       if (s.playing) {

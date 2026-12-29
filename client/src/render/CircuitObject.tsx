@@ -191,7 +191,7 @@ function CircuitBox({ item, ir, interactive }: { item: ObjectItem; ir: CircuitIR
     let last = performance.now();
     let frame = 0;
     const tick = (now: number) => {
-      const frameDt = Math.min(0.05, (now - last) / 1000);
+      const frameDt = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
       const d = viewRef.current;
       let r: ElectricReading | null = null;

@@ -143,7 +143,7 @@ export default function TuringApp({ data, width, interactive, commit, setHeight 
     const loop = (now: number) => {
       const r = runner.current;
       if (!r || !playRef.current) return;
-      const dt = Math.min(0.1, (now - last) / 1000);
+      const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
       last = now;
       acc += 10 ** stRef.current.sp * dt;
       const n = Math.floor(acc);
