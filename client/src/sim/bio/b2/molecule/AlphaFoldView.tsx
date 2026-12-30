@@ -85,11 +85,11 @@ export default function AlphaFoldView({ st, set, W, interactive }: Props): React
   return (
     <div>
       <Pills label={tr("단계", "Step")} value={step} onChange={(v) => set({ step: v }, true, tr("단계 바꾸기", "Change step"))} options={STEPS()} style={{ marginTop: 0, marginBottom: 8 }} />
-      {step === 1 && <SeqStep {...p} />}
+      {step === 1 && <SeqStep key={key} {...p} />}
       {step === 2 && <MsaStep key={`${key}:${seed}`} {...p} />}
       {step === 3 && <MapStep key={key} {...p} />}
       {step === 4 && <FoldStep {...p} />}
-      {step === 5 && <ConfStep {...p} />}
+      {step === 5 && <ConfStep key={key} {...p} />}
       <Pills
         label={tr("단백질", "Protein")}
         value={key}
@@ -192,8 +192,8 @@ function SeqStep({ d, W, interactive }: StepProps): ReactElement {
       <KeyRow items={CLASS_COLOR.map((c, i) => ({ color: c, label: CLASS_NAME()[i]!, dot: true }))} />
       <Note>
         {tr(
-          "AlphaFold가 받는 입력은 이 글자 줄 하나다. 20가지 아미노산이 어떤 순서로 이어졌는지만 보고 3차원 모양을 맞힌다. 이 방법(AlphaFold 2, 2020년 발표)을 만든 허사비스와 점퍼는 2024년 노벨 화학상의 절반을 받았다.",
-          "The only input AlphaFold gets is this string of letters: the order of the 20 kinds of amino acid. From that alone it predicts the 3D shape. Hassabis and Jumper, who built this method (AlphaFold 2, presented in 2020), shared half of the 2024 Nobel Prize in Chemistry.",
+          "AlphaFold에 넣어 주는 것은 이 글자 줄 하나다. AlphaFold는 이 서열로 데이터베이스에서 친척 서열들을 찾아(②) 함께 보고 3차원 모양을 맞힌다. 이 방법(AlphaFold 2, 2020년 발표)을 만든 허사비스와 점퍼는 2024년 노벨 화학상의 절반을 받았다.",
+          "What you give AlphaFold is this one string: the order of the 20 kinds of amino acid. It then searches databases for related sequences (step ②) and predicts the 3D shape from them. Hassabis and Jumper, who built this method (AlphaFold 2, presented in 2020), shared half of the 2024 Nobel Prize in Chemistry.",
         )}
         {d.key === "myoglobin" && tr(" 맨 앞 M(메티오닌)은 번역 시작 신호라 실험 구조 1MBN에는 없다.", " The first M (methionine) is the start signal of translation and is missing from the experimental structure 1MBN.")}
       </Note>
@@ -341,7 +341,7 @@ function MsaStep({ d, W, interactive, set, seed }: StepProps): ReactElement {
         </span>
       </Readout>
       <Readout style={{ marginTop: 0 }}>
-        {tr(`점수 상위 ${top.length}쌍 중 실제로 맞닿은 쌍 `, `Top ${top.length} pairs that really touch: `)}
+        {tr(`점수 상위 ${top.length}쌍 중 AF 모델에서 맞닿은 쌍 `, `Top ${top.length} pairs that touch in the AF model: `)}
         <Num color={K.green}>{Math.round(cov.prec * 100)}%</Num>{" "}
         <span style={{ whiteSpace: "nowrap" }}>
           {tr("(아무 쌍이나 고르면 ", "(random pairs: ")}
@@ -465,7 +465,7 @@ function MapStep({ d, W, interactive, seed }: StepProps): ReactElement {
       g.fillStyle = col;
       g.fillText(t, x, y);
     };
-    label(tr("AF 모델 거리 (실제)", "AF model distances (real)"), x0 + S - 6, y0 + 12, "right", "#0B3B7A");
+    label(tr("AF 모델 거리 (예측)", "AF model distances (predicted)"), x0 + S - 6, y0 + 12, "right", "#0B3B7A");
     label(tr("공진화 점수 (예시)", "Co-evolution score (example)"), x0 + 6, y0 + S - 12, "left", K.purple);
     if (cellSel) {
       const [i, j] = cellSel;
@@ -572,20 +572,32 @@ function FoldStep({ d, st, set, W, interactive, seed }: StepProps): ReactElement
     setInfo({ pass: 0, rmsd: NaN });
   }, [d, seed, run]);
 
+  // 접힘이 한 걸음 나아갔을 때만 겹치기·카툰을 다시 계산하고, 화면이 그대로면 그리지 않는다
+  const cache = useRef<{ f: Fold | null; ver: number; rmsd: number; prims: Prim[]; want: number; sig: string }>({ f: null, ver: -1, rmsd: NaN, prims: [], want: 0, sig: "" });
+  const ver = useRef(0);
   const draw = () => {
     const c = canvas.current;
     const f = fold.current;
     if (!c || !f) return null;
+    const k = cache.current;
+    if (k.f !== f || k.ver !== ver.current) {
+      const fit = foldFit(f, d.p);
+      k.f = f;
+      k.ver = ver.current;
+      k.rmsd = fit.rmsd;
+      k.prims = cartoon(fit.p, d.ss, { color: (i) => rainbow(i / (d.n - 1)), sub: 3 });
+      k.want = Math.max(targetR, extent(fit.p)) * 1.12;
+      k.sig = "";
+    }
+    zoom.current = zoom.current ? zoom.current + (k.want - zoom.current) * 0.08 : k.want;
+    const sig = `${k.ver}|${cam.current.yaw.toFixed(4)}|${cam.current.pitch.toFixed(4)}|${zoom.current.toFixed(3)}|${st.target ? 1 : 0}|${W}x${H}`;
+    if (sig === k.sig) return k.rmsd;
+    k.sig = sig;
     const g = fit2d(c, W, H);
     if (!g) return null;
-    const fit = foldFit(f, d.p);
-    const want = Math.max(targetR, extent(fit.p)) * 1.12;
-    zoom.current = zoom.current ? zoom.current + (want - zoom.current) * 0.08 : want;
     const camv: Cam = { yaw: cam.current.yaw, pitch: cam.current.pitch, zoom: zoom.current, persp: 0.004 };
-    const P: Prim[] = st.overlay ? [...ghost] : [];
-    for (const q of cartoon(fit.p, d.ss, { color: (i) => rainbow(i / (d.n - 1)), sub: 3 })) P.push(q);
-    render(g, W, H, camv, P);
-    return fit.rmsd;
+    render(g, W, H, camv, st.target ? [...ghost, ...k.prims] : k.prims);
+    return k.rmsd;
   };
 
   useTick(true, root, (dt) => {
@@ -596,6 +608,7 @@ function FoldStep({ d, st, set, W, interactive, seed }: StepProps): ReactElement
     const before = f.pass;
     if (st.play && f.pass < 3 && now >= pauseUntil.current) {
       foldStep(f, 1);
+      ver.current++;
       if (f.pass !== before) pauseUntil.current = now + 700;
     }
     const r = draw();
@@ -642,7 +655,7 @@ function FoldStep({ d, st, set, W, interactive, seed }: StepProps): ReactElement
           }}
         />
         <ResetBtn disabled={!interactive} onClick={() => setRun((v) => v + 1)} />
-        <TogglePill on={st.overlay} onClick={() => interactive && set({ overlay: !st.overlay }, true, tr("목표 겹쳐 보기", "Show target"))}>
+        <TogglePill on={!!st.target} onClick={() => interactive && set({ target: !st.target }, true, tr("목표 겹쳐 보기", "Show target"))}>
           {tr("목표(AF 모델) 겹쳐 보기", "Show target (AF model)")}
         </TogglePill>
       </Controls>
@@ -679,20 +692,28 @@ function ConfStep({ d, st, set, W, interactive }: StepProps): ReactElement {
   const pro = d.key === "proinsulin";
   const BH = pro ? 70 : 50;
 
-  const af = useMemo(() => cartoon(d.p, d.ss, { color: (i) => plddtColor(pl[i] ?? 0), sub: 3 }), [d, pl]);
+  // 큰 단백질(GFP 238개)은 곡선을 덜 잘게 — 돌 때 화면이 끊기지 않게
+  const sub = d.n > 200 ? 2 : 3;
+  const af = useMemo(() => cartoon(d.p, d.ss, { color: (i) => plddtColor(pl[i] ?? 0), sub }), [d, pl, sub]);
   const ex = useMemo(() => {
     const e = d.exp;
     if (!e) return null;
     const A = e.pairs.map(([a]) => d.p[a]!);
     const B = e.pairs.map(([, b]) => e.p[b]!);
     const fit = superpose(A, B);
-    return { rmsd: fit.rmsd, count: A.length, prims: cartoon(fit.B, "-".repeat(fit.B.length), { color: () => "#4B5563", sub: 3, coil: 0.55, alpha: 0.5 }) };
+    return { rmsd: fit.rmsd, count: A.length, // 비교용 회색 사슬은 잔기 사이 곧은 막대로만 (그림 조각 수를 줄인다)
+    prims: cartoon(fit.B, "-".repeat(fit.B.length), { color: () => "#4B5563", sub: 1, coil: 0.55, alpha: 0.5 }) };
   }, [d]);
   const R = useMemo(() => extent(d.p) * 1.02, [d]);
 
+  const last = useRef("");
   const draw = () => {
     const c = canvas.current;
     if (!c) return;
+    // 카메라·겹치기·크기가 그대로면 다시 그리지 않는다 (손으로 돌린 뒤 멈춰 있을 때)
+    const sig = `${cam.current.yaw.toFixed(4)}|${cam.current.pitch.toFixed(4)}|${overlay ? 1 : 0}|${W}x${H}|${d.key}`;
+    if (sig === last.current) return;
+    last.current = sig;
     const g = fit2d(c, W, H);
     if (!g) return;
     const camv: Cam = { yaw: cam.current.yaw, pitch: cam.current.pitch, zoom: R, persp: 0.004 };

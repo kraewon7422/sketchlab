@@ -71,7 +71,7 @@ export interface CartoonOpts {
   /** 가는 관 반지름 (Å) */
   coil?: number;
   alpha?: number;
-  /** 나선 띠 가장자리 관 (큰 단백질은 끈다 — 그림 조각 수 ⅓) */
+  /** 나선 띠 가장자리 관 (기본 끔 — 켜면 그림 조각이 세 배, 화면이 느려진다) */
   edges?: boolean;
 }
 
@@ -132,7 +132,7 @@ export function cartoon(ca: readonly V3[], ss: string, o: CartoonOpts): Prim[] {
       const sb = wAt((j + 1) / sub);
       out.push({ k: "face", pts: [add3(a, mul3(sa, w0)), add3(b, mul3(sb, w1)), sub3(b, mul3(sb, w1)), sub3(a, mul3(sa, w0))], c, a: o.alpha });
       // 띠 가장자리에 얇은 관 — 옆에서 볼 때도 띠가 보이게
-      if (s === "H" && o.edges !== false) {
+      if (s === "H" && o.edges === true) {
         out.push({ k: "rod", a: add3(a, mul3(sa, w0)), b: add3(b, mul3(sb, w1)), r: 0.16, c, alpha: o.alpha });
         out.push({ k: "rod", a: sub3(a, mul3(sa, w0)), b: sub3(b, mul3(sb, w1)), r: 0.16, c, alpha: o.alpha });
       }

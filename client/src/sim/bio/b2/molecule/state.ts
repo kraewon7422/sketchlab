@@ -22,5 +22,7 @@ export interface AlphaFoldState {
   seed: number;
   /** 5단계: 실험 구조(PDB) 겹쳐 보기 */
   overlay: boolean;
+  /** 4단계: 목표(AF 모델) 겹쳐 보기 — 예전 저장에는 없다 */
+  target?: boolean;
 }
-export const ALPHAFOLD_DEFAULTS: AlphaFoldState = { step: 1, protein: "myoglobin", play: true, seed: 1, overlay: false };
+export const ALPHAFOLD_DEFAULTS: AlphaFoldState = { step: 1, protein: "myoglobin", play: true, seed: 1, overlay: false, target: false };
