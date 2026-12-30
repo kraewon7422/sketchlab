@@ -71,9 +71,13 @@ function ObjectShell({ item, children }: { item: ObjectItem; children: ReactNode
   const onControl = (e: RPointerEvent) => e.target instanceof Element && !!e.target.closest("input, button, textarea, select, [contenteditable='true']");
   return (
     <div
+      data-obj={item.id}
       style={{ position: "absolute", left: 0, top: 0, width: 0, height: 0, ...spin }}
       onPointerDownCapture={(e) => {
         clear();
+        // 다른 것이 골라져 있을 때 이 상자를 만지면 고르기를 푼다 (상자가 입력을 받아 캔버스의 "빈 곳 톡"이 오지 않으므로)
+        const st = sessionStore.getState();
+        if (st.selection.length > 0 && !st.selection.includes(item.id)) st.setSelection([]);
         if (onControl(e)) return;
         press.current = {
           id: e.pointerId,

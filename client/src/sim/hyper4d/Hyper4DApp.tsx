@@ -383,6 +383,7 @@ export default function Hyper4DApp({ data, width, interactive, commit, setHeight
         ref={hostRef}
         role="img"
         aria-label={tr(`${o.ko}의 3차원 단면 — 끌어서 돌리기`, `3D slice of the ${o.en} — drag to orbit`)}
+        data-own-pinch=""
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}

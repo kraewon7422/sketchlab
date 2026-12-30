@@ -984,6 +984,7 @@ function Life({ item, ir, interactive, W }: { item: ObjectItem; ir: FigIR; inter
         role="img"
         aria-label={tr(`라이프 게임 판 ${cols}×${rows}`, `Game of Life board ${cols}×${rows}`)}
         style={{ display: "block", pointerEvents: interactive ? "auto" : "none", touchAction: "none", cursor: interactive ? (mode === "pan" || playing ? "grab" : brush ? "copy" : "crosshair") : undefined, background: "#fff", borderRadius: 6, overflow: "hidden" }}
+        data-own-pinch=""
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}

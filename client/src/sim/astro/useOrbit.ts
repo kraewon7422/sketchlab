@@ -101,7 +101,8 @@ export function useOrbit(opts: {
     };
   }, [opts.host]);
 
-  return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onPointerLeave };
+  // data-own-pinch: 두 손가락이 모두 이 위면 노트가 아니라 이 상자가 확대한다 (PointerCanvas)
+  return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onPointerLeave, "data-own-pinch": "" };
 }
 
 /** 문서가 숨겨졌는가 (다른 탭) — 그때도 그리기를 쉰다 */

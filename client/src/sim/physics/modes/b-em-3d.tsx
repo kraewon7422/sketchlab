@@ -698,6 +698,7 @@ export default function EM3D({ interactive, st, set }: SubProps<S3State>): React
       <div ref={box} style={stage}>
         <canvas
           ref={cv}
+          data-own-pinch=""
           onPointerDown={onDown}
           onPointerMove={onMove}
           onPointerUp={onUp}

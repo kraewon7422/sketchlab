@@ -175,8 +175,12 @@ export const pageBg = {
 export const viewport = {
   minZoom: 0.1,
   maxZoom: 10,
-  /** 손을 뗄 때 이 안쪽이면 100%로 맞춘다 (노트 앱처럼) */
-  snapToOne: 0.07,
+  /** 핀치 중 100% 둘레 이 안에서는 100%에 붙는다 (손을 뗀 뒤 되돌리지는 않는다 — 작은 확대가 사라지지 않게) */
+  detent: 0.035,
+  /** 빈 곳 두 번 톡 → 이 배율로 확대 (이미 확대돼 있으면 100%로) */
+  doubleTapZoom: 2,
+  /** 두 번 톡 확대 애니메이션 (ms) */
+  doubleTapMs: 260,
   /** 휠 한 단위(deltaY 1)당 확대 비율 지수 */
   wheelZoom: 0.0015,
 } as const;

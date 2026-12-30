@@ -393,7 +393,7 @@ export function CellView({ W, interactive, st, set, go, k }: ViewProps<CellState
   };
   return (
     <div>
-      <div ref={hostRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onDoubleClick={() => (set({ view: { yaw: 0.6, pitch: 0.35 }, zoom: 1 }, true, tr("시점 처음으로", "Reset view")))} style={{ position: "relative", width: W, height: H, touchAction: "none", cursor: interactive ? "grab" : undefined }} aria-label={tr("3D 세포 — 끌어서 돌리고 두드려 이름 보기", "3D cell — drag to rotate, tap for names")} role="img">
+      <div ref={hostRef} data-own-pinch="" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onDoubleClick={() => (set({ view: { yaw: 0.6, pitch: 0.35 }, zoom: 1 }, true, tr("시점 처음으로", "Reset view")))} style={{ position: "relative", width: W, height: H, touchAction: "none", cursor: interactive ? "grab" : undefined }} aria-label={tr("3D 세포 — 끌어서 돌리고 두드려 이름 보기", "3D cell — drag to rotate, tap for names")} role="img">
         {noGL && <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", padding: 20, textAlign: "center", fontSize: 13, color: GREY }}>{noGL}</div>}
       </div>
       <Readout style={{ minHeight: 36 }}>

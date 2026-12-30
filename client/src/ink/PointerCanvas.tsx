@@ -28,6 +28,7 @@ import { reportStroke, tuning } from "./penTuning";
 import { createLiveStamp } from "./stampBrush";
 import { BUILTIN, customBrush } from "./brushLibrary";
 import { snapShape } from "./holdShape";
+import { doubleTapView, lerpView, pickPair, pinchView } from "./pinch";
 import { flickMax, fountainDynamics, fountainOutlineD, isLineDrawn, isRasterBrush, sizeScale, strokeAttrs, strokeD, inkFilterMarkup, rasterOpacity } from "./brushes";
 import { createPalmRejector } from "./palmRejection";
 import type { InkItem, Point } from "./types";
@@ -204,10 +205,23 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       if (b) drawing.live = createLiveStamp(b, st.color, st.width * sizeScale(st), view().k * dpr, liveRasterRef.current, st.pressure ?? true);
     };
-    /** 화면에 닿아 있는 손가락 (화면 좌표) */
-    const touches = new Map<number, { x: number; y: number }>();
-    /** 두 손가락 제스처: 시작 때의 중점·거리·화면 상태 */
-    let gesture: { mx: number; my: number; dist: number; view: View; lastMx: number; lastMy: number } | null = null;
+    /**
+     * 화면에 닿아 있는 손가락 (화면 좌표).
+     *   suspect — 펜이 떠 있던 직후에 닿아 손바닥일 수 있다: 혼자서는 아무것도 하지 않고, 두 손가락 확대에만 낀다
+     *   box — 스스로 두 손가락 확대를 하는 상자(3D 지구 등) 위에 닿았으면 그 상자 id (두 손가락이 모두 같은 상자면 상자에 맡긴다)
+     */
+    const touches = new Map<number, { x: number; y: number; suspect: boolean; box: string | null; el?: Element | null }>();
+    /** 고르기를 푼 누름 — 그 톡은 두 번 톡 확대의 첫 톡으로 세지 않는다 */
+    let suppressTap: number | null = null;
+    /**
+     * 두 손가락 제스처. start = 지금 짝으로 시작한 순간 (짝이 바뀌면 새로 잡는다), origin = 맨 처음 화면 (펜이 닿으면 되돌린다).
+     * armed = 화면을 움직여도 되는가 (손바닥일지 모르는 손가락이 끼면 확실히 움직일 때까지 기다린다)
+     */
+    let gesture: { pair: [number, number]; start: { view: View; mx: number; my: number; dist: number }; origin: View; armed: boolean } | null = null;
+    /** 제스처를 하던 손가락이 문서 쪽에서 먼저 떨어졌다 — 캔버스의 pointerup이 그 손가락으로 무엇도 하지 않게 */
+    const lockedUp = new Set<number>();
+    /** 두 번 톡 확대 애니메이션 */
+    let zoomAnim: number | null = null;
     /** 제스처 뒤 남은 손가락은 다 뗄 때까지 그리지 않는다 (한 손가락 떼는 순간 점이 찍히지 않게) */
     let gestureLock = false;
     /** 펜이 화면 위에 떠 있거나 닿았던 마지막 시각 — 그 직후의 손 터치는 손바닥으로 본다 */
@@ -398,12 +412,13 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
      *   ① 올가미로 두르기  ② 그래프·도형·구조식·글 상자를 두 번 톡 (펜·손가락·마우스, 어느 도구에서든)
      * 한 번 톡은 고르지 않는다 (손바닥이 닿거나 스치는 것으로 무언가 움직이지 않게).
      * 무언가 골라져 있을 때 빈 곳을 한 번 톡 = 고르기 풀기.
+     * 손가락으로 빈 곳을 두 번 톡 = 그쪽으로 확대 (이미 확대돼 있으면 100%로) — finger: 손가락이 화면을 옮기는 모드의 톡
      * 반환 true = 이 탭은 고르기용으로 쓰였다 (점을 찍지 않는다).
      */
     let lastTap: { x: number; y: number; t: number } | null = null;
     const DOUBLE_TAP_MS = 400;
     const DOUBLE_TAP_PX = 24;
-    const handleTap = (clientX: number, clientY: number, t: number): boolean => {
+    const handleTap = (clientX: number, clientY: number, t: number, finger = false): boolean => {
       if (!rect) return false;
       if (selectionUi.getState().chip) selectionUi.setState({ chip: null });
       const v = view();
@@ -424,6 +439,10 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
       const prev = lastTap;
       const double = !!prev && t - prev.t < DOUBLE_TAP_MS && distance(prev.x, prev.y, clientX, clientY) < DOUBLE_TAP_PX;
       lastTap = double ? null : { x: clientX, y: clientY, t };
+      if (double && finger && !hit && !photo && state.selection.length === 0) {
+        animateTo(doubleTapView(v, clientX - rect.left, clientY - rect.top, rect.width, rect.height, viewport.doubleTapZoom, { min: viewport.minZoom, max: viewport.maxZoom }));
+        return true;
+      }
       if (double && hit) {
         state.setSelection([hit.id]);
         return true;
@@ -431,7 +450,8 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
       // 톡한 자리의 것 (그래프·도형 등이 사진보다 위에 있다)
       const under = hit ?? photo;
       if (state.selection.length > 0 && !(under && state.selection.includes(under.id))) {
-        // 다른 사진을 톡 = 그 사진으로 바꿔 고르기, 그 밖 = 풀기
+        // 다른 사진을 톡 = 그 사진으로 바꿔 고르기, 그 밖 = 풀기 (고르기를 푼 톡은 두 번 톡 확대의 첫 톡으로 세지 않는다)
+        lastTap = null;
         state.setSelection(!hit && photo ? [photo.id] : []);
         return true;
       }
@@ -523,8 +543,10 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
       erasingPointerId = null;
       eraseStart = null;
       touches.clear();
+      lockedUp.clear();
       gesture = null;
       gestureLock = false;
+      stopZoomAnim();
       clearLive();
     };
     resetRef.current = resetAll;
@@ -566,9 +588,10 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
         sessionStore.getState().commitTranslate(m.ids, still ? 0 : dx, still ? 0 : dy, m.base);
         // 고른 것 위를 두 번 톡: 그 자리의 객체 하나만 다시 고른다
         if (tap) handleTap(m.sx, m.sy, event.timeStamp);
-      } else if (tap) {
-        handleTap(m.sx, m.sy, event.timeStamp);
+      } else if (tap && suppressTap !== m.pointerId) {
+        handleTap(m.sx, m.sy, event.timeStamp, m.pointerType === "touch");
       }
+      if (suppressTap === m.pointerId) suppressTap = null;
     };
 
     const finishLasso = (): void => {
@@ -850,17 +873,43 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
     };
 
     // ── 이동·확대 ─────────────────────────────────────────
-    const gestureFrame = (): { mx: number; my: number; dist: number } | null => {
-      const [a, b] = [...touches.values()];
+    const gestureFrame = (pair: [number, number] | null): { mx: number; my: number; dist: number } | null => {
+      const a = pair && touches.get(pair[0]);
+      const b = pair && touches.get(pair[1]);
       if (!a || !b) return null;
-      return { mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, dist: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+      return { mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, dist: Math.hypot(a.x - b.x, a.y - b.y) };
     };
+    const stopZoomAnim = (): void => {
+      if (zoomAnim !== null) cancelAnimationFrame(zoomAnim);
+      zoomAnim = null;
+    };
+    /** 손가락 짝이 처음 생기거나 바뀌면 지금 화면을 새 시작점으로 잡는다 (안 그러면 확대가 튄다) */
     const startGesture = (): void => {
-      const f = gestureFrame();
-      if (!f) return;
+      const pair = pickPair([...touches.keys()], gesture?.pair ?? null);
+      const f = gestureFrame(pair);
+      if (!pair || !f) return;
       rect = frameRect();
-      gesture = { dist: f.dist, mx: f.mx - rect.left, my: f.my - rect.top, view: { ...view() }, lastMx: f.mx - rect.left, lastMy: f.my - rect.top };
+      if (gestureFrameId !== null) cancelAnimationFrame(gestureFrameId);
+      gestureFrameId = null;
+      stopZoomAnim();
+      const suspect = pair.some((id) => touches.get(id)?.suspect);
+      gesture = {
+        pair,
+        start: { view: { ...view() }, mx: f.mx - rect.left, my: f.my - rect.top, dist: f.dist },
+        origin: gesture?.origin ?? { ...view() },
+        armed: gesture?.armed ?? !suspect,
+      };
       gestureLock = true;
+      // 상자 위에서 시작한 손가락: 상자에게 "취소"를 알린다 — 캔버스가 손가락을 가져가면 상자는 떼기를 영영 못 받아
+      // 손가락이 눌린 채로 남거나(3D 돌리기), 길게 누르기 타이머가 확대 중에 상자를 고른다
+      for (const [id, t] of touches) {
+        if (!t.el) continue;
+        const el = t.el;
+        t.el = null;
+        el.dispatchEvent(new PointerEvent("pointercancel", { pointerId: id, pointerType: "touch", bubbles: true, clientX: t.x, clientY: t.y }));
+      }
+      // 모든 손가락을 캔버스가 붙잡는다 — 상자·도구 막대 위로 미끄러져도 움직임과 떼기를 놓치지 않게
+      for (const id of touches.keys()) capture(id);
     };
     const moveGesture = (): void => {
       gestureFrameId ??= requestAnimationFrame(() => {
@@ -869,20 +918,84 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
       });
     };
     const applyGesture = (): void => {
-      const f = gestureFrame();
-      if (!gesture || !f || !rect) return;
       const g = gesture;
+      if (!g || !rect) return;
+      const pair = pickPair([...touches.keys()], g.pair);
+      if (pair !== g.pair) {
+        startGesture();
+        return;
+      }
+      const f = gestureFrame(pair);
+      if (!f) return;
       const mx = f.mx - rect.left;
       const my = f.my - rect.top;
-      g.lastMx = mx;
-      g.lastMy = my;
-      // 시작 화면에서 중점 아래 있던 점을 기준으로 확대한 뒤, 손가락 중점이 움직인 만큼 옮긴다
-      const zoomed = zoomAbout(g.view, g.mx, g.my, g.view.k * (f.dist / g.dist), viewport.minZoom, viewport.maxZoom);
-      moveView({ k: zoomed.k, tx: zoomed.tx + (mx - g.mx), ty: zoomed.ty + (my - g.my) });
+      if (!g.armed) {
+        // 손바닥일지 모르는 손가락이 낀 짝: 확실히 벌리거나 오므리거나 옮기기 전에는 화면을 건드리지 않는다
+        if (Math.abs(f.dist - g.start.dist) < 12 && Math.hypot(mx - g.start.mx, my - g.start.my) < 12) return;
+        g.armed = true;
+      }
+      moveView(pinchView(g.start, mx, my, f.dist, { min: viewport.minZoom, max: viewport.maxZoom, detent: viewport.detent }));
+    };
+    /** 두 번 톡 확대: 부드럽게 그 화면으로 (움직임 줄이기 설정이면 바로) */
+    const animateTo = (to: View): void => {
+      stopZoomAnim();
+      rect ??= frameRect();
+      const from = { ...view() };
+      const W = rect.width;
+      const H = rect.height;
+      if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+        viewportStore.getState().setView(to);
+        settleView();
+        return;
+      }
+      const t0 = performance.now();
+      const step = (now: number): void => {
+        const t = Math.min(1, (now - t0) / viewport.doubleTapMs);
+        const e = 1 - Math.pow(1 - t, 3);
+        if (t < 1) {
+          moveView(lerpView(from, to, e, W, H));
+          zoomAnim = requestAnimationFrame(step);
+        } else {
+          zoomAnim = null;
+          viewportStore.getState().setView(to);
+          settleView();
+        }
+      };
+      zoomAnim = requestAnimationFrame(step);
+    };
+    /** 두 번째 손가락이 닿았다: 한 손가락으로 하던 것(획·끌기·지우기)을 버리고 이동·확대로 */
+    const beginTwoFinger = (): void => {
+      clearLongPress();
+      cancelManip();
+      // 한 손가락으로 하던 올가미·도형·테이프·레이저도 버린다 (남으면 화면에 남고 다음 누름이 2초간 막힌다)
+      if (lasso) release(lasso.pointerId);
+      lasso = null;
+      lassoRef.current?.setAttribute("d", "");
+      if (shapeDrag) release(shapeDrag.pointerId);
+      shapeDrag = null;
+      shapeRef.current?.setAttribute("d", "");
+      if (tapeDrag) release(tapeDrag.pointerId);
+      tapeDrag = null;
+      tapeRef.current?.setAttribute("d", "");
+      if (laser) fadeLaser(laser.el);
+      laser = null;
+      if (drawing) {
+        release(drawing.pointerId);
+        drawing = null;
+      }
+      erasingPointerId = null;
+      clearLive();
+      if (!gesture) startGesture();
+    };
+    /** 손가락이 모두 같은 "스스로 확대하는 상자" 위면 그 상자에 맡긴다 */
+    const boxOwnsPinch = (): boolean => {
+      const boxes = [...touches.values()].map((t) => t.box);
+      return boxes.length >= 2 && boxes[0] !== null && boxes.every((b) => b === boxes[0]);
     };
 
     const onWheel = (event: WheelEvent): void => {
       event.preventDefault();
+      stopZoomAnim();
       rect ??= frameRect();
       const v = view();
       const unit = event.deltaMode === 1 ? 16 : 1;
@@ -897,6 +1010,7 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
 
     const onPointerDown = (event: PointerEvent): void => {
       hideHover();
+      stopZoomAnim();
 
       // 스포이트: 이번 톡은 그 자리의 색 가져오기 (그리지 않는다)
       const onPick = eyedropperStore.getState().onPick;
@@ -915,24 +1029,19 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
       if (event.pointerType === "touch") {
         // 펜으로 그리는 중의 손 터치는 손바닥 — 무시한다 (획을 끊지 않는다)
         if (drawing && drawing.pointerType === "pen") return;
-        // 펜이 화면 위에 떠 있던 직후(0.4초)의 터치, 손가락보다 훨씬 넓은 접촉면 = 손바닥
-        if (event.timeStamp - lastPenSeen < 400 || Math.max(event.width || 0, event.height || 0) > 45) return;
-        touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        // 손가락보다 훨씬 넓은 접촉면 = 손바닥 — 버린다
+        if (Math.max(event.width || 0, event.height || 0) > 45) return;
+        // 펜이 화면 위에 떠 있던 직후(0.4초)의 터치는 손바닥일 수 있다: 혼자서는 아무것도 하지 않지만,
+        // 두 손가락 확대에는 낀다 (펜을 쥔 손으로 확대할 때 두 번째 손가락이 버려지지 않게)
+        const suspect = event.timeStamp - lastPenSeen < 400;
+        touches.set(event.pointerId, { x: event.clientX, y: event.clientY, suspect, box: null });
+        capture(event.pointerId);
         if (touches.size >= 2) {
-          // 두 번째 손가락: 그리던 한 손가락 획·끌기는 버리고 이동·확대로
-          clearLongPress();
-          cancelManip();
-          if (drawing) {
-            release(drawing.pointerId);
-            drawing = null;
-          }
-          erasingPointerId = null;
-          clearLive();
-          if (!gesture) startGesture();
+          beginTwoFinger();
           event.preventDefault();
           return;
         }
-        if (gestureLock) return;
+        if (suspect || gestureLock) return;
       }
 
       // 이미 그리는 중에 두 번째 포인터가 들어왔다 — 팬·줌 의도로 본다 (§12.2).
@@ -957,7 +1066,7 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
       }
       if (event.pointerType === "pen" && gesture) {
         // 손바닥 두 군데가 확대를 시작했다 — 되돌리고 펜으로 쓴다
-        viewportStore.getState().setView(gesture.view);
+        viewportStore.getState().setView(gesture.origin);
         settleView();
         gesture = null;
         touches.clear();
@@ -987,6 +1096,12 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
             event.preventDefault();
             return;
           }
+        }
+        // 1b) 도형·글 상자·레이저 도구로 고른 것 바깥을 누르면 고르기를 푼다 (다른 도구는 톡으로 푼다)
+        if (state.selection.length > 0 && (toolRef.current === "shape" || toolRef.current === "text" || toolRef.current === "laser") && !isBarrelPressed(event)) {
+          state.setSelection([]);
+          suppressTap = event.pointerId;
+          lastTap = null;
         }
         // 2) 펜을 쓰는 기기의 손가락 하나 → 화면 이동 (두 번 톡 치면 객체 고르기).
         //    고르지 않은 것은 손가락으로 끌어도 움직이지 않는다 — 손바닥이 닿아 노트가 밀리지 않게.
@@ -1166,8 +1281,10 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
       if (event.pointerType === "pen") lastPenSeen = event.timeStamp;
       if (longPress && longPress.pointerId === event.pointerId && distance(longPress.sx, longPress.sy, event.clientX, event.clientY) > ink.tapMaxMove) clearLongPress();
       if (lasso || tapeDrag || laser || shapeDrag) lastActivity = event.timeStamp;
-      if (touches.has(event.pointerId)) {
-        touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      const finger = touches.get(event.pointerId);
+      if (finger) {
+        finger.x = event.clientX;
+        finger.y = event.clientY;
         if (gesture) {
           moveGesture();
           return;
@@ -1363,23 +1480,55 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
     /** 손가락을 뗐다: 제스처 정리. 제스처에 쓰인 손가락이면 true */
     const liftTouch = (pointerId: number): boolean => {
       if (!touches.delete(pointerId)) return false;
-      if (touches.size < 2 && gesture) {
-        // 100% 근처에서 손을 떼면 100%로 맞춘다 (손가락 중점은 제자리)
-        const v = view();
-        if (Math.abs(v.k - 1) < viewport.snapToOne && v.k !== 1) {
-          viewportStore.getState().setView(zoomAbout(v, gesture.lastMx, gesture.lastMy, 1, viewport.minZoom, viewport.maxZoom));
+      if (gesture) {
+        if (touches.size >= 2 && !boxOwnsPinch()) {
+          startGesture(); // 남은 손가락으로 짝을 새로 잡는다 (지금 화면에서 이어서)
+        } else {
+          if (gestureFrameId !== null) cancelAnimationFrame(gestureFrameId);
+          gestureFrameId = null;
+          settleView(); // 손을 떼면 기다리지 않고 바로 선명하게 (배율은 그대로 — 되돌리지 않는다)
+          gesture = null;
         }
-        settleView(); // 손을 떼면 기다리지 않고 바로 선명하게
-        gesture = null;
       }
       const wasLocked = gestureLock;
       if (touches.size === 0) gestureLock = false;
       return wasLocked;
     };
 
+    /**
+     * 문서 전체에서 손가락을 본다 (캡처 단계): 상자 위에 닿은 손가락도 두 손가락 확대에 끼우고,
+     * 떼기·취소를 어디서 하든 놓치지 않는다 (놓친 손가락이 남으면 다음 확대가 튀거나 손가락 입력이 막힌다).
+     */
+    const onDocDown = (event: PointerEvent): void => {
+      if (event.pointerType !== "touch") return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target || target === svg || svg.contains(target) || !target.closest("[data-overlay-layer]")) return;
+      if (drawing && drawing.pointerType === "pen") return;
+      if (Math.max(event.width || 0, event.height || 0) > 45) return;
+      const own = target.closest("[data-own-pinch]") ? (target.closest("[data-obj]")?.getAttribute("data-obj") ?? "?") : null;
+      touches.set(event.pointerId, { x: event.clientX, y: event.clientY, suspect: event.timeStamp - lastPenSeen < 400, box: own, el: target });
+      if (touches.size < 2 || boxOwnsPinch()) return;
+      // 상자 위 손가락이 끼었다 → 노트 확대 (상자는 이 손가락을 받지 않는다)
+      event.stopPropagation();
+      event.preventDefault();
+      beginTwoFinger();
+    };
+    const onDocMove = (event: PointerEvent): void => {
+      const finger = touches.get(event.pointerId);
+      if (!finger) return;
+      finger.x = event.clientX;
+      finger.y = event.clientY;
+      if (gesture) moveGesture();
+    };
+    const onDocUp = (event: PointerEvent): void => {
+      // 위에서 상자에게 보낸 가짜 "취소"는 무시한다 (그 손가락은 아직 화면에 있다)
+      if (!event.isTrusted || event.pointerType !== "touch" || !touches.has(event.pointerId)) return;
+      if (liftTouch(event.pointerId)) lockedUp.add(event.pointerId);
+    };
+
     const onPointerUp = (event: PointerEvent): void => {
       if (longPress?.pointerId === event.pointerId) clearLongPress();
-      if (liftTouch(event.pointerId)) return;
+      if (liftTouch(event.pointerId) || lockedUp.delete(event.pointerId)) return;
       if (manip && manip.pointerId === event.pointerId) {
         finishManip(event);
         return;
@@ -1423,6 +1572,7 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
     const onPointerCancel = (event: PointerEvent): void => {
       if (longPress?.pointerId === event.pointerId) clearLongPress();
       liftTouch(event.pointerId);
+      lockedUp.delete(event.pointerId);
       if (manip?.pointerId === event.pointerId) cancelManip();
       if (shapeDrag?.pointerId === event.pointerId) {
         shapeDrag = null;
@@ -1442,8 +1592,11 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
       }
       // 시스템이 포인터를 회수했다(전화 수신, 제스처 인식 등). 획은 버린다.
       if (erasingPointerId === event.pointerId) erasingPointerId = null;
-      if (drawing?.pointerId === event.pointerId) drawing = null;
-      clearLive();
+      // 그리던 획의 포인터가 취소됐을 때만 진행 중 획을 지운다 (손바닥 취소가 펜 획을 끊지 않게)
+      if (drawing?.pointerId === event.pointerId) {
+        drawing = null;
+        clearLive();
+      }
     };
 
     const onContextMenu = (event: Event): void => {
@@ -1459,6 +1612,10 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
     svg.addEventListener("contextmenu", onContextMenu);
     svg.addEventListener("wheel", onWheel, { passive: false });
     svg.addEventListener("pointerrawupdate" as "pointermove", onRawUpdate);
+    document.addEventListener("pointerdown", onDocDown, true);
+    document.addEventListener("pointermove", onDocMove, true);
+    document.addEventListener("pointerup", onDocUp, true);
+    document.addEventListener("pointercancel", onDocUp, true);
 
     const resizeObserver = new ResizeObserver(() => {
       // 창 크기가 바뀌면 캐시해 둔 rect가 낡는다.
@@ -1475,6 +1632,11 @@ export function PointerCanvas({ tool, onHoldSnap, onTextTap }: PointerCanvasProp
       svg.removeEventListener("contextmenu", onContextMenu);
       svg.removeEventListener("wheel", onWheel);
       svg.removeEventListener("pointerrawupdate" as "pointermove", onRawUpdate);
+      document.removeEventListener("pointerdown", onDocDown, true);
+      document.removeEventListener("pointermove", onDocMove, true);
+      document.removeEventListener("pointerup", onDocUp, true);
+      document.removeEventListener("pointercancel", onDocUp, true);
+      stopZoomAnim();
       resizeObserver.disconnect();
       if (frame !== null) cancelAnimationFrame(frame);
       clearHold();
