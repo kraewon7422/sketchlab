@@ -6,6 +6,8 @@ import { B2_SUBJECTS, b2Match, b2Subject } from "./index";
  * SAMPLES: 사람들이 실제로 칠 만한 말 (제목 두 개는 자동으로 더한다).
  */
 const SAMPLES: Record<string, string[]> = {
+  protein3d: ["단백질 구조", "3D 단백질", "미오글로빈", "유비퀴틴", "GFP", "녹색 형광 단백질", "protein structure", "PDB", "알파 나선", "베타 병풍"],
+  alphafold: ["알파폴드", "AlphaFold", "단백질 구조 예측", "단백질 접힘", "공진화", "MSA", "pLDDT", "protein folding"],
   photosynthesis: ["광합성", "명반응", "캘빈 회로", "photosynthesis", "Calvin cycle"],
   respiration: ["세포 호흡", "해당 과정", "TCA 회로", "전자 전달계", "cellular respiration", "glycolysis", "Krebs cycle"],
   atpsynthase: ["ATP 합성효소", "ATP synthase", "화학 삼투"],
@@ -39,7 +41,7 @@ describe("생명과학 B2 주제 목록", () => {
       expect(s.defaults).toBeTruthy();
       expect(JSON.parse(JSON.stringify(s.defaults))).toEqual(s.defaults);
       expect(s.View).toBeTruthy();
-      expect(["metabolism", "body", "ecology", "evolution", "alife"]).toContain(s.group);
+      expect(["molecule", "metabolism", "body", "ecology", "evolution", "alife"]).toContain(s.group);
       expect(b2Subject(s.key)).toBe(s);
     }
   });

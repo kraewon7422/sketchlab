@@ -412,6 +412,14 @@ const RAW: RawGroup[] = [
   },
   {
     field: "bio",
+    title: ["단백질 구조", "Protein structure"],
+    examples: [
+      ["3D 단백질 구조", "3D protein structures", "3D 단백질 구조"],
+      ["AlphaFold 구조 예측", "AlphaFold structure prediction", "AlphaFold 구조 예측"],
+    ],
+  },
+  {
+    field: "bio",
     title: ["유전학·진화", "Genetics & evolution"],
     examples: [
       ["멘델 교배기", "Mendel's crosses", "멘델 교배기"],

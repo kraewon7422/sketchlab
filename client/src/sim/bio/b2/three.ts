@@ -16,7 +16,7 @@ export interface Cam {
 }
 
 export type Prim =
-  | { k: "ball"; p: V3; r: number; c: string; a?: number }
+  | { k: "ball"; p: V3; r: number; c: string; a?: number; /** 그러데이션 없이 단색 원 (작은 원자 수백 개를 빨리) */ flat?: boolean }
   | { k: "rod"; a: V3; b: V3; r: number; c: string; alpha?: number }
   | { k: "face"; pts: V3[]; c: string; a?: number; line?: string };
 
@@ -68,6 +68,15 @@ export function render(g: CanvasRenderingContext2D, w: number, h: number, cam: C
       out.push({
         z: q[2],
         draw: (c) => {
+          if (pr.flat) {
+            c.globalAlpha = pr.a ?? 1;
+            c.fillStyle = pr.c;
+            c.beginPath();
+            c.arc(x, y, r, 0, Math.PI * 2);
+            c.fill();
+            c.globalAlpha = 1;
+            return;
+          }
           const gr = c.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.08, x, y, r);
           gr.addColorStop(0, shade(pr.c, 0.55));
           gr.addColorStop(0.55, pr.c);

@@ -2,7 +2,7 @@ import type { ComponentType, LazyExoticComponent } from "react";
 import type { ViewProps } from "./kit";
 
 /** 생명과학 B2 주제 하나 — 상자 하나 = 주제 하나 */
-export type B2Group = "metabolism" | "body" | "ecology" | "evolution" | "alife";
+export type B2Group = "molecule" | "metabolism" | "body" | "ecology" | "evolution" | "alife";
 
 export interface B2Subject {
   /** 저장·프리셋 이름 (바꾸지 말 것 — 노트에 저장된다) */
