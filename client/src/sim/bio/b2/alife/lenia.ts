@@ -138,10 +138,15 @@ export function stamp(w: LeniaWorld, pat: { w: number; h: number; data: Float32A
   for (let y = 0; y < pat.h; y++)
     for (let x = 0; x < pat.w; x++) {
       const v = pat.data[y * pat.w + x]!;
-      // 90° 단위 회전
+      // 90° 단위 회전 (돌릴 때마다 가로·세로가 바뀐다)
       let px = x;
       let py = y;
-      for (let r = 0; r < rot; r++) [px, py] = [pat.h - 1 - py, px];
+      let ph = pat.h;
+      let pw = pat.w;
+      for (let r = 0; r < rot % 4; r++) {
+        [px, py] = [ph - 1 - py, px];
+        [pw, ph] = [ph, pw];
+      }
       const gx = (((x0 + px) % w.nx) + w.nx) % w.nx;
       const gy = (((y0 + py) % w.ny) + w.ny) % w.ny;
       w.A[gy * w.nx + gx] = Math.max(w.A[gy * w.nx + gx]!, v);

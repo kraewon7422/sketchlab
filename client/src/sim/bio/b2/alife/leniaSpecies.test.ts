@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { decodeRLE, makeWorld, mass, stamp, stepLenia } from "./lenia";
+
+describe("생물 놓기", () => {
+  it("직사각형 생물을 어느 방향으로 돌려도 돌린 크기의 칸 안에 놓인다", () => {
+    const pat = { w: 5, h: 2, data: new Float32Array(10).fill(1) };
+    for (let rot = 0; rot < 4; rot++) {
+      const w = makeWorld(16, 16, 3);
+      stamp(w, pat, 4, 4, rot);
+      const [rw, rh] = rot % 2 ? [2, 5] : [5, 2];
+      for (let y = 0; y < 16; y++)
+        for (let x = 0; x < 16; x++) expect(w.A[y * 16 + x], `rot ${rot} (${x},${y})`).toBe(x >= 4 && x < 4 + rw && y >= 4 && y < 4 + rh ? 1 : 0);
+    }
+  });
+});
 import { LENIA_SPECIES } from "./leniaSpecies";
 
 /** 생물 12종이 이 엔진(FFT, 둥근 세계)에서 200걸음 동안 사라지지도 터지지도 않고, 움직이는 종은 실제로 움직인다 */

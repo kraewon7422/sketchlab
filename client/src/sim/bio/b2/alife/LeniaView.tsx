@@ -73,7 +73,9 @@ export default function LeniaView({ st, set, W, interactive }: ViewProps<LeniaSt
   const big = sp.R > 13 || Math.max(patOf(sp).w, patOf(sp).h) > 45;
   const nx = nar && !big ? 128 : 256;
   const ny = big ? 256 : 128;
-  const H = Math.round((W * ny) / nx);
+  // 정사각형 세계는 넓은 상자에서 너무 길어진다 — 그림 폭을 줄여 가운데 둔다
+  const CW = big && !nar ? Math.min(W, 480) : W;
+  const H = Math.round((CW * ny) / nx);
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const off = useRef<HTMLCanvasElement | null>(null);
@@ -89,7 +91,7 @@ export default function LeniaView({ st, set, W, interactive }: ViewProps<LeniaSt
     o.width = w.nx;
     o.height = w.ny;
     const og = o.getContext("2d");
-    const g = fit2d(c, W, H);
+    const g = fit2d(c, CW, H);
     if (!og || !g) return;
     const img = og.createImageData(w.nx, w.ny);
     for (let i = 0; i < w.A.length; i++) {
@@ -101,7 +103,7 @@ export default function LeniaView({ st, set, W, interactive }: ViewProps<LeniaSt
     }
     og.putImageData(img, 0, 0);
     g.imageSmoothingEnabled = true;
-    g.drawImage(o, 0, 0, W, H);
+    g.drawImage(o, 0, 0, CW, H);
   };
 
   // 세계 만들기 (크기·종·시작 모양·씨앗이 바뀌면 새로)
@@ -116,9 +118,12 @@ export default function LeniaView({ st, set, W, interactive }: ViewProps<LeniaSt
   }, [nx, ny, sp.code, st.start, st.seed]);
   useEffect(paint);
 
+  const frame = useRef(0);
   useTick(st.play, root, () => {
     const w = world.current;
     if (!w) return;
+    // 큰 세계(256×256)는 휴대폰에서 두 프레임에 한 걸음 — 화면이 끊기지 않게
+    if (big && nar && frame.current++ % 2) return;
     stepLenia(w, st.mu, st.sigma, 1 / sp.T);
     tRef.current += 1;
     paint();
@@ -129,8 +134,11 @@ export default function LeniaView({ st, set, W, interactive }: ViewProps<LeniaSt
     const w = world.current;
     if (!w || !interactive) return;
     const pat = patOf(sp);
-    const [x, y] = localXY(e, e.currentTarget, W, H);
-    stamp(w, pat, Math.floor((x / W) * w.nx - pat.w / 2), Math.floor((y / H) * w.ny - pat.h / 2), Math.floor(Math.random() * 4));
+    const [x, y] = localXY(e, e.currentTarget, CW, H);
+    const rot = Math.floor(Math.random() * 4);
+    // 돌린 뒤의 가로·세로로 손가락 아래 가운데에 놓는다
+    const [rw, rh] = rot % 2 ? [pat.h, pat.w] : [pat.w, pat.h];
+    stamp(w, pat, Math.floor((x / CW) * w.nx - rw / 2), Math.floor((y / H) * w.ny - rh / 2), rot);
     paint();
   };
 
@@ -143,7 +151,7 @@ export default function LeniaView({ st, set, W, interactive }: ViewProps<LeniaSt
 
   return (
     <div ref={root}>
-      <canvas ref={canvas} onPointerDown={drop} style={{ width: W, height: H, display: "block", borderRadius: 10, cursor: interactive ? "copy" : undefined, touchAction: "none" }} aria-label={tr(`레니아 세계 (누르면 ${sp.ko.name}을 놓는다)`, `Lenia world (tap to drop a ${sp.en.name})`)} />
+      <canvas ref={canvas} onPointerDown={drop} style={{ width: CW, height: H, display: "block", margin: "0 auto", borderRadius: 10, cursor: interactive ? "copy" : undefined, touchAction: "none" }} aria-label={tr(`레니아 세계 (누르면 ${sp.ko.name}을 놓는다)`, `Lenia world (tap to drop a ${sp.en.name})`)} />
       <Readout>
         <b>{nameOf(sp)}</b>
         <span style={{ color: K.grey, fontStyle: "italic" }}>{` ${sp.name}`}</span>
