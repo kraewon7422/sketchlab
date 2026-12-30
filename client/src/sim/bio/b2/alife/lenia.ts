@@ -85,15 +85,24 @@ export interface LeniaWorld {
   im: Float64Array;
 }
 
-export function makeWorld(nx: number, ny: number, R = 13): LeniaWorld {
+/** 고리 여러 겹 커널 값 (r = 거리/R). b = 고리마다 높이 — [1]이면 고리 하나 (Chan의 kernel_shell) */
+export function kernelShell(r: number, b: readonly number[] = [1]): number {
+  if (r >= 1 || r <= 0) return 0;
+  const B = b.length;
+  const Br = B * r;
+  const i = Math.min(Math.floor(Br), B - 1);
+  return b[i]! * kernelCore(Br % 1);
+}
+
+export function makeWorld(nx: number, ny: number, R = 13, b: readonly number[] = [1]): LeniaWorld {
+  const pow2 = (n: number) => n > 0 && (n & (n - 1)) === 0;
+  if (!pow2(nx) || !pow2(ny)) throw new Error(`Lenia world must be a power of two (got ${nx}×${ny})`);
   const kr = new Float64Array(nx * ny);
   const ki = new Float64Array(nx * ny);
   let sum = 0;
   for (let dy = -R; dy <= R; dy++)
     for (let dx = -R; dx <= R; dx++) {
-      const r = Math.hypot(dx, dy) / R;
-      if (r >= 1) continue;
-      const w = kernelCore(r);
+      const w = kernelShell(Math.hypot(dx, dy) / R, b);
       if (w <= 0) continue;
       kr[((dy + ny) % ny) * nx + ((dx + nx) % nx)] = w;
       sum += w;

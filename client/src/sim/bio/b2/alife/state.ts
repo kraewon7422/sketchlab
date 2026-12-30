@@ -6,10 +6,13 @@ export interface LeniaState {
   mu: number;
   sigma: number;
   play: boolean;
-  start: "orbium" | "flock" | "soup";
+  /** "orbium"은 예전에 저장된 상자 — "one"과 같다 */
+  start: "one" | "orbium" | "flock" | "soup";
   seed: number;
+  /** 생물 종 코드 (leniaSpecies.ts) — 없으면 오비움 */
+  species?: string;
 }
-export const LENIA_DEFAULTS: LeniaState = { mu: 0.15, sigma: 0.015, play: true, start: "flock", seed: 1 };
+export const LENIA_DEFAULTS: LeniaState = { mu: 0.15, sigma: 0.015, play: true, start: "flock", seed: 1, species: "O2u" };
 
 export interface SlimeState {
   seed: number;

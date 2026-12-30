@@ -1,16 +1,26 @@
 import type React from "react";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { tr } from "../../../../i18n";
-import { Controls, fit2d, K, localXY, narrow, Note, Num, Pills, PlayBtn, Readout, ResetBtn, rng, Slide, SliderBox, useTick, type ViewProps } from "../kit";
-import { decodeRLE, makeWorld, mass, ORBIUM_RLE, soup, stamp, stepLenia, type LeniaWorld } from "./lenia";
+import { selectPill } from "../../../physics/ui";
+import { btn, Controls, fit2d, K, localXY, narrow, Note, Num, Pills, PlayBtn, Readout, ResetBtn, rng, Slide, SliderBox, useTick, type ViewProps } from "../kit";
+import { decodeRLE, makeWorld, mass, soup, stamp, stepLenia, type LeniaWorld } from "./lenia";
+import { LENIA_SPECIES, type LeniaSpecies } from "./leniaSpecies";
 import type { LeniaState } from "./state";
 
 /**
  * 레니아 — 연속 세포 자동자 생물 (Bert Chan). 계산은 lenia.ts (FFT 합성곱, 시험 있음).
- * 누르면 그 자리에 오비움을 놓는다 (세계 자체는 저장하지 않는다 — 매개변수만).
+ * 생물 12종 (leniaSpecies.ts): 종마다 규칙(R·μ·σ·고리 겹수)이 달라서, 종을 바꾸면 세계도 그 규칙으로 새로 만든다.
+ * 누르면 그 자리에 고른 생물을 놓는다 (세계 자체는 저장하지 않는다 — 매개변수만).
  */
 
-const ORB = decodeRLE(ORBIUM_RLE);
+const PATS = new Map<string, ReturnType<typeof decodeRLE>>();
+const patOf = (sp: LeniaSpecies) => {
+  let p = PATS.get(sp.code);
+  if (!p) PATS.set(sp.code, (p = decodeRLE(sp.cells)));
+  return p;
+};
+const speciesOf = (code: string | undefined): LeniaSpecies => LENIA_SPECIES.find((s) => s.code === code) ?? LENIA_SPECIES[0]!;
+const nameOf = (sp: LeniaSpecies) => tr(sp.ko.name, sp.en.name);
 
 // 흰 종이에 어울리는 색 지도: 0 흰색 → 청록 → 남색
 const STOPS: Array<[number, number, number]> = [
@@ -32,30 +42,37 @@ const LUT = (() => {
   return out;
 })();
 
-function populate(w: LeniaWorld, st: LeniaState): void {
+function populate(w: LeniaWorld, st: LeniaState, sp: LeniaSpecies): void {
   const r = rng(st.seed * 7919 + 13);
+  const pat = patOf(sp);
   w.A.fill(0);
   if (st.start === "soup") soup(w, r, Math.round((w.nx * w.ny) / 2400));
-  else if (st.start === "orbium") stamp(w, ORB, Math.floor(w.nx / 2 - 10), Math.floor(w.ny / 2 - 10), 0);
+  else if (st.start === "one" || st.start === "orbium") stamp(w, pat, Math.floor(w.nx / 2 - pat.w / 2), Math.floor(w.ny / 2 - pat.h / 2), 0);
   else {
-    // 겹치지 않게 격자 칸마다 하나씩 (칸 안에서 조금 흔들기)
+    // 겹치지 않게 칸마다 하나씩 (칸 = 생물 크기 + 커널 지름 — 서로의 커널이 닿지 않게)
     // 모두 같은 방향으로 헤엄치게 (둥근 세계라 서로 부딪히지 않는다 — 부딪히면 폭발하듯 퍼진다)
     const rot = Math.floor(r() * 4);
-    const gx = Math.max(2, Math.floor(w.nx / 64));
-    const gy = Math.max(2, Math.floor(w.ny / 64));
+    const cell = Math.max(pat.w, pat.h) + 2 * sp.R + 6;
+    const gx = Math.max(1, Math.floor(w.nx / cell));
+    const gy = Math.max(1, Math.floor(w.ny / cell));
+    const jit = Math.max(0, (Math.min(w.nx / gx, w.ny / gy) - cell) * 0.8);
     for (let j = 0; j < gy; j++)
       for (let i = 0; i < gx; i++) {
-        const x = Math.floor(((i + 0.5) * w.nx) / gx - 10 + (r() - 0.5) * 14);
-        const y = Math.floor(((j + 0.5) * w.ny) / gy - 10 + (r() - 0.5) * 14);
-        stamp(w, ORB, x, y, rot);
+        const x = Math.floor(((i + 0.5) * w.nx) / gx - pat.w / 2 + (r() - 0.5) * jit);
+        const y = Math.floor(((j + 0.5) * w.ny) / gy - pat.h / 2 + (r() - 0.5) * jit);
+        stamp(w, pat, x, y, rot);
       }
   }
 }
 
 export default function LeniaView({ st, set, W, interactive }: ViewProps<LeniaState>): ReactElement {
   const nar = narrow(W);
-  const nx = nar ? 128 : 256;
-  const ny = 128;
+  const sp = speciesOf(st.species);
+  // 큰 생물(R 18이거나 45칸 넘게)은 세계를 정사각형 256×256으로 키운다 — 작으면 무리가 1마리뿐이다.
+  // 가로·세로는 꼭 2의 거듭제곱 (FFT가 그 크기만 받는다 — 160이면 NaN이 되어 까맣게 된다)
+  const big = sp.R > 13 || Math.max(patOf(sp).w, patOf(sp).h) > 45;
+  const nx = nar && !big ? 128 : 256;
+  const ny = big ? 256 : 128;
   const H = Math.round((W * ny) / nx);
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -87,22 +104,22 @@ export default function LeniaView({ st, set, W, interactive }: ViewProps<LeniaSt
     g.drawImage(o, 0, 0, W, H);
   };
 
-  // 세계 만들기 (크기·시작 모양·씨앗이 바뀌면 새로)
+  // 세계 만들기 (크기·종·시작 모양·씨앗이 바뀌면 새로)
   useEffect(() => {
-    const w = makeWorld(nx, ny, 13);
-    populate(w, st);
+    const w = makeWorld(nx, ny, sp.R, sp.b);
+    populate(w, st, sp);
     world.current = w;
     tRef.current = 0;
     setInfo({ t: 0, m: mass(w) });
     paint();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nx, ny, st.start, st.seed]);
+  }, [nx, ny, sp.code, st.start, st.seed]);
   useEffect(paint);
 
   useTick(st.play, root, () => {
     const w = world.current;
     if (!w) return;
-    stepLenia(w, st.mu, st.sigma, 0.1);
+    stepLenia(w, st.mu, st.sigma, 1 / sp.T);
     tRef.current += 1;
     paint();
     if (tRef.current % 10 === 0) setInfo({ t: tRef.current, m: mass(w) });
@@ -111,42 +128,66 @@ export default function LeniaView({ st, set, W, interactive }: ViewProps<LeniaSt
   const drop = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const w = world.current;
     if (!w || !interactive) return;
+    const pat = patOf(sp);
     const [x, y] = localXY(e, e.currentTarget, W, H);
-    stamp(w, ORB, Math.floor((x / W) * w.nx) - 10, Math.floor((y / H) * w.ny) - 10, Math.floor(Math.random() * 4));
+    stamp(w, pat, Math.floor((x / W) * w.nx - pat.w / 2), Math.floor((y / H) * w.ny - pat.h / 2), Math.floor(Math.random() * 4));
     paint();
   };
 
+  // 종을 바꾸면 그 종의 규칙(μ·σ)으로 돌아간다 — 다른 종의 μ로는 곧바로 사라진다
+  const pick = (code: string) => {
+    const n = speciesOf(code);
+    set({ species: n.code, mu: n.m, sigma: n.s, start: st.start === "orbium" ? "one" : st.start }, true, tr("생물 종", "Species"));
+  };
+  const changed = Math.abs(st.mu - sp.m) > 1e-6 || Math.abs(st.sigma - sp.s) > 1e-7;
+
   return (
     <div ref={root}>
-      <canvas ref={canvas} onPointerDown={drop} style={{ width: W, height: H, display: "block", borderRadius: 10, cursor: interactive ? "copy" : undefined, touchAction: "none" }} aria-label={tr("레니아 세계 (누르면 오비움을 놓는다)", "Lenia world (tap to drop an Orbium)")} />
+      <canvas ref={canvas} onPointerDown={drop} style={{ width: W, height: H, display: "block", borderRadius: 10, cursor: interactive ? "copy" : undefined, touchAction: "none" }} aria-label={tr(`레니아 세계 (누르면 ${sp.ko.name}을 놓는다)`, `Lenia world (tap to drop a ${sp.en.name})`)} />
       <Readout>
-        {tr("시간 ", "Time ")}
-        <Num>{(info.t / 10).toFixed(0)}</Num>
+        <b>{nameOf(sp)}</b>
+        <span style={{ color: K.grey, fontStyle: "italic" }}>{` ${sp.name}`}</span>
+        {tr(" · 시간 ", " · time ")}
+        <Num>{(info.t / sp.T).toFixed(0)}</Num>
         {tr(" · 질량 ", " · mass ")}
         <Num color={K.teal}>{info.m.toFixed(0)}</Num>
       </Readout>
       <Controls>
+        <select aria-label={tr("생물 종", "Species")} value={sp.code} disabled={!interactive} onChange={(e) => pick(e.target.value)} style={selectPill}>
+          {LENIA_SPECIES.map((s) => (
+            <option key={s.code} value={s.code}>
+              {nameOf(s)}
+            </option>
+          ))}
+        </select>
         <PlayBtn on={st.play} disabled={!interactive} onClick={() => set({ play: !st.play }, true, st.play ? tr("멈추기", "Pause") : tr("재생", "Play"))} />
         <ResetBtn disabled={!interactive} onClick={() => set({ seed: st.seed + 1 }, true, tr("새로 시작", "Restart"))} />
       </Controls>
       <Pills
         label={tr("시작 모양", "Start")}
-        value={st.start}
+        value={st.start === "orbium" ? "one" : st.start}
         onChange={(v) => set({ start: v }, true, tr("시작 모양", "Start pattern"))}
         options={[
-          { v: "orbium", label: tr("오비움 1마리", "One Orbium") },
-          { v: "flock", label: tr("오비움 무리", "Orbium flock") },
+          { v: "one", label: tr("1마리", "One") },
+          { v: "flock", label: tr("무리", "Group") },
           { v: "soup", label: tr("무작위", "Random soup") },
         ]}
       />
       <SliderBox interactive={interactive} width={W}>
-        <Slide label="μ" name={tr("성장 중심 μ", "Growth centre μ")} value={st.mu} min={0.1} max={0.2} step={0.001} show={st.mu.toFixed(3)} onSlide={(v, d) => set({ mu: v }, d, "μ")} />
-        <Slide label="σ" name={tr("성장 폭 σ", "Growth width σ")} value={st.sigma} min={0.005} max={0.03} step={0.0005} show={st.sigma.toFixed(4)} onSlide={(v, d) => set({ sigma: v }, d, "σ")} />
+        <Slide label="μ" name={tr("성장 중심 μ", "Growth centre μ")} value={st.mu} min={+(sp.m * 0.6).toFixed(3)} max={+(sp.m * 1.4).toFixed(3)} step={0.001} show={st.mu.toFixed(3)} onSlide={(v, d) => set({ mu: v }, d, "μ")} />
+        <Slide label="σ" name={tr("성장 폭 σ", "Growth width σ")} value={st.sigma} min={+(sp.s * 0.5).toFixed(4)} max={+(sp.s * 1.6).toFixed(4)} step={0.0001} show={st.sigma.toFixed(4)} onSlide={(v, d) => set({ sigma: v }, d, "σ")} />
       </SliderBox>
+      {changed && (
+        <Controls>
+          <button type="button" disabled={!interactive} onClick={() => set({ mu: sp.m, sigma: sp.s }, true, tr("종의 규칙으로", "Species rule"))} style={btn}>
+            {tr(`${sp.ko.name} 규칙으로 되돌리기`, `Back to the ${sp.en.name} rule`)}
+          </button>
+        </Controls>
+      )}
       <Note>
         {tr(
-          "레니아는 라이프 게임을 연속으로 바꾼 세포 자동자다. 각 칸은 둘레 고리(반지름 13칸)의 평균을 보고, 그 값이 μ 근처면 자라고 멀면 줄어든다. 이 단순한 규칙에서 헤엄치는 '오비움' 같은 생물이 나온다. μ·σ를 조금만 바꿔도 생물이 터지거나 사라진다. 그림을 누르면 오비움을 놓는다. 생물 데이터: Bert Chan (MIT).",
-          "Lenia is a continuous version of the Game of Life. Each cell looks at the average of a ring around it (radius 13) and grows if that value is near μ, shrinks otherwise. This simple rule gives rise to swimming creatures like Orbium. Nudge μ or σ and they explode or fade. Tap the world to drop an Orbium. Creature data: Bert Chan (MIT).",
+          `${sp.ko.desc} 규칙: 커널 반지름 ${sp.R}칸, 고리 ${sp.b.length}겹, μ ${sp.m}, σ ${sp.s}. 각 칸은 둘레 고리의 평균이 μ 근처면 자라고 멀면 줄어든다. 그림을 누르면 이 생물을 놓는다. 생물 데이터: Bert Chan (MIT).`,
+          `${sp.en.desc} Rule: kernel radius ${sp.R}, ${sp.b.length} ring${sp.b.length > 1 ? "s" : ""}, μ ${sp.m}, σ ${sp.s}. Each cell grows when the average over its ring is near μ and shrinks otherwise. Tap the world to drop this creature. Creature data: Bert Chan (MIT).`,
         )}
       </Note>
     </div>

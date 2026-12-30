@@ -8,7 +8,7 @@ export const ALIFE: B2Subject[] = [
     key: "lenia",
     ko: "레니아 인공 생명",
     en: "Lenia artificial life",
-    alias: /레니아|lenia|인공 ?생명|artificial life|오비움|orbium|세포 ?자동자|cellular automat/i,
+    alias: /레니아|lenia|인공 ?생명|artificial life|오비움|orbium|세포 ?자동자|cellular automat|시노르비움|자이로비움|스쿠티움|파랍테라|펜타우리움|크로니움|에키니움|헥사헬리시움|하이드로제미니움|synorbium|gyrorbium|scutium|paraptera|pentaurium|kronium|echinium|hexahelicium|hydrogeminium/i,
     group: "alife",
     defaults: LENIA_DEFAULTS,
     View: lazy(() => import("./LeniaView")),
